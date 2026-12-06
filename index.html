@@ -8666,7 +8666,7 @@ function homeView() {
       <div class="contact-list">
         <div class="band-head" style="margin-bottom:8px"><span class="eyebrow">Contact</span><h2>Talk to the team.</h2><p>Open a trade account, book a showroom visit or ask about a special.</p></div>
         <div class="it"><div class="ib">${ic('pin', 18)}</div><div><b>${esc(DB.settings.company)}</b><span>${esc([DB.settings.address, DB.settings.city, DB.settings.postcode].filter(Boolean).join(', '))}</span></div></div>
-        <div class="it"><div class="ib">${ic('phone', 18)}</div><div><b>Telephone</b><span class="tnum">${esc(DB.settings.phone)} · Mon–Fri, 8am–5pm</span></div></div>
+        <div class="it"><div class="ib">${ic('phone', 18)}</div><div><b>Telephone</b><span class="tnum">${esc(DB.settings.phone)} · Mon–Fri, 9am–4pm</span></div></div>
         <div class="it"><div class="ib">${ic('mail', 18)}</div><div><b>Email</b><span>${esc(DB.settings.email)}</span></div></div>
       </div>
       <div class="card card-pad">
@@ -8723,9 +8723,25 @@ function authArt() {
   for (let i = 0; i < 5; i++) { const x = 40 + i * 120; s += `<rect x="${x}" y="330" width="112" height="190" rx="3" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="2"/><rect x="${x + 44}" y="350" width="24" height="3" rx="1.5" fill="rgba(176,127,82,.55)"/>`; }
   return `<svg class="art" viewBox="0 0 680 700" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><rect width="680" height="700" fill="transparent"/>${s}<rect x="30" y="300" width="620" height="18" fill="rgba(255,255,255,.08)"/><path d="M40 560h600" stroke="rgba(255,255,255,.08)" stroke-width="2"/><text x="40" y="600" fill="rgba(255,255,255,.22)" font-family="JetBrains Mono,monospace" font-size="13">HL600 · 720 × 600 × 570 · Sage Green U638 ST9</text></svg>`;
 }
-function authShell(inner, quote) {
+/* login / sign up, right-hand side (user, 6 Dec 2026): the company building, with the address and opening hours over the "Coming soon" sign.
+   The sign sits almost at the centre of the photo, so with object-fit: cover the card stays over it at any screen size. */
+const SITE_ADDR = { name: 'It’s All in the Image Ltd', lines: ['Units 7 A, B & C, Trans Pennine Trading Estate', 'Gorrells Way, Rochdale OL11 2PX'], hours: [['Monday to Friday', '9am to 4pm'], ['Saturday and Sunday', 'Closed']], map: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent("It's All in the Image Ltd, Trans Pennine Trading Estate, Gorrells Way, Rochdale OL11 2PX") };
+function authShell(inner) {
   return `<div class="auth"><div class="auth-l"><div class="row"><a data-act="go" data-to="home">${logo()}</a><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="go" data-to="home">${ic('arrowL', 16)} Back to website</button></div>${inner}</div>
-  <div class="auth-r">${authArt()}<p class="quote">${quote}<small>Mark Denby, Denby Kitchen Fitting, Harrogate</small></p></div></div>`;
+  <div class="auth-r" style="padding:0;justify-content:center;align-items:center">
+    <img src="its-building.jpg" alt="It’s All in the Image Ltd, Trans Pennine Trading Estate, Rochdale" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%">
+    <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 55%,rgba(0,0,0,.35) 100%)"></div>
+    <div style="position:relative;transform:translate(3%,-4%);width:min(340px,80%);padding:18px 20px;border-radius:14px;background:#fff;color:#1D201C;box-shadow:0 18px 40px -12px rgba(0,0,0,.45);border-top:4px solid #E2690F">
+      <div style="font-size:11px;font-weight:800;letter-spacing:.14em;color:#E2690F;text-transform:uppercase">Visit us</div>
+      <div style="font-size:17px;font-weight:800;margin-top:4px;letter-spacing:-.01em">${SITE_ADDR.name}</div>
+      <div style="font-size:13.5px;line-height:1.5;margin-top:4px;color:#4A4E46">${SITE_ADDR.lines.map(esc).join('<br>')}</div>
+      <div style="margin-top:12px;padding-top:10px;border-top:1px solid #E3DED3;font-size:13px">
+        <div style="font-weight:800;margin-bottom:4px">Opening hours</div>
+        ${SITE_ADDR.hours.map(([d, t]) => `<div class="row" style="justify-content:space-between;gap:10px"><span style="color:#4A4E46">${d}</span><b>${t}</b></div>`).join('')}
+      </div>
+      <a href="${SITE_ADDR.map}" target="_blank" rel="noopener" class="btn btn-sm" style="margin-top:12px;background:#1D201C;color:#fff;width:100%;justify-content:center">${ic('pin', 15)} Open in Google Maps</a>
+    </div>
+  </div></div>`;
 }
 /* "Remember me" keeps the email and password in this browser's localStorage
    so the login form comes back pre-filled. Plain text, this device only. */
@@ -8735,7 +8751,7 @@ function loginView() {
   const e = UI.errors, cr = getCred();
   return authShell(`<form class="auth-form" data-submit="login" novalidate>
     <div><span class="eyebrow">Customer portal</span><h1 style="margin-top:10px">Log in to Easy Cab Builder</h1><p class="muted" style="margin-top:6px">Your quotes, designs and customer pricing.</p></div>
-    ${DB.customers.length ? '' : `<div class="demo-note">${ic('info', 18)}<span>No customer accounts yet. <a style="font-weight:800;cursor:pointer;color:var(--ink)" data-act="go" data-to="signup">Create an account</a> to start, or add customers from the Admin panel.</span></div>`}
+    ${CLOUD.on || DB.customers.length ? '' : `<div class="demo-note">${ic('info', 18)}<span>No customer accounts yet. <a style="font-weight:800;cursor:pointer;color:var(--ink)" data-act="go" data-to="signup">Create an account</a> to start, or add customers from the Admin panel.</span></div>`}
     <div class="field"><label class="lbl" for="li-email">Email</label><input class="input ${e.login ? 'err' : ''}" id="li-email" name="email" type="email" autocomplete="username" value="${esc(UI.lastEmail || cr.email || '')}"></div>
     <div class="field"><div class="row"><label class="lbl" for="li-pw">Password</label><span class="spacer"></span><a class="hint" style="cursor:pointer;font-weight:700" data-act="go" data-to="forgot">Forgot password?</a></div><input class="input ${e.login ? 'err' : ''}" id="li-pw" name="password" type="password" autocomplete="current-password" value="${esc(cr.password || '')}"></div>
     ${e.login ? `<p class="err-msg">${esc(e.login)}</p>` : ''}
