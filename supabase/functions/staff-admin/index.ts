@@ -20,7 +20,11 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'Use POST' }, 405);
   try {
-    const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });
+    // the private key Supabase gives every function: the classic service_role key, or on newer projects the secret key
+    let serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+    if (!serviceKey) { const raw = Deno.env.get('SUPABASE_SECRET_KEYS') || Deno.env.get('SUPABASE_SECRET_KEY') || ''; try { const j = JSON.parse(raw); serviceKey = typeof j === 'string' ? j : (j.default || Object.values(j)[0] || '') as string; } catch { serviceKey = raw; } }
+    if (!serviceKey) return json({ error: 'The function has no service key. Check Edge Functions > Secrets in Supabase.' }, 500);
+    const admin = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
     // who is asking: must be a signed-in, active Super Admin
     const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');

@@ -57,7 +57,7 @@ This lets a Super Admin add staff, change their role, set a new password or turn
 1. In Supabase open **Edge Functions**, then **Deploy a new function**, then **Via Editor**.
 2. Name it exactly `staff-admin`.
 3. Replace the example code with the whole of `supabase/functions/staff-admin/index.ts`, then click **Deploy function**.
-4. Leave **Verify JWT** switched on.
+4. After it deploys, open the function's **Details** or **Settings** and switch **Verify JWT** (or "Enforce JWT") **off**. The function checks the signed-in Super Admin itself, and the built-in check can reject logins on newer projects.
 
 The function runs on Supabase's servers with the private service key, which Supabase provides to it automatically. That key is never in the website. Only a signed-in, active **Super Admin** can use it.
 
