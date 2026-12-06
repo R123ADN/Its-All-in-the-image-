@@ -8587,7 +8587,7 @@ function heroScene() {
 function homeView() {
   const q = Object.assign({ number: 'Example quote', project: 'Kitchen refit', status: 'Submitted', discountPct: 12, customerId: null, cabColour: (DB.cabColours.find(c => c.name === 'Sage Green') || DB.cabColours[0]).id, doorStyle: 'ds-shaker', doorColour: 'match', lines: [] }, DB.sample || {});
   const t = totals(q), cab = cabCol(q.cabColour);
-  const cats = DB.categories.filter(c => c.active).sort((a, b) => a.sort - b.sort);
+  const cats = DB.categories.filter(c => c.active && !['cat-appliance', 'cat-hood', 'cat-sink'].includes(c.id)).sort((a, b) => a.sort - b.sort);   // user, 6 Dec 2026: no Appliances, Extraction & Hoods or Sinks & Taps on the website
   const cols = DB.cabColours.filter(c => c.active);
   const faqs = [
     ['Who can open a Easy Cab Builder account?', 'Kitchen fitters, joiners, interior designers and developers who buy cabinets for their own projects. Your account manager sets your trade discount once your account is approved.'],
@@ -8601,9 +8601,9 @@ function homeView() {
   <main>
     <section class="hero"><div class="wrap hero-grid">
       <div>
-        <span class="eyebrow">Made-to-measure cabinetry for the UK trade</span>
-        <h1>Build Your Cabinet Quote. <em>Your Way.</em></h1>
-        <p class="lede">Create accurate cabinet quotations, customise finishes, add your own designs and manage every project from one place.</p>
+        <span class="eyebrow" style="color:#E2690F;font-weight:800;font-size:15px;letter-spacing:.12em">ITS Online Portal</span>
+        <h1 style="font-size:clamp(34px,4.4vw,56px);line-height:1.06">Make and submit your quote in minutes, <em>with live prices.</em></h1>
+        <p class="lede">Every cabinet is priced live as you build it, in your board colour, your doors and your trade discount. Submit it to our team straight from the portal.</p>
         <div class="hero-cta"><button class="btn btn-primary btn-lg" data-act="buildQuote">Build a Quote ${ic('arrowR', 18)}</button><button class="btn btn-secondary btn-lg" data-act="scroll" data-to="how">Explore Easy Cab Builder</button></div>
         <div class="trust"><span>${ic('check', 16, 2.4)}18mm carcasses, made in Lancashire</span><span>${ic('check', 16, 2.4)}${DB.items.filter(i => i.active).length} catalogue items</span><span>${ic('check', 16, 2.4)}UK mainland delivery</span></div>
       </div>
@@ -8683,10 +8683,21 @@ function homeView() {
 }
 A.legal = t => openModal(`${modalHead(t.dataset.to === 'Terms' ? 'Terms of trade' : 'Privacy notice')}<div class="modal-b"><p class="prose-sm">${t.dataset.to === 'Terms' ? 'Quotes are valid for 30 days from submission. Orders are confirmed when a quote is approved by Easy Cab Builder. Custom sizes are checked by our team before production. Delivery is to the UK mainland; lead times are estimates.' : 'We store your account and quote details to prepare quotations and fulfil orders. Attachments you upload are visible only to you and Easy Cab Builder staff. You can ask us to export or delete your data at any time.'}</p></div><div class="modal-f"><button class="btn btn-primary" data-act="closeModal">Close</button></div>`, 'sm');
 A.contactAgain = () => { UI.contactSent = null; render(); setTimeout(() => A.scroll({ dataset: { to: 'contact' } }), 20); };
-SUB.contact = f => {
+/* contact form (user, 6 Dec 2026): every message is saved for the team and shows in the staff notification bell, addressed to the
+   enquiry email in Admin > Settings (queries@itsonlineportal.co.uk). Emailing it out comes once that mailbox exists. */
+const ENQUIRY_EMAIL = 'queries@itsonlineportal.co.uk';
+SUB.contact = async f => {
   const d = Object.fromEntries(new FormData(f));
   const miss = !d.name.trim() || !/^\S+@\S+\.\S+$/.test(d.email) || !d.msg.trim();
   if (miss) { $('#ct-err').innerHTML = `<p class="err-msg">Please add your name, a valid email and a short message.</p>`; return; }
+  const row = { name: d.name.trim().slice(0, 200), company: (d.company || '').trim().slice(0, 200), email: d.email.trim().slice(0, 200), phone: (d.phone || '').trim().slice(0, 60), message: d.msg.trim().slice(0, 5000) };
+  const btn = f.querySelector('button.btn-primary'); if (btn) { btn.disabled = true; btn.classList.add('loading'); }
+  if (CLOUD.on) {
+    const r = await CLOUD.sb.from('enquiries').insert(row);
+    if (r.error) { if (btn) { btn.disabled = false; btn.classList.remove('loading'); } console.error(r.error); $('#ct-err').innerHTML = `<p class="err-msg">Sorry, your message could not be sent. Please try again, or call us on ${esc(DB.settings.phone)}.</p>`; return; }
+  } else {
+    notify('admin', 'Website enquiry from ' + row.name + (row.company ? ' (' + row.company + ')' : '') + ', ' + row.email + (row.phone ? ', ' + row.phone : '') + ': ' + row.message.slice(0, 400), null); save();
+  }
   UI.contactSent = d.name.trim().split(' ')[0]; render(); setTimeout(() => A.scroll({ dataset: { to: 'contact' } }), 20);
 };
 
@@ -15064,9 +15075,11 @@ CH.perm = t => { const r = t.dataset.role, p = t.dataset.perm, list = DB.roles[r
 /* ---------- settings ---------- */
 function aSettings() {
   const s = DB.settings, u = admin();
+  if (!s.enquiryEmail) s.enquiryEmail = ENQUIRY_EMAIL;
   const f = (k, l, type = 'text') => `<div class="field"><label class="lbl" for="st-${k}">${l}</label><input class="input" id="st-${k}" name="${k}" type="${type}" value="${esc(s[k])}"></div>`;
   return `<div class="page-head"><div><h1>Settings</h1><p>Company details shown on the website and quote documents.</p></div></div>
   <div class="two-col"><form class="card" data-submit="settings" novalidate><div class="card-head"><h3>Company</h3></div><div class="card-body stack"><div class="form-grid">${f('company', 'Company name')}${f('phone', 'Telephone')}${f('email', 'Email')}${f('address', 'Address')}${f('city', 'City')}${f('postcode', 'Postcode')}</div>
+    <div class="divider"></div><div class="form-grid">${f('enquiryEmail', 'Contact form messages go to', 'email')}</div><p class="hint">Messages from the website’s “Talk to the team” form are saved and shown in the notification bell, addressed to this email.</p>
     <div class="divider"></div><div class="form-grid">${f('prefix', 'Quote number prefix')}${f('nextNo', 'Next quote number', 'number')}</div><p class="hint">Next quote will be <span class="mono">${esc(s.prefix)}${pad5(s.nextNo)}</span>.</p><div><button class="btn btn-primary">Save settings</button></div></div></form>
   <div class="stack"><section class="card card-pad stack"><div class="row"><span class="av" style="width:44px;height:44px">${initials(u.name)}</span><div><b>${esc(u.name)}</b><div class="muted" style="font-size:12.5px">${esc(u.role)} · ${esc(u.email)}</div></div></div></section>
   ${CLOUD.on ? `<section class="card card-pad stack"><h3 style="font-size:15px">Shared database</h3><p class="prose-sm">Connected to Supabase. Customers, quotes, orders, the catalogue and settings are saved on the server and shared by every login. Showing ${DB.customers.length} customers, ${DB.quotes.length} quotes and ${DB.orders.length} orders.</p><p class="prose-sm">Moving over from the browser version? Open this page in the browser that has your saved data and upload it once.</p><div><button class="btn btn-secondary" data-act="cloudImport">${ic('download', 16)} Upload this browser’s data</button></div><p class="hint">New staff logins are added in Supabase (Authentication, then the staff table). See SUPABASE-SETUP.md.</p></section>`
