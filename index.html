@@ -1229,6 +1229,9 @@ body.rp-open .demo-bar{display:none!important}
   <!-- PDF Libraries (must load before app.js) -->
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <!-- Shared database (Supabase): the client library, then this site's connection details. Without cloud-config.js the app keeps everything in the browser. -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="cloud-config.js" onerror="window.ECB_CLOUD = null"></script>
 </head>
 <body>
   <!-- App mount points -->
@@ -8418,6 +8421,7 @@ let saveT = null;
    logs you out even if the big database save is still pending or too large. */
 const SESSION_KEY = 'easycabbuilder.session.v1';
 function saveSession() {
+  if (typeof CLOUD !== 'undefined' && CLOUD.on) return;                          // with the shared database the login is kept by Supabase
   try { localStorage.setItem(SESSION_KEY, JSON.stringify({ customerId: UI.session.customerId, adminId: UI.session.adminId, route: UI.route })); } catch (e) { }
 }
 function restoreSession() {
@@ -8432,6 +8436,10 @@ function restoreSession() {
 function flushSave() {
   clearTimeout(saveT);
   const ui = { route: UI.route, session: UI.session, draft: UI.draft, bf: UI.bf, bs: UI.bs, plannerOpen: UI.plannerOpen, basket: UI.basket, orderDraft: UI.orderDraft };
+  if (typeof CLOUD !== 'undefined' && CLOUD.on) {                                 // shared database: only this screen's unfinished work stays in the browser; the rest goes to the server
+    try { localStorage.setItem(STORE_KEY + '.ui', JSON.stringify({ route: UI.route, basket: UI.basket, orderDraft: UI.orderDraft, draft: UI.draft, bs: UI.bs })); } catch (e) { }
+    cloudSchedule(); return;
+  }
   try { localStorage.setItem(STORE_KEY, JSON.stringify({ DB, UI: ui })); }
   catch (e) {
     try { const lite = clone({ DB, UI: ui }); lite.DB.quotes.forEach(q => q.attachments.forEach(a => a.dataUrl = null)); if (lite.UI.draft) lite.UI.draft.attachments.forEach(a => a.dataUrl = null); localStorage.setItem(STORE_KEY, JSON.stringify(lite)); } catch (e2) { }
@@ -8502,7 +8510,8 @@ function toast(msg, opt = {}) {
 function render() {
   const [r, p] = routeParts();
   let html;
-  if (r.startsWith('a-')) html = UI.session.adminId ? adminView(r, p) : adminLoginView();
+  if (typeof CLOUD !== 'undefined' && CLOUD.booting && (r.startsWith('a-') || r.startsWith('c-'))) html = `<div style="min-height:100vh;display:grid;place-items:center"><div class="muted" style="font-size:15px">Loading your account…</div></div>`;
+  else if (r.startsWith('a-')) html = UI.session.adminId ? adminView(r, p) : adminLoginView();
   else if (r.startsWith('c-')) { if (UI.session.customerId && me()) html = custView(r, p); else { UI.afterLogin = UI.route; html = loginView(); } }
   else html = ({ home: homeView, login: loginView, signup: signupView, forgot: forgotView, 'admin-login': adminLoginView }[r] || homeView)();
   $('#app').innerHTML = html;
@@ -8514,6 +8523,7 @@ function render() {
 function renderTopbarOnly() { const t = $('#topbar'); if (!t) return; t.outerHTML = UI.route.startsWith('a-') ? adminTop() : custTop(); }
 function renderFloat() {
   const r = UI.route, area = r.startsWith('a-') || r === 'admin-login' ? 'a' : (r.startsWith('c-') ? 'c' : 'w');
+  if (typeof CLOUD !== 'undefined' && CLOUD.on) { $('#float-root').innerHTML = ''; return; }   // live system: no prototype view switcher or demo reset
   $('#float-root').innerHTML = `<div class="demo-bar" role="navigation" aria-label="Prototype views"><span>Prototype</span>
     <button class="${area === 'w' ? 'on' : ''}" data-act="demo" data-to="w">Website</button>
     <button class="${area === 'c' ? 'on' : ''}" data-act="demo" data-to="c">Customer</button>
@@ -8711,8 +8721,20 @@ function loginView() {
     <p class="muted" style="text-align:center">New to Easy Cab Builder? <a style="font-weight:800;cursor:pointer;color:var(--ink)" data-act="go" data-to="signup">Create Account</a></p>
   </form>`, 'I price a full kitchen on site while I measure. The customer sees the number before I leave the house.');
 }
-SUB.login = f => {
+SUB.login = async f => {
   const d = Object.fromEntries(new FormData(f));
+  if (CLOUD.on) {                                                                  // shared database: Supabase checks the password; only the email is remembered on this device
+    try { if (d.remember) localStorage.setItem(CRED_KEY, JSON.stringify({ email: d.email.trim() })); else localStorage.removeItem(CRED_KEY); } catch (err) { }
+    const b = $('#li-btn'); if (b) { b.classList.add('loading'); b.textContent = 'Logging in'; }
+    UI.lastEmail = d.email.trim();
+    const err = await cloudSignIn(d.email, d.password);
+    if (!err && !CLOUD.customerId) { await CLOUD.sb.auth.signOut(); cloudStop(); UI.errors = { login: 'This login is a staff account. Use the Admin sign in.' }; render(); return; }
+    if (!err && me() && me().active === false) { await CLOUD.sb.auth.signOut(); cloudStop(); UI.errors = { login: 'This account has been deactivated. Contact your account manager to reopen it.' }; render(); return; }
+    if (err) { UI.errors = { login: err }; render(); return; }
+    UI.errors = {}; const next = UI.afterLogin; UI.afterLogin = null;
+    if (next === 'c-builder') startQuote(); else go(next && next.startsWith('c-') ? next : 'c-dash');
+    toast('Welcome back, ' + ((me() && me().contact) || '').split(' ')[0]); return;
+  }
   const c = DB.customers.find(x => x.email.toLowerCase() === d.email.trim().toLowerCase());
   if (!c || c.password !== d.password) { UI.errors = { login: 'That email and password don’t match an account. Check both and try again.' }; render(); return; }
   if (!c.active) { UI.errors = { login: 'This account has been deactivated. Contact your account manager to reopen it.' }; render(); return; }
@@ -8746,8 +8768,19 @@ function forgotView() {
     <p class="muted" style="text-align:center"><a style="font-weight:800;cursor:pointer;color:var(--ink)" data-act="go" data-to="login">Back to login</a></p>
   </form>`, 'Every revision is on the timeline. No more digging through email threads for the latest version.');
 }
-SUB.forgot = f => { UI.errors = { sent: new FormData(f).get('email') }; render(); };
+SUB.forgot = async f => {
+  const em = String(new FormData(f).get('email') || '').trim();
+  if (CLOUD.on && em) { const r = await CLOUD.sb.auth.resetPasswordForEmail(em, { redirectTo: location.href.split('#')[0] }); if (r.error) { toast(r.error.message, { err: 1 }); return; } }
+  UI.errors = { sent: em }; render();
+};
 function signupView() {
+  if (UI.signupPending) {
+    const em = UI.signupPending;
+    return authShell(`<div class="auth-form"><div class="success" style="margin:0;padding:0;justify-items:start;text-align:left">
+      <div class="seal">${ic('check', 34, 2.4)}</div><h1>Check your email</h1>
+      <p class="muted">We’ve sent a link to <b>${esc(em)}</b>. Open it to confirm your email, then log in. Your account manager will review your trade discount within one working day.</p>
+      <div class="row wrap"><button class="btn btn-primary btn-lg" data-act="signupToLogin">Go to login ${ic('arrowR', 18)}</button></div></div></div>`, 'The discount is already on every line. I stopped doing the maths by hand.');
+  }
   if (UI.signupDone && cust(UI.signupDone)) {
     const c = cust(UI.signupDone);
     return authShell(`<div class="auth-form"><div class="success" style="margin:0;padding:0;justify-items:start;text-align:left">
@@ -8770,38 +8803,53 @@ function signupView() {
     <p class="muted" style="text-align:center">Already have an account? <a style="font-weight:800;cursor:pointer;color:var(--ink)" data-act="go" data-to="login">Login</a></p>
   </form>`, 'The discount is already on every line. I stopped doing the maths by hand.');
 }
-SUB.signup = f => {
+SUB.signup = async f => {
   const d = Object.fromEntries(new FormData(f)); UI.signupVals = d;
   const e = {};
   ['username', 'email', 'contact', 'phone', 'company', 'address', 'postcode'].forEach(k => { if (!String(d[k] || '').trim()) e[k] = 'Required'; });
   if (d.email && !/^\S+@\S+\.\S+$/.test(d.email)) e.email = 'Enter a valid email address';
-  else if (DB.customers.some(c => c.email.toLowerCase() === String(d.email).toLowerCase())) e.email = 'An account already uses this email. Log in instead.';
+  else if (!CLOUD.on && DB.customers.some(c => c.email.toLowerCase() === String(d.email).toLowerCase())) e.email = 'An account already uses this email. Log in instead.';
   if (d.postcode && !/^[A-Za-z]{1,2}\d[A-Za-z\d]?\s*\d[A-Za-z]{2}$/.test(d.postcode.trim())) e.postcode = 'Enter a UK postcode, e.g. HG1 1UF';
   if ((d.password || '').length < 8) e.password = 'Use at least 8 characters';
   if (d.password !== d.confirm) e.confirm = 'Passwords don’t match';
   UI.errors = e;
   if (Object.keys(e).length) { render(); return; }
+  if (CLOUD.on) {                                                                  // shared database: a real login; the database makes the customer record from these details
+    const r = await CLOUD.sb.auth.signUp({ email: d.email.trim(), password: d.password, options: { emailRedirectTo: location.href.split('#')[0],
+      data: { kind: 'customer', contact: d.contact.trim(), username: d.username.trim(), phone: d.phone.trim(), company: d.company.trim(), address: d.address.trim(), postcode: d.postcode.trim().toUpperCase() } } });
+    if (r.error) { UI.errors = /registered|exists/i.test(r.error.message) ? { email: 'An account already uses this email. Log in instead.' } : { email: r.error.message }; render(); return; }
+    UI.lastEmail = d.email.trim(); UI.signupVals = null;
+    if (r.data.session) { await cloudStart(r.data.user); UI.signupDone = CLOUD.customerId; render(); return; }
+    UI.signupPending = d.email.trim(); render(); return;                         // email confirmation is on: they confirm, then log in
+  }
   const c = { id: uid('c'), name: d.contact.trim(), username: d.username.trim(), contact: d.contact.trim(), email: d.email.trim(), phone: d.phone.trim(), company: d.company.trim(), address: d.address.trim(), city: '', postcode: d.postcode.trim().toUpperCase(), discount: 0, active: true, created: now(), password: d.password };
   DB.customers.push(c); UI.lastEmail = c.email;
   notify('admin', `New customer account: ${c.company} (${c.contact}).`, null);
   UI.session.customerId = c.id; UI.signupDone = c.id; UI.signupVals = null; save(); render();
 };
 A.enterApp = () => { UI.signupDone = null; go('c-dash'); };
+A.signupToLogin = () => { UI.signupPending = null; go('login'); };
 function adminLoginView() {
   const e = UI.errors;
   return `<div class="auth" style="grid-template-columns:1fr"><div class="auth-l" style="background:var(--side);color:#EDEAE2;min-height:100vh">
     <div class="row"><a data-act="go" data-to="home">${logo(true)}</a><span class="spacer"></span><button class="btn btn-sm" style="color:#D5D2C8" data-act="go" data-to="home">${ic('arrowL', 16)} Website</button></div>
     <form class="auth-form card" data-submit="adminLogin" novalidate style="margin:auto;padding:32px;color:var(--ink)">
       <div><span class="eyebrow">Staff only</span><h1 style="margin-top:10px;font-size:28px">Easy Cab Builder Admin</h1><p class="muted" style="margin-top:6px">Manage quotes, customers, pricing and the product catalogue.</p></div>
-      <div class="demo-note">${ic('info', 18)}<span>Default admin: <b>admin@easycabbuilder.co.uk</b>, password <b class="mono">Admin@1234</b>.</span></div>
-      <div class="field"><label class="lbl" for="al-email">Work email</label><input class="input ${e.admin ? 'err' : ''}" id="al-email" name="email" type="email" value="admin@easycabbuilder.co.uk"></div>
-      <div class="field"><label class="lbl" for="al-pw">Password</label><input class="input ${e.admin ? 'err' : ''}" id="al-pw" name="password" type="password" value="Admin@1234"></div>
+      ${CLOUD.on ? '' : `<div class="demo-note">${ic('info', 18)}<span>Default admin: <b>admin@easycabbuilder.co.uk</b>, password <b class="mono">Admin@1234</b>.</span></div>`}
+      <div class="field"><label class="lbl" for="al-email">Work email</label><input class="input ${e.admin ? 'err' : ''}" id="al-email" name="email" type="email" value="${CLOUD.on ? '' : 'admin@easycabbuilder.co.uk'}" autocomplete="username"></div>
+      <div class="field"><label class="lbl" for="al-pw">Password</label><input class="input ${e.admin ? 'err' : ''}" id="al-pw" name="password" type="password" value="${CLOUD.on ? '' : 'Admin@1234'}" autocomplete="current-password"></div>
       ${e.admin ? `<p class="err-msg">${esc(e.admin)}</p>` : ''}
       <button class="btn btn-primary btn-lg">Sign in to Admin</button>
     </form></div></div>`;
 }
-SUB.adminLogin = f => {
+SUB.adminLogin = async f => {
   const d = Object.fromEntries(new FormData(f));
+  if (CLOUD.on) {
+    const err = await cloudSignIn(d.email, d.password);
+    if (err) { UI.errors = { admin: 'Those staff credentials aren’t recognised. Check the email and password.' }; render(); return; }
+    if (!CLOUD.staff) { await CLOUD.sb.auth.signOut(); cloudStop(); UI.errors = { admin: 'This login is not a staff account.' }; render(); return; }
+    UI.errors = {}; go('a-dash'); toast('Signed in as ' + (admin() ? admin().name + ' · ' + admin().role : d.email)); return;
+  }
   const u = DB.users.find(x => x.email.toLowerCase() === d.email.trim().toLowerCase() && x.password === d.password && x.active);
   if (!u) { UI.errors = { admin: 'Those staff credentials aren’t recognised. Check the email and password.' }; render(); return; }
   UI.session.adminId = u.id; UI.errors = {}; go('a-dash'); toast('Signed in as ' + u.name + ' · ' + u.role);
@@ -8853,7 +8901,9 @@ function custTop() {
 }
 A.notif = t => { const n = DB.notifications.find(x => x.id === t.dataset.id); if (n) { n.read = true; save(); if (n.orderId && (DB.orders || []).some(o => o.id === n.orderId) && t.dataset.route === 'a-quote') { go('a-order:' + n.orderId); return; } if (n.quoteId && byId('quotes', n.quoteId)) { go(t.dataset.route + ':' + n.quoteId); return; } } UI.open = null; renderTopbarOnly(); };
 A.readAll = t => { DB.notifications.filter(n => n.to === t.dataset.to).forEach(n => n.read = true); save(); renderTopbarOnly(); };
-A.logout = () => { UI.session.customerId = null; UI.draft = null; UI.bs = null; go('home'); toast('You’ve been logged out'); };
+A.logout = async () => {
+  if (CLOUD.on && CLOUD.user) { await cloudFlush(); await CLOUD.sb.auth.signOut(); cloudStop(); go('home'); toast('You’ve been logged out'); return; }
+  UI.session.customerId = null; UI.draft = null; UI.bs = null; go('home'); toast('You’ve been logged out'); };
 SUB.csearch = f => { UI.filters.cq = Object.assign({}, UI.filters.cq, { s: new FormData(f).get('q'), page: 1 }); go('c-quotes'); };
 
 /* ---------- quote listing helpers ---------- */
@@ -12595,7 +12645,7 @@ A.orderBackToBasket = () => { UI.orderStep = null; render(); window.scrollTo(0, 
 CH.ordCust = t => { UI.orderDraft.customerId = t.value; const y = window.scrollY; render(); window.scrollTo(0, y); };
 CH.ordRef = t => { UI.orderDraft.reference = t.value.trim(); };
 CH.ordNotes = t => { UI.orderDraft.notes = t.value.trim(); };
-A.orderSubmit = () => {
+A.orderSubmit = async () => {
   const lines = UI.basket || []; if (!lines.length) { toast('The basket is empty'); return; }
   const adm = UI.route.startsWith('a-'), d = UI.orderDraft, u = adm ? admin() : null, cu = adm ? cust(d.customerId) : me();
   // the reference and notes boxes only report on change; read them straight from the page too, so a click straight after typing keeps them
@@ -12613,7 +12663,8 @@ A.orderSubmit = () => {
   DB.notifications[0].orderId = order.id;
   UI.basket = []; UI.orderStep = null; UI.orderDraft = { reference: '', notes: '', customerId: '' };
   save(); renderTopbarOnly();
-  toast('Order ' + number + ' submitted');
+  if (CLOUD.on && CLOUD.user) { await cloudFlush(); if (CLOUD.failed) toast('The order is saved on this screen but not on the server yet. Keep this page open; it keeps trying.', { err: 1 }); }   // the database gives the order its final number
+  toast('Order ' + order.number + ' submitted');
   go(adm ? 'a-order:' + order.id : 'c-orderdone:' + order.id);
 };
 /* customer: confirmation page */
@@ -14567,7 +14618,9 @@ function adminTop() {
       ${UI.open === 'auser' ? `<div class="dd dd-menu" style="width:220px"><button data-act="go" data-to="a-settings">${ic('settings', 17)}Settings</button><button data-act="go" data-to="a-roles">${ic('shield', 17)}Roles & Permissions</button><div class="divider"></div><button data-act="alogout">${ic('logout', 17)}Logout</button></div>` : ''}</div>
   </header>`;
 }
-A.alogout = () => { UI.session.adminId = null; go('home'); toast('Signed out of Admin'); };
+A.alogout = async () => {
+  if (CLOUD.on && CLOUD.user) { await cloudFlush(); await CLOUD.sb.auth.signOut(); cloudStop(); go('home'); toast('Signed out of Admin'); return; }
+  UI.session.adminId = null; go('home'); toast('Signed out of Admin'); };
 SUB.asearch = f => { UI.filters.aq = Object.assign({}, UI.filters.aq, { s: new FormData(f).get('q'), status: '', page: 1 }); go('a-quotes'); };
 
 /* ---------- charts ---------- */
@@ -15016,7 +15069,8 @@ function aSettings() {
   <div class="two-col"><form class="card" data-submit="settings" novalidate><div class="card-head"><h3>Company</h3></div><div class="card-body stack"><div class="form-grid">${f('company', 'Company name')}${f('phone', 'Telephone')}${f('email', 'Email')}${f('address', 'Address')}${f('city', 'City')}${f('postcode', 'Postcode')}</div>
     <div class="divider"></div><div class="form-grid">${f('prefix', 'Quote number prefix')}${f('nextNo', 'Next quote number', 'number')}</div><p class="hint">Next quote will be <span class="mono">${esc(s.prefix)}${pad5(s.nextNo)}</span>.</p><div><button class="btn btn-primary">Save settings</button></div></div></form>
   <div class="stack"><section class="card card-pad stack"><div class="row"><span class="av" style="width:44px;height:44px">${initials(u.name)}</span><div><b>${esc(u.name)}</b><div class="muted" style="font-size:12.5px">${esc(u.role)} · ${esc(u.email)}</div></div></div></section>
-  <section class="card card-pad stack"><h3 style="font-size:15px">Prototype data</h3><p class="prose-sm">Everything in this prototype is stored in your browser. Reset to put back the original customers, quotes and catalogue.</p><div><button class="btn btn-danger" data-act="resetAsk">${ic('refresh', 16)} Reset demo data</button></div></section></div></div>`;
+  ${CLOUD.on ? `<section class="card card-pad stack"><h3 style="font-size:15px">Shared database</h3><p class="prose-sm">Connected to Supabase. Customers, quotes, orders, the catalogue and settings are saved on the server and shared by every login. Showing ${DB.customers.length} customers, ${DB.quotes.length} quotes and ${DB.orders.length} orders.</p><p class="prose-sm">Moving over from the browser version? Open this page in the browser that has your saved data and upload it once.</p><div><button class="btn btn-secondary" data-act="cloudImport">${ic('download', 16)} Upload this browser’s data</button></div><p class="hint">New staff logins are added in Supabase (Authentication, then the staff table). See SUPABASE-SETUP.md.</p></section>`
+    : `<section class="card card-pad stack"><h3 style="font-size:15px">Prototype data</h3><p class="prose-sm">Everything in this prototype is stored in your browser. Reset to put back the original customers, quotes and catalogue.</p><div><button class="btn btn-danger" data-act="resetAsk">${ic('refresh', 16)} Reset demo data</button></div></section>`}</div></div>`;
 }
 SUB.settings = f => { const d = Object.fromEntries(new FormData(f)); Object.assign(DB.settings, d, { nextNo: Math.max(1, parseInt(d.nextNo, 10) || DB.settings.nextNo) }); save(); refreshMain(); toast('Settings saved'); };
 
@@ -15373,11 +15427,205 @@ function submitDesign() {
 /* =========================================================
    Boot
    ========================================================= */
+/* =========================================================
+   Cloud: Supabase (one shared database and real logins, so 500+ trade customers and staff all see the same orders).
+   Switched on by cloud-config.js (url + anon key). Without it the app runs on this browser's storage as before.
+   Customers, quotes, orders and notifications are one row each; the catalogue and settings are shared documents.
+   The database decides who sees what (Row Level Security) and gives every quote and order its number.
+   ========================================================= */
+const CLOUD_CFG = window.ECB_CLOUD || {};
+const CLOUD = { on: !!(CLOUD_CFG.url && CLOUD_CFG.anonKey && window.supabase), sb: null, user: null, staff: null, customerId: null, booting: false, pushing: false, again: false, pushT: null, pullT: null, failed: false,
+  snap: { customers: new Map(), quotes: new Map(), orders: new Map(), notifications: new Map(), shared: new Map(), staff_only: new Map() }, since: {} };
+const CL_ROWS = {
+  customers: { t: 'customers', row: o => { const d = Object.assign({}, o); delete d.password; return { id: o.id, active: o.active !== false, data: d }; } },
+  quotes: { t: 'quotes', row: o => ({ id: o.id, customer_id: o.customerId || null, data: o }) },
+  orders: { t: 'orders', row: o => ({ id: o.id, customer_id: o.customerId || null, data: o }) },
+  notifications: { t: 'notifications', row: o => ({ id: o.id, to_id: String(o.to || 'admin'), data: o }) }
+};
+const CL_GUARD = ['number', 'discountPct', 'status', 'customerId', 'discount', 'active'];        // fields the database may set itself
+const CL_SHARED = ['settings', 'items', 'categories', 'rooms', 'cabColours', 'edgingColours', 'drawerTypes', 'worktopColours', 'legTypes', 'finishNotes', 'doorStyles', 'doorColours', 'doorRange', 'sample'];
+const CL_STAFF = ['roles', 'discountHistory', 'users'];
+const clStaffDoc = k => k === 'users' ? (DB.users || []).map(u => { const c = Object.assign({}, u); delete c.password; return c; }) : DB[k];
+function cloudBlank() {                                                         // the app's built-in catalogue, without the demo customers, quotes and orders
+  const d = seed(); d.customers = []; d.quotes = []; d.orders = []; d.notifications = []; d.discountHistory = []; d.users = []; return d;
+}
+async function cloudAll(t, cols) {                                              // every row the signed-in user may see (1000 at a time)
+  const out = []; for (let from = 0; ; from += 1000) {
+    const r = await CLOUD.sb.from(t).select(cols).order('updated_at', { ascending: true }).range(from, from + 999);
+    if (r.error) throw r.error; out.push(...r.data); if (r.data.length < 1000) return out;
+  }
+}
+async function cloudLoadAll() {
+  const sb = CLOUD.sb, who = await sb.rpc('whoami'); if (who.error) throw who.error;
+  CLOUD.staff = (who.data && who.data.staff) || null; CLOUD.customerId = (who.data && who.data.customer) || null;
+  Object.values(CLOUD.snap).forEach(m => m.clear());
+  DB = cloudBlank();
+  const sh = await sb.from('shared').select('key,data'); if (sh.error) throw sh.error;
+  sh.data.forEach(r => { DB[r.key] = r.data; CLOUD.snap.shared.set(r.key, JSON.stringify(r.data)); });
+  if (CLOUD.staff) { const so = await sb.from('staff_only').select('key,data'); if (so.error) throw so.error; so.data.forEach(r => { DB[r.key] = r.data; CLOUD.snap.staff_only.set(r.key, JSON.stringify(r.data)); }); }
+  for (const [k, m] of Object.entries(CL_ROWS)) {
+    const rows = await cloudAll(m.t, 'id,data,updated_at');
+    DB[k] = rows.map(r => r.data); rows.forEach(r => CLOUD.snap[k].set(r.id, JSON.stringify(m.row(r.data).data)));
+    CLOUD.since[k] = rows.length ? rows[rows.length - 1].updated_at : '1970-01-01T00:00:00Z';
+  }
+  DB.quotes.sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || ''))); DB.orders.sort((a, b) => String(b.submitted || '').localeCompare(String(a.submitted || ''))); DB.notifications.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+  if (CLOUD.staff) {
+    DB.users = Array.isArray(DB.users) ? DB.users : [];
+    let u = DB.users.find(x => x.id === CLOUD.staff.id);
+    if (!u) { u = { id: CLOUD.staff.id, name: (CLOUD.staff.data && CLOUD.staff.data.name) || CLOUD.user.email, email: CLOUD.user.email, role: CLOUD.staff.role, active: true }; DB.users.unshift(u); }
+    u.role = CLOUD.staff.role; u.active = true;
+  }
+  DB.orders = DB.orders || []; DB.settings.orderPrefix = DB.settings.orderPrefix || 'OR-2026-'; DB.settings.nextOrderNo = DB.settings.nextOrderNo || 1;
+  topUpCatalogue(); topUpFinishes(); syncBoardSheet();                         // brings the shared catalogue up to this version of the app (saved by staff only)
+}
+function cloudSync(state, msg) {                                                // a small dot in the corner: saved / saving / not saved
+  let el = document.getElementById('cloudDot');
+  if (!el) { el = document.createElement('div'); el.id = 'cloudDot'; el.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:60;padding:5px 10px;border-radius:999px;font:600 12px/1.2 Manrope,sans-serif;box-shadow:0 2px 8px #0002;pointer-events:none'; document.body.appendChild(el); }
+  const st = { ok: ['#e7f3ea', '#1d6b34', 'Saved'], busy: ['#eef0f3', '#3b4450', 'Saving…'], load: ['#eef0f3', '#3b4450', 'Loading…'], err: ['#fbe9e7', '#a3321f', msg || 'Not saved, retrying'] }[state] || ['#eef0f3', '#3b4450', state];
+  el.style.background = st[0]; el.style.color = st[1]; el.textContent = st[2]; el.style.display = CLOUD.user ? '' : 'none';
+}
+function cloudSchedule(ms) { if (!CLOUD.user) return; clearTimeout(CLOUD.pushT); CLOUD.pushT = setTimeout(cloudPush, ms == null ? 700 : ms); }
+async function cloudPush() {
+  if (!CLOUD.user) return;
+  if (CLOUD.pushing) { CLOUD.again = true; return; }
+  CLOUD.pushing = true; CLOUD.again = false; let numbered = false;
+  const sb = CLOUD.sb, staff = !!CLOUD.staff;
+  try {
+    for (const [k, m] of Object.entries(CL_ROWS)) {
+      const arr = DB[k] || [], seen = new Set(), up = [];
+      arr.forEach(o => { if (!o || !o.id || o.id === 'c-guest' || o.customerId === 'c-guest') return; if (k === 'customers' && !staff && o.id !== CLOUD.customerId) return; seen.add(o.id); const r = m.row(o), j = JSON.stringify(r.data); if (CLOUD.snap[k].get(o.id) !== j) up.push({ o, r, j }); });
+      if (up.length) cloudSync('busy');
+      for (let i = 0; i < up.length; i += 100) {
+        const part = up.slice(i, i + 100), res = await sb.from(m.t).upsert(part.map(x => x.r)).select('id,data');
+        if (res.error && res.error.code === '42501') { await cloudRefetch(k, part.map(x => x.o.id)); numbered = true; continue; }   // not allowed (e.g. the quote is now being reviewed): take the server's copy
+        if (res.error) throw res.error;
+        res.data.forEach(row => {
+          const x = part.find(p => p.o.id === row.id); if (!x) return;
+          const untouched = JSON.stringify(m.row(x.o).data) === x.j;           // nothing changed on screen while it was saving
+          CL_GUARD.forEach(f => { if (row.data[f] !== undefined && JSON.stringify(row.data[f]) !== JSON.stringify(x.o[f])) { x.o[f] = row.data[f]; if (f === 'number') numbered = true; } });
+          CLOUD.snap[k].set(row.id, untouched ? JSON.stringify(m.row(x.o).data) : x.j);
+        });
+      }
+      const gone = [...CLOUD.snap[k].keys()].filter(id => !seen.has(id) && (k !== 'customers' || staff));
+      if (gone.length) { const res = await sb.from(m.t).delete().in('id', gone); if (res.error) throw res.error; gone.forEach(id => CLOUD.snap[k].delete(id)); }
+    }
+    if (staff) {
+      for (const key of CL_SHARED) { if (DB[key] === undefined) continue; const j = JSON.stringify(DB[key]); if (CLOUD.snap.shared.get(key) === j) continue; cloudSync('busy'); const res = await sb.from('shared').upsert({ key, data: DB[key] }); if (res.error) throw res.error; CLOUD.snap.shared.set(key, j); }
+      for (const key of CL_STAFF) { const doc = clStaffDoc(key); if (doc === undefined) continue; const j = JSON.stringify(doc); if (CLOUD.snap.staff_only.get(key) === j) continue; const res = await sb.from('staff_only').upsert({ key, data: doc }); if (res.error) throw res.error; CLOUD.snap.staff_only.set(key, j); }
+    }
+    CLOUD.failed = false; cloudSync('ok');
+  } catch (e) {
+    console.error('Cloud save failed', e); cloudSync('err', 'Not saved: ' + (e.message || 'no connection') + '. Retrying');
+    if (!CLOUD.failed) toast('Could not save to the server. It will keep trying.', { err: 1 }); CLOUD.failed = true; CLOUD.again = false; clearTimeout(CLOUD.pushT); CLOUD.pushT = setTimeout(cloudPush, 8000);
+  } finally {
+    CLOUD.pushing = false;
+    if (numbered && !cloudTyping()) { const y = window.scrollY; render(); window.scrollTo(0, y); }
+    if (CLOUD.again) cloudSchedule(100);
+  }
+}
+async function cloudRefetch(k, ids) {
+  const m = CL_ROWS[k], r = await CLOUD.sb.from(m.t).select('id,data').in('id', ids); if (r.error) throw r.error;
+  const arr = DB[k] = DB[k] || [];
+  ids.forEach(id => {
+    const row = r.data.find(x => x.id === id), i = arr.findIndex(o => o.id === id);
+    if (row) { if (i >= 0) arr[i] = row.data; else arr.unshift(row.data); CLOUD.snap[k].set(id, JSON.stringify(m.row(row.data).data)); }
+    else { if (i >= 0) arr.splice(i, 1); CLOUD.snap[k].delete(id); }
+  });
+  toast('Some changes were not saved: that record is locked or no longer yours to edit. The latest version is shown.', { err: 1 });
+}
+async function cloudFlush() { clearTimeout(CLOUD.pushT); for (let i = 0; i < 40 && CLOUD.pushing; i++) await new Promise(r => setTimeout(r, 100)); await cloudPush(); }
+const cloudTyping = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !!a.closest('#app,#modal-root,#designer-root'); };
+async function cloudPull() {                                                    // other people's changes (a new order, a status change): fetched every 45 seconds and when the tab comes back
+  if (!CLOUD.user || CLOUD.pushing) return;
+  let changed = false;
+  try {
+    for (const [k, m] of Object.entries(CL_ROWS)) {
+      const r = await CLOUD.sb.from(m.t).select('id,data,updated_at').gt('updated_at', CLOUD.since[k] || '1970-01-01T00:00:00Z').order('updated_at', { ascending: true }).limit(1000);
+      if (r.error) throw r.error;
+      r.data.forEach(row => {
+        CLOUD.since[k] = row.updated_at;
+        const arr = DB[k] = DB[k] || [], i = arr.findIndex(o => o.id === row.id);
+        if (i >= 0 && JSON.stringify(m.row(arr[i]).data) !== CLOUD.snap[k].get(row.id)) return;     // edited here and not saved yet: this screen's copy wins
+        const j = JSON.stringify(m.row(row.data).data); if (i >= 0 && CLOUD.snap[k].get(row.id) === j) return;
+        if (i >= 0) arr[i] = row.data; else arr.unshift(row.data);
+        CLOUD.snap[k].set(row.id, j); changed = true;
+      });
+    }
+  } catch (e) { console.warn('Cloud refresh failed', e); }
+  if (changed && !cloudTyping() && !document.querySelector('#modal-root .modal')) { const y = window.scrollY; render(); window.scrollTo(0, y); }
+}
+async function cloudStart(user) {
+  CLOUD.user = user; cloudSync('load');
+  try { await cloudLoadAll(); }
+  catch (e) { console.error(e); toast('Could not load your account: ' + (e.message || 'no connection'), { err: 1 }); }
+  UI.session.adminId = CLOUD.staff ? CLOUD.staff.id : null;
+  UI.session.customerId = CLOUD.customerId || null;
+  cloudSync('ok'); clearInterval(CLOUD.pullT); CLOUD.pullT = setInterval(cloudPull, 45000);
+  cloudSchedule(1500);                                                          // staff: saves the catalogue the first time, and any top-ups
+}
+function cloudStop() {
+  clearInterval(CLOUD.pullT); clearTimeout(CLOUD.pushT);
+  CLOUD.user = null; CLOUD.staff = null; CLOUD.customerId = null; Object.values(CLOUD.snap).forEach(m => m.clear());
+  DB = cloudBlank(); UI.session = { customerId: null, adminId: null }; UI.basket = []; UI.draft = null; UI.bs = null; UI.ddraft = null;
+  cloudSync('ok');
+}
+async function cloudSignIn(email, password) {
+  const r = await CLOUD.sb.auth.signInWithPassword({ email: email.trim(), password });
+  if (r.error) return /confirm/i.test(r.error.message) ? 'Confirm your email first: open the link we sent you, then log in.' : 'That email and password don’t match an account. Check both and try again.';
+  await cloudStart(r.data.user); return null;
+}
+function cloudAskNewPassword() {
+  A._newPw = async () => {
+    const v = ($('#cl-newpw') || {}).value || ''; if (v.length < 8) { toast('Use at least 8 characters', { err: 1 }); return; }
+    const r = await CLOUD.sb.auth.updateUser({ password: v }); if (r.error) { toast(r.error.message, { err: 1 }); return; }
+    closeModal(); toast('Password changed. You are logged in.');
+  };
+  openModal(`${modalHead('Choose a new password')}<div class="modal-b stack" style="gap:12px"><div class="field"><label class="lbl" for="cl-newpw">New password</label><input class="input" id="cl-newpw" type="password" autocomplete="new-password"></div><p class="hint">At least 8 characters.</p></div><div class="modal-f"><button class="btn btn-primary" data-act="_newPw">Save password</button></div>`, 'sm');
+}
+async function cloudBoot() {
+  CLOUD.sb = window.supabase.createClient(CLOUD_CFG.url, CLOUD_CFG.anonKey);
+  CLOUD.sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') setTimeout(cloudAskNewPassword, 300); });
+  window.addEventListener('focus', () => cloudPull());
+  window.addEventListener('beforeunload', e => { if (CLOUD.user && (CLOUD.pushing || CLOUD.failed)) { e.preventDefault(); e.returnValue = ''; } });
+  CLOUD.booting = true; render();
+  try { const s = await CLOUD.sb.auth.getSession(); if (s.data && s.data.session) await cloudStart(s.data.session.user); }
+  catch (e) { console.error(e); }
+  CLOUD.booting = false;
+  if (UI.route.startsWith('a-') && !UI.session.adminId) UI.route = 'admin-login';
+  render();
+}
+/* staff, once: copy what this browser has saved (customers, quotes, orders, catalogue, settings) up to the shared database */
+A.cloudImport = () => {
+  let local = null; try { local = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { }
+  const L = local && local.DB; if (!L) { toast('This browser has no saved data to upload', { err: 1 }); return; }
+  const n = k => (L[k] || []).length;
+  A._confirm = async () => {
+    closeModal(); cloudSync('busy');
+    try {
+      const sb = CLOUD.sb, up = async (t, rows) => { for (let i = 0; i < rows.length; i += 100) { const r = await sb.from(t).upsert(rows.slice(i, i + 100)); if (r.error) throw r.error; } };
+      await up('shared', CL_SHARED.filter(k => L[k] !== undefined).map(key => ({ key, data: L[key] })));
+      await up('staff_only', CL_STAFF.filter(k => L[k] !== undefined).map(key => ({ key, data: key === 'users' ? L.users.map(u => { const c = Object.assign({}, u); delete c.password; return c; }) : L[key] })));
+      for (const [k, m] of Object.entries(CL_ROWS)) await up(m.t, (L[k] || []).filter(o => o && o.id && o.id !== 'c-guest').map(m.row));
+      const sc = await sb.rpc('sync_counters'); if (sc.error) throw sc.error;
+      await cloudLoadAll(); render(); cloudSync('ok');
+      toast('Uploaded: ' + n('customers') + ' customers, ' + n('quotes') + ' quotes, ' + n('orders') + ' orders');
+    } catch (e) { console.error(e); cloudSync('err', 'Upload failed'); toast('Upload failed: ' + (e.message || e), { err: 1 }); }
+  };
+  openModal(`${modalHead('Upload this browser’s data')}<div class="modal-b stack" style="gap:12px"><p>This copies what is saved in this browser into the shared database: <b>${n('customers')}</b> customers, <b>${n('quotes')}</b> quotes, <b>${n('orders')}</b> orders, plus the catalogue, colours and settings.</p><p class="hint">Anything with the same ID in the database is replaced. Demo customers and quotes are included if they are still in this browser. Customers then sign up with the same email to get their login, and their account is linked automatically.</p></div><div class="modal-f"><button class="btn btn-secondary" data-act="closeModal">Cancel</button><button class="btn btn-primary" data-act="_confirm">Upload</button></div>`, 'sm');
+};
+
 load();
-save(); // persist seed data and the default admin to this browser's localStorage on first visit
-restoreSession();
-if (UI.route.startsWith('a-') && !UI.session.adminId) UI.route = 'admin-login';
-render();
+if (CLOUD.on) {
+  DB = cloudBlank(); UI.session = { customerId: null, adminId: null };
+  try { const u = JSON.parse(localStorage.getItem(STORE_KEY + '.ui') || 'null'); if (u) Object.assign(UI, u); } catch (e) { }   // this screen's basket and unfinished quote
+  cloudBoot();
+}
+else {
+  save(); // persist seed data and the default admin to this browser's localStorage on first visit
+  restoreSession();
+  if (UI.route.startsWith('a-') && !UI.session.adminId) UI.route = 'admin-login';
+  render();
+}
 if (UI.plannerOpen && ['c-builder', 'c-design'].includes(routeParts()[0]) && CD()) A.planRoom();
 storageWarning();
 
