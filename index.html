@@ -14610,9 +14610,74 @@ function afterRender(r) {
    Admin panel
    ========================================================= */
 const activePill = a => `<span class="pill ${a ? 'st-active' : 'st-inactive'}">${a ? 'Active' : 'Inactive'}</span>`;
+/* ---------- Staff logins (shared database): Admin > Users talks to the 'staff-admin' server function (Super Admin only) ---------- */
+async function staffFn(body) {
+  const r = await CLOUD.sb.functions.invoke('staff-admin', { body });
+  if (r.error) { let m = r.error.message; try { const j = await r.error.context.json(); if (j && j.error) m = j.error; } catch (e) { } if (/Failed to send|fetch/i.test(m)) m = 'The staff-admin function is not set up in Supabase yet (see SUPABASE-SETUP.md, step 8).'; throw new Error(m); }
+  if (r.data && r.data.error) throw new Error(r.data.error);
+  return r.data;
+}
+const staffSyncUser = s => {                                                     // keep the app's own staff list (names on quotes, assignments) in step
+  DB.users = DB.users || []; let u = DB.users.find(x => x.id === s.id);
+  if (!u) { u = { id: s.id }; DB.users.push(u); }
+  Object.assign(u, { name: s.name, email: s.email, role: s.role, active: s.active !== false }); delete u.password;
+};
+async function staffLoad() {
+  UI.staffErr = null;
+  try { const d = await staffFn({ action: 'list' }); UI.staffList = d.staff || []; UI.staffList.forEach(staffSyncUser); save(); }
+  catch (e) { UI.staffList = []; UI.staffErr = e.message; }
+  if (UI.route === 'a-users') { const y = window.scrollY; render(); window.scrollTo(0, y); }
+}
+function aStaffCloud() {
+  const me0 = admin(), sup = me0 && me0.role === 'Super Admin';
+  if (UI.staffList == null) { UI.staffList = 'loading'; setTimeout(staffLoad, 0); }
+  const list = Array.isArray(UI.staffList) ? UI.staffList : [];
+  const roleSel = (s) => `<select class="select" style="min-width:150px" data-chg="staffRole" data-id="${s.id}" ${!sup ? 'disabled' : ''}>${ROLES.filter(r => r !== 'Customer').map(r => `<option ${r === s.role ? 'selected' : ''}>${r}</option>`).join('')}</select>`;
+  const when = t => t ? fmtDT(t) : '<span class="muted">Never</span>';
+  return `<div class="page-head"><div><h1>Users</h1><p>Staff logins for Admin. ${sup ? 'Add someone below: they can sign in straight away at <span class="mono">' + esc(location.origin) + '/#admin</span>.' : 'Only a Super Admin can add or change staff logins.'}</p></div></div>
+  ${sup ? `<section class="card card-pad" style="margin-bottom:20px"><h3 style="font-size:15px;margin-bottom:12px">Add staff member</h3>
+    <form data-submit="staffAdd" class="stack" novalidate>
+      <div class="form-grid"><div class="field"><label class="lbl" for="sa-name">Full name</label><input class="input" id="sa-name" name="name" autocomplete="off"></div>
+      <div class="field"><label class="lbl" for="sa-email">Work email</label><input class="input" id="sa-email" name="email" type="email" autocomplete="off"></div>
+      <div class="field"><label class="lbl" for="sa-pw">Password</label><div class="row" style="gap:8px"><input class="input" id="sa-pw" name="password" type="text" autocomplete="new-password" style="flex:1"><button type="button" class="btn btn-secondary btn-sm" data-act="staffGenPw">Generate</button></div><span class="hint">At least 8 characters. Give it to them; they can change it with “Forgot password?”.</span></div>
+      <div class="field"><label class="lbl" for="sa-role">Role</label><select class="select" id="sa-role" name="role">${ROLES.filter(r => r !== 'Customer').map(r => `<option ${r === 'Sales User' ? 'selected' : ''}>${r}</option>`).join('')}</select><span class="hint">Super Admin can manage staff, prices and settings.</span></div></div>
+      <div id="sa-err"></div><div><button class="btn btn-primary" id="sa-btn">${ic('plus', 16)} Add staff member</button></div>
+    </form></section>` : ''}
+  <section class="card"><div class="card-head"><h3>Staff logins</h3><span class="tag">${list.length}</span><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="staffRefresh">${ic('refresh', 15)} Refresh</button></div>
+    ${UI.staffErr ? `<div class="alert" style="margin:12px 16px;color:var(--bad)">${esc(UI.staffErr)}</div>` : ''}
+    ${UI.staffList === 'loading' ? '<div class="empty"><p>Loading staff logins…</p></div>' : `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Staff member</th><th>Role</th><th>Status</th><th>Last signed in</th><th></th></tr></thead><tbody>
+    ${list.map(s => `<tr><td><div class="row"><span class="av">${initials(s.name || s.email)}</span><div><div class="strong">${esc(s.name || '—')}${me0 && s.id === me0.id ? ' <span class="tag">You</span>' : ''}</div><div class="muted" style="font-size:12px">${esc(s.email)}</div></div></div></td>
+      <td>${roleSel(s)}</td><td>${activePill(s.active)}</td><td class="tnum" style="font-size:12.5px">${when(s.lastSignIn)}</td>
+      <td class="act">${sup ? `<button class="btn btn-ghost btn-sm" data-act="staffPw" data-id="${s.id}">Set new password</button><button class="btn btn-ghost btn-sm" data-act="staffActive" data-id="${s.id}" data-v="${s.active ? '0' : '1'}" ${me0 && s.id === me0.id ? 'disabled' : ''}>${s.active ? 'Turn off access' : 'Turn on access'}</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5"><div class="empty"><p>No staff logins found.</p></div></td></tr>'}
+    </tbody></table></div>`}</section>`;
+}
+A.staffRefresh = () => { UI.staffList = 'loading'; render(); staffLoad(); };
+A.staffGenPw = () => { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', a = new Uint32Array(12); crypto.getRandomValues(a); const i = $('#sa-pw'); if (i) i.value = [...a].map(n => c[n % c.length]).join('') + '!7'; };
+SUB.staffAdd = async f => {
+  const d = Object.fromEntries(new FormData(f)), b = $('#sa-btn'), err = m => { $('#sa-err').innerHTML = `<p class="err-msg">${esc(m)}</p>`; };
+  if (!String(d.name || '').trim() || !/^\S+@\S+\.\S+$/.test(d.email || '') || String(d.password || '').length < 8) { err('Enter a name, a valid email and a password of at least 8 characters.'); return; }
+  b.disabled = true; b.classList.add('loading');
+  try { const r = await staffFn({ action: 'create', name: d.name, email: d.email, password: d.password, role: d.role }); staffSyncUser(r.staff); save(); toast(r.staff.name + ' can now sign in to Admin'); UI.staffList = 'loading'; render(); staffLoad(); }
+  catch (e) { b.disabled = false; b.classList.remove('loading'); err(e.message); }
+};
+CH.staffRole = async t => {
+  try { await staffFn({ action: 'update', id: t.dataset.id, role: t.value }); const s = (UI.staffList || []).find(x => x.id === t.dataset.id); if (s) { s.role = t.value; staffSyncUser(s); save(); } toast('Role changed to ' + t.value); }
+  catch (e) { toast(e.message, { err: 1 }); staffLoad(); }
+};
+A.staffActive = async t => {
+  const on = t.dataset.v === '1', s = (UI.staffList || []).find(x => x.id === t.dataset.id); if (!s) return;
+  const go2 = async () => { try { await staffFn({ action: 'update', id: s.id, active: on }); s.active = on; staffSyncUser(s); save(); toast(s.name + (on ? ' can sign in to Admin again' : ' can no longer sign in to Admin')); const y = window.scrollY; render(); window.scrollTo(0, y); } catch (e) { toast(e.message, { err: 1 }); } };
+  if (on) go2(); else confirmBox('Turn off ' + s.name + '’s access?', 'They will no longer be able to sign in to Admin. Their name stays on the quotes and orders they worked on. You can turn it back on at any time.', 'Turn off access', go2, true);
+};
+A.staffPw = t => {
+  const s = (UI.staffList || []).find(x => x.id === t.dataset.id); if (!s) return;
+  A._staffPwSave = async () => { const v = ($('#sp-new') || {}).value || ''; if (v.length < 8) { toast('Use at least 8 characters', { err: 1 }); return; } try { await staffFn({ action: 'update', id: s.id, password: v }); closeModal(); toast('New password set for ' + s.name); } catch (e) { toast(e.message, { err: 1 }); } };
+  openModal(`${modalHead('New password for ' + esc(s.name))}<div class="modal-b stack" style="gap:12px"><div class="field"><label class="lbl" for="sp-new">New password</label><input class="input" id="sp-new" type="text" autocomplete="new-password"></div><p class="hint">At least 8 characters. Tell ${esc(s.name.split(' ')[0] || 'them')} the new password; they can change it later with “Forgot password?”.</p></div><div class="modal-f"><button class="btn btn-secondary" data-act="closeModal">Cancel</button><button class="btn btn-primary" data-act="_staffPwSave">Set password</button></div>`, 'sm');
+};
 function adminView(r, p) {
   const u = admin(); if (!u) { UI.session.adminId = null; return adminLoginView(); }
   const V = { 'a-dash': aDash, 'a-orders': cOrders, 'a-basket': cBasket, 'a-orderlist': aOrderList, 'a-order': aOrder, 'a-quotes': aQuotes, 'a-quote': aQuote, 'a-customers': aCustomers, 'a-discounts': aDiscounts, 'a-files': aFiles, 'a-pricing': aPricing, 'a-roles': aRoles, 'a-settings': aSettings };
+  if (CLOUD.on) V['a-users'] = aStaffCloud;                                       // shared database: real staff logins
   const content = V[r] ? V[r](p) : ENT[r.slice(2)] ? entPage(r.slice(2)) : aDash();
   const act = r === 'a-quote' ? 'a-quotes' : r === 'a-order' ? 'a-orderlist' : r === 'a-basket' ? 'a-orders' : r;
   const pend = DB.quotes.filter(q => q.status === 'Submitted').length;

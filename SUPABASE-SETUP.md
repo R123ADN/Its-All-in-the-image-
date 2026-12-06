@@ -52,6 +52,15 @@ Upload these files to any static host, such as Netlify, Vercel or Cloudflare Pag
 
 Use the address you set in step 3.
 
+## 8. Staff logins from Admin (the staff-admin function)
+This lets a Super Admin add staff, change their role, set a new password or turn their access off from **Admin > Users**, without going into Supabase.
+1. In Supabase open **Edge Functions**, then **Deploy a new function**, then **Via Editor**.
+2. Name it exactly `staff-admin`.
+3. Replace the example code with the whole of `supabase/functions/staff-admin/index.ts`, then click **Deploy function**.
+4. Leave **Verify JWT** switched on.
+
+The function runs on Supabase's servers with the private service key, which Supabase provides to it automatically. That key is never in the website. Only a signed-in, active **Super Admin** can use it.
+
 ## How access works
 | Who | Can see | Can change |
 |---|---|---|
