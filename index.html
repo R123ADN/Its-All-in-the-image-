@@ -7716,7 +7716,9 @@ const ICONS = {
   save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h8V3M8 21v-7h8v7"/>',
   layout: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
   sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
-  star: '<path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.4 6.4 20.3l1.1-6.2L3 9.7l6.2-.9z"/>'
+  star: '<path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.4 6.4 20.3l1.1-6.2L3 9.7l6.2-.9z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'
 };
 const ic = (n, s = 18, sw = 1.8) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 const logo = (light) => `<span class="brand"><img src="its-logo.png" alt="Its All In The Image" width="34" height="34" style="width:34px;height:34px;object-fit:contain;border-radius:8px;background:#fff;flex:none"><b><span class="easy">Easy</span> Cab <i>Builder</i></b></span>`;
@@ -8539,11 +8541,18 @@ A.buildQuote = t => { UI.preCat = t.dataset.cat || null; if (UI.session.customer
 /* =========================================================
    Public website
    ========================================================= */
+/* Day / dark mode (user, 6 Dec 2026): a sun / moon switch at the top right of every screen. The choice is kept in this browser;
+   until one is picked the app follows the computer's own setting. */
+const THEME_KEY = 'easycabbuilder.theme';
+const themeNow = () => document.documentElement.dataset.theme || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+const themeBtn = (cls = 'btn btn-ghost btn-icon') => { const dark = themeNow() === 'dark'; return `<button class="${cls}" data-act="themeToggle" title="${dark ? 'Switch to day mode' : 'Switch to dark mode'}" aria-label="${dark ? 'Switch to day mode' : 'Switch to dark mode'}">${ic(dark ? 'sun' : 'moon', 19)}</button>`; };
+A.themeToggle = () => { const t = themeNow() === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem(THEME_KEY, t); } catch (e) { } const y = window.scrollY; render(); window.scrollTo(0, y); };
+try { const t = localStorage.getItem(THEME_KEY); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) { }
 function pubNav() {
   return `<header class="pnav"><div class="pnav-in">
     <a data-act="go" data-to="home" aria-label="Easy Cab Builder home">${logo()}</a>
     <nav class="pnav-links" aria-label="Main"><a data-act="scroll" data-to="how">How it works</a><a data-act="scroll" data-to="categories">Cabinets</a><a data-act="scroll" data-to="finishes">Finishes</a><a data-act="scroll" data-to="faq">FAQ</a><a data-act="scroll" data-to="contact">Contact</a></nav>
-    <div class="pnav-cta">${UI.session.customerId && me() ? `<button class="btn btn-ghost" data-act="go" data-to="c-dash">My account</button>` : `<button class="btn btn-ghost" data-act="go" data-to="login">Log in</button>`}<button class="btn btn-primary" data-act="buildQuote">Build a Quote</button></div>
+    <div class="pnav-cta">${themeBtn()}${UI.session.customerId && me() ? `<button class="btn btn-ghost" data-act="go" data-to="c-dash">My account</button>` : `<button class="btn btn-ghost" data-act="go" data-to="login">Log in</button>`}<button class="btn btn-primary" data-act="buildQuote">Build a Quote</button></div>
   </div></header>`;
 }
 function heroScene() {
@@ -8907,6 +8916,7 @@ function custTop() {
     <button class="btn btn-ghost btn-icon menu-btn" data-act="nav" aria-label="Open menu">${ic('menu', 20)}</button>
     <form class="search input-wrap" data-submit="csearch" role="search">${ic('search', 16)}<input class="input" name="q" id="c-search" placeholder="Search quotes, references, projects" value="${esc((UI.filters.cq || {}).s || '')}"></form>
     <span class="spacer"></span>
+    ${themeBtn()}
     <button class="btn btn-ghost btn-icon bell" data-act="go" data-to="c-basket" aria-label="Basket, ${basketCount()} units" style="position:relative">${ic('basket', 20)}${basketCount() ? `<span class="dot" style="background:#d32f2f">${basketCount()}</span>` : ''}</button>
     <div class="dd-wrap"><button class="btn btn-ghost btn-icon bell" data-act="dd" data-dd="notif" aria-label="Notifications">${ic('bell', 20)}${unread ? `<span class="dot">${unread}</span>` : ''}</button>
       ${UI.open === 'notif' ? `<div class="dd"><div class="dd-h">Notifications<span class="spacer"></span>${unread ? `<button class="btn btn-ghost btn-sm" data-act="readAll" data-to="${c.id}">Mark all read</button>` : ''}</div><div class="dd-list">${notifList(c.id, 'c-quote')}</div></div>` : ''}</div>
@@ -14626,6 +14636,7 @@ function adminTop() {
     <button class="btn btn-ghost btn-icon menu-btn" data-act="nav" aria-label="Open menu">${ic('menu', 20)}</button>
     <form class="search input-wrap" data-submit="asearch" role="search">${ic('search', 16)}<input class="input" name="q" id="a-search" placeholder="Search quotes, customers, references" value="${esc((UI.filters.aq || {}).s || '')}"></form>
     <span class="spacer"></span>
+    ${themeBtn()}
     <button class="btn btn-ghost btn-sm hide-sm" data-act="go" data-to="home">${ic('home', 16)} Website</button>
     <button class="btn btn-ghost btn-icon bell" data-act="go" data-to="a-basket" aria-label="Basket, ${basketCount()} units" style="position:relative">${ic('basket', 20)}${basketCount() ? `<span class="dot" style="background:#d32f2f">${basketCount()}</span>` : ''}</button>
     <div class="dd-wrap"><button class="btn btn-ghost btn-icon bell" data-act="dd" data-dd="anotif" aria-label="Notifications">${ic('bell', 20)}${unread ? `<span class="dot">${unread}</span>` : ''}</button>
@@ -14980,12 +14991,32 @@ const entColl = key => ENT[key].coll || key;
 function entPage(key) {
   const E = ENT[key], f = UI.filters['e-' + key] = Object.assign({ s: '', act: '', x: (E.filter && E.filter.def) || '' }, UI.filters['e-' + key]);
   const io = E.exportCsv ? `<button class="btn btn-ghost" data-act="entExport" data-key="${key}">${ic('download', 17)} Export (Excel / CSV)</button>` : key === 'items' ? `<button class="btn btn-ghost" data-act="catImport">${ic('upload', 17)} Import from Excel</button><button class="btn btn-ghost" data-act="catExport">${ic('download', 17)} Export</button><button class="btn btn-ghost" data-act="catExport3">${ic('download', 17)} Export New Order cabinets (3 files)</button>` : '';
-  return `<div class="page-head"><div><h1>${E.title}</h1><p>${E.sub}</p></div><div class="actions">${io}<button class="btn btn-primary" data-act="entNew" data-key="${key}">${ic('plus', 17)} New ${E.one}</button></div></div>
+  return `<div class="page-head"><div><h1>${E.title}</h1><p>${key === 'edgingColours' ? 'The edging tapes for the board colours on the Lawcris sheet, with their price per metre. New Orders uses these.' : E.sub}</p></div><div class="actions">${io}<button class="btn btn-primary" data-act="entNew" data-key="${key}">${ic('plus', 17)} New ${E.one}</button></div></div>
+  ${key === 'edgingColours' ? edgeTapeSection() : ''}
   <section class="card"><div class="filters"><div class="input-wrap">${ic('search', 16)}<input class="input" data-in="entf" data-key="${key}" data-k="s" placeholder="Search ${E.title.toLowerCase()}" value="${esc(f.s)}"></div>
     ${E.filter ? `<select class="select" data-chg="entf" data-key="${key}" data-k="x" aria-label="Filter"><option value="">${E.filter.all}</option>${E.filter.opts().map(([v, l]) => `<option value="${v}" ${String(f.x) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` : ''}
     <select class="select" data-chg="entf" data-key="${key}" data-k="act" aria-label="Status"><option value="">Active and inactive</option><option value="1" ${f.act === '1' ? 'selected' : ''}>Active only</option><option value="0" ${f.act === '0' ? 'selected' : ''}>Inactive only</option></select></div>
     <div id="entTable">${entTable(key)}</div></section>`;
 }
+/* Edging tapes (user, 6 Dec 2026): one tape per board colour on the Lawcris sheet, matched by code, with its price per metre from Pricing
+   (standard or dearer band, 2mm and 0.8mm). This is what New Orders charges for the edging. */
+const edgeTapes = () => { const c = costCfg(); return ocList().map(b => { const dear = b.group === 3; return { b, dear, p2: dear ? c.edge2 : c.edge1, p08: dear ? c.edge08_2 : c.edge08_1 }; }); };
+function edgeTapeSection() {
+  const f = UI.filters.edgeTape = UI.filters.edgeTape || { s: '' }, s = f.s.toLowerCase();
+  const list = edgeTapes().filter(t => !s || (t.b.name + ' ' + t.b.code).toLowerCase().includes(s));
+  return `<section class="card" style="margin-bottom:20px"><div class="card-head"><h3>Edging tapes (Lawcris board sheet)</h3><span class="tag">${list.length}</span><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="edgeTapeExport">${ic('download', 15)} Export (Excel / CSV)</button></div>
+    <div class="filters"><div class="input-wrap">${ic('search', 16)}<input class="input" data-in="edgeTapeF" placeholder="Search edging tapes by colour or code" value="${esc(f.s)}"></div></div>
+    <div class="tbl-wrap" id="edgeTapeTbl"><table class="tbl"><thead><tr><th class="num">No.</th><th>Edging tape</th><th>Code</th><th>Price band</th><th class="num">2mm, per metre</th><th class="num">0.8mm, per metre</th></tr></thead><tbody>${list.map(t => `<tr><td class="num"><span class="mono muted">${t.b.sheetOrder + 1}</span></td><td>${swCell(t.b)}</td><td><span class="mono strong">${esc(t.b.code)}</span></td><td>${t.dear ? '<span class="tag oak">Dearer</span>' : '<span class="tag">Standard</span>'}</td><td class="num"><b>${GBP(t.p2)}</b></td><td class="num"><b>${GBP(t.p08)}</b></td></tr>`).join('') || `<tr><td colspan="6"><div class="empty"><h4>Nothing matches</h4></div></td></tr>`}</tbody></table></div>
+    <div class="pager"><span>Prices are cost per metre, ex VAT, set under Pricing (2mm and 0.8mm, standard and dearer). Front edges take 2mm, the rest 0.8mm.</span></div></section>
+    <h3 style="margin:4px 0 10px;font-size:15px">Other edging colours (older quote builder)</h3>`;
+}
+IN.edgeTapeF = t => { UI.filters.edgeTape.s = t.value; const y = window.scrollY; const el = t.closest('section'); if (el) { el.outerHTML = edgeTapeSection().replace(/<h3 style="margin:4px 0 10px[^]*$/, ''); const i = $('[data-in="edgeTapeF"]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } window.scrollTo(0, y); };
+A.edgeTapeExport = () => {
+  const rows = [['Sheet no.', 'Edging tape code', 'Colour', 'Price band', '2mm per metre (GBP, ex VAT)', '0.8mm per metre (GBP, ex VAT)', 'Swatch hex']].concat(edgeTapes().map(t => [t.b.sheetOrder + 1, t.b.code, t.b.name, t.dear ? 'Dearer' : 'Standard', (+t.p2).toFixed(2), (+t.p08).toFixed(2), t.b.hex || '']));
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"', blob = new Blob(['﻿' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Edging tapes ' + new Date().toISOString().slice(0, 10) + '.csv'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  toast('Exported ' + (rows.length - 1) + ' edging tapes');
+};
 const entList = key => {
   const E = ENT[key], f = UI.filters['e-' + key], s = f.s.toLowerCase();
   const list = DB[entColl(key)].filter(o => (!s || E.search(o).toLowerCase().includes(s)) && (f.act === '' || String(+o.active) === f.act) && (!E.filter || !f.x || (E.filter.fn ? E.filter.fn(o, f.x) : String(o[E.filter.k]) === String(f.x))));
