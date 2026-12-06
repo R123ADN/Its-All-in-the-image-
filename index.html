@@ -12226,6 +12226,7 @@ A.mtmBack = t => { MTM.back = t.dataset.v; mtmRefresh(); };CH.mtmDim = t => { co
 /* Cabinet colour for New Orders. Only price Group 1 (cheaper) and Group 2 (dearer)
    are offered. The choice drives the picture and the price shown, and follows the
    customer from the room pages into More Details, where it can be changed. */
+const boardFinLbl = c => /woodgrain/i.test(c.name || '') || /^[HK]/i.test(c.code || '') ? 'Woodgrain' : /^F/i.test(c.code || '') ? 'Structure' : 'Plain';   // by the board code: H / K wood decors, F structures, U / W plain
 const ocList = () => DB.cabColours.filter(c => c.sheet && c.active !== false).sort((a, b) => a.sheetOrder - b.sheetOrder);      // only the colours on the board sheet, in its order
 const ocGroup = c => c.group === 3 ? 2 : 1;           // now only picks the edging price: the dearer edging for the colours in EDGE_DEAR (the board itself is priced per colour)
 const orderColour = () => { const l = ocList(); return l.find(c => c.id === UI.orderColour) || l[0] || null; };
@@ -14925,8 +14926,13 @@ const ENT = {
     cols: [['Room', r => `<span class="strong">${esc(r.name)}</span>`], ['Categories', r => DB.categories.filter(c => c.rooms.includes(r.id) || c.rooms.includes('all')).length, 'num'], ['Sort', r => r.sort, 'num'], ['Status', r => activePill(r.active)]],
     fields: [{ k: 'name', l: 'Room name', req: 1 }, { k: 'sort', l: 'Sort order', type: 'number' }, { k: 'active', l: 'Active', type: 'toggle' }],
     defaults: () => ({ sort: DB.rooms.length + 1, active: true }), prep: o => { o.sort = +o.sort || 0; }, used: r => DB.categories.filter(c => c.rooms.includes(r.id)).length, usedWord: 'categories', saved: o => `${o.name} saved.` },
-  cabColours: { title: 'Cabinet Colours', one: 'cabinet colour', sub: 'Only admins can add colours. Customers see active colours in the quote builder; the price group sets which price column applies.', search: c => c.name + ' ' + c.code, filter: { k: 'group', all: 'All price groups', opts: () => [[1, 'Plain'], [2, 'Woodgrain'], [3, 'Structure']] },
-    cols: colourCols, fields: colourFields, defaults: () => ({ group: 1, finish: 'solid', hex: '#C9C4B8', adj: 0, active: true, image: null }), prep: o => { o.group = +o.group; o.adj = +o.adj || 0; },
+  /* user, 6 Dec 2026: the board colours exactly as on the supplier sheet (Lawcrisp MFC price list), in its order, with code, colour and sheet price; exportable */
+  cabColours: { title: 'Cabinet Colours', one: 'cabinet colour', sub: 'The board colours from the supplier sheet (Lawcrisp MFC price list, 2800 x 2070), in the sheet’s order, with each sheet’s price. Only the sheet colours are offered in New Orders.', search: c => c.name + ' ' + c.code,
+    filter: { k: 'sheet', all: 'All colours (sheet and others)', def: 'sheet', opts: () => [['sheet', 'Supplier sheet (in New Orders)'], ['other', 'Not on the sheet']], fn: (c, x) => x === 'sheet' ? !!c.sheet : !c.sheet },
+    sort: (a, b) => (a.sheet ? 0 : 1) - (b.sheet ? 0 : 1) || (a.sheet ? a.sheetOrder - b.sheetOrder : String(a.name).localeCompare(String(b.name))),
+    exportCsv: list => [['Sheet no.', 'Code', 'Colour', 'Finish', 'Sheet price (GBP, ex VAT)', 'Sheet size (mm)', 'Edging price', 'In New Orders', 'Status', 'Swatch hex']].concat(list.map(c => [c.sheet ? c.sheetOrder + 1 : '', c.code, c.name, boardFinLbl(c), c.sheet && c.sheetPrice != null ? (+c.sheetPrice).toFixed(2) : '', c.sheet ? '2800 x 2070' : '', c.group === 3 ? 'Dearer edging' : 'Standard edging', c.sheet ? 'Yes' : 'No', c.active === false ? 'Inactive' : 'Active', c.hex || ''])),
+    cols: [['No.', c => c.sheet ? `<span class="mono muted">${c.sheetOrder + 1}</span>` : '<span class="muted">—</span>', 'num'], ['Colour', swCell], ['Code', c => `<span class="mono strong">${esc(c.code)}</span>`], ['Finish', c => boardFinLbl(c)], ['Sheet price', c => c.sheet && c.sheetPrice != null ? `<b>${GBP(c.sheetPrice)}</b>` : '<span class="muted">—</span>', 'num'], ['Edging', c => c.group === 3 ? '<span class="tag oak">Dearer</span>' : '<span class="tag">Standard</span>'], ['New Orders', c => c.sheet ? '<span class="tag olive">Yes</span>' : '<span class="muted">No</span>'], ['Status', c => activePill(c.active)]],
+    fields: colourFields, defaults: () => ({ group: 1, finish: 'solid', hex: '#C9C4B8', adj: 0, active: true, image: null }), prep: o => { o.group = +o.group; o.adj = +o.adj || 0; },
     used: c => DB.quotes.filter(q => q.cabColour === c.id).length, saved: o => o.active ? `${o.name} saved. Customers can now choose it.` : `${o.name} saved as inactive.` },
   doorColours: { title: 'Door Colours', one: 'door colour', sub: 'Door colours customers can pick when they don’t match their cabinets.', search: c => c.name + ' ' + c.code,
     cols: colourCols, fields: colourFields, defaults: () => ({ group: 1, finish: 'solid', hex: '#C9C4B8', adj: 0, active: true, image: null }), prep: o => { o.group = +o.group; o.adj = +o.adj || 0; },
@@ -14972,17 +14978,30 @@ const ENT = {
 };
 const entColl = key => ENT[key].coll || key;
 function entPage(key) {
-  const E = ENT[key], f = UI.filters['e-' + key] = Object.assign({ s: '', act: '', x: '' }, UI.filters['e-' + key]);
-  const io = key === 'items' ? `<button class="btn btn-ghost" data-act="catImport">${ic('upload', 17)} Import from Excel</button><button class="btn btn-ghost" data-act="catExport">${ic('download', 17)} Export</button><button class="btn btn-ghost" data-act="catExport3">${ic('download', 17)} Export New Order cabinets (3 files)</button>` : '';
+  const E = ENT[key], f = UI.filters['e-' + key] = Object.assign({ s: '', act: '', x: (E.filter && E.filter.def) || '' }, UI.filters['e-' + key]);
+  const io = E.exportCsv ? `<button class="btn btn-ghost" data-act="entExport" data-key="${key}">${ic('download', 17)} Export (Excel / CSV)</button>` : key === 'items' ? `<button class="btn btn-ghost" data-act="catImport">${ic('upload', 17)} Import from Excel</button><button class="btn btn-ghost" data-act="catExport">${ic('download', 17)} Export</button><button class="btn btn-ghost" data-act="catExport3">${ic('download', 17)} Export New Order cabinets (3 files)</button>` : '';
   return `<div class="page-head"><div><h1>${E.title}</h1><p>${E.sub}</p></div><div class="actions">${io}<button class="btn btn-primary" data-act="entNew" data-key="${key}">${ic('plus', 17)} New ${E.one}</button></div></div>
   <section class="card"><div class="filters"><div class="input-wrap">${ic('search', 16)}<input class="input" data-in="entf" data-key="${key}" data-k="s" placeholder="Search ${E.title.toLowerCase()}" value="${esc(f.s)}"></div>
     ${E.filter ? `<select class="select" data-chg="entf" data-key="${key}" data-k="x" aria-label="Filter"><option value="">${E.filter.all}</option>${E.filter.opts().map(([v, l]) => `<option value="${v}" ${String(f.x) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` : ''}
     <select class="select" data-chg="entf" data-key="${key}" data-k="act" aria-label="Status"><option value="">Active and inactive</option><option value="1" ${f.act === '1' ? 'selected' : ''}>Active only</option><option value="0" ${f.act === '0' ? 'selected' : ''}>Inactive only</option></select></div>
     <div id="entTable">${entTable(key)}</div></section>`;
 }
-function entTable(key) {
+const entList = key => {
   const E = ENT[key], f = UI.filters['e-' + key], s = f.s.toLowerCase();
-  const list = DB[entColl(key)].filter(o => (!s || E.search(o).toLowerCase().includes(s)) && (f.act === '' || String(+o.active) === f.act) && (!E.filter || !f.x || String(o[E.filter.k]) === String(f.x)));
+  const list = DB[entColl(key)].filter(o => (!s || E.search(o).toLowerCase().includes(s)) && (f.act === '' || String(+o.active) === f.act) && (!E.filter || !f.x || (E.filter.fn ? E.filter.fn(o, f.x) : String(o[E.filter.k]) === String(f.x))));
+  return E.sort ? list.sort(E.sort) : list;
+};
+/* export what the table shows (with its search and filters) as a CSV that opens in Excel */
+A.entExport = t => {
+  const key = t.dataset.key, E = ENT[key]; if (!E || !E.exportCsv) return;
+  const rows = E.exportCsv(entList(key)), q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const blob = new Blob(['﻿' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = E.title + ' ' + new Date().toISOString().slice(0, 10) + '.csv'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  toast('Exported ' + (rows.length - 1) + ' ' + E.title.toLowerCase());
+};
+function entTable(key) {
+  const E = ENT[key], f = UI.filters['e-' + key];
+  const list = entList(key);
   return `<div class="tbl-wrap"><table class="tbl"><thead><tr>${E.cols.map(c => `<th class="${c[2] || ''}">${c[0]}</th>`).join('')}<th></th></tr></thead><tbody>${list.map(o => `<tr>${E.cols.map(c => `<td class="${c[2] || ''}">${c[1](o)}</td>`).join('')}<td class="act"><button class="btn btn-ghost btn-sm btn-icon" data-act="entEdit" data-key="${key}" data-id="${o.id}" title="Edit" aria-label="Edit">${ic('edit', 16)}</button><button class="btn btn-ghost btn-sm" data-act="entToggle" data-key="${key}" data-id="${o.id}">${o.active ? 'Deactivate' : 'Activate'}</button><button class="btn btn-ghost btn-sm btn-icon" data-act="entDel" data-key="${key}" data-id="${o.id}" title="Delete" aria-label="Delete" style="color:var(--bad)">${ic('trash', 16)}</button></td></tr>`).join('') || `<tr><td colspan="${E.cols.length + 1}"><div class="empty"><div class="ico">${ic('search', 22)}</div><h4>Nothing matches</h4><p>Clear the search or filters.</p></div></td></tr>`}</tbody></table></div><div class="pager"><span>${list.length} of ${DB[entColl(key)].length} ${E.title.toLowerCase()}</span></div>`;
 }
 IN.entf = t => { UI.filters['e-' + t.dataset.key][t.dataset.k] = t.value; $('#entTable').innerHTML = entTable(t.dataset.key); };
@@ -15635,6 +15654,7 @@ load();
 /* direct links: <site>/#admin opens the staff area (or its sign in), <site>/#login the customer portal (or its log in) */
 const hashRoute = () => { if (/^#admin/i.test(location.hash)) UI.route = 'a-dash'; else if (/^#login/i.test(location.hash)) UI.route = 'c-dash'; };
 hashRoute();
+window.addEventListener('hashchange', () => { if (/^#(admin|login)/i.test(location.hash)) { hashRoute(); render(); window.scrollTo(0, 0); } });   // typing #admin on an open page works too
 if (CLOUD.on) {
   DB = cloudBlank(); UI.session = { customerId: null, adminId: null };
   try { const u = JSON.parse(localStorage.getItem(STORE_KEY + '.ui') || 'null'); if (u) Object.assign(UI, u); } catch (e) { }   // this screen's basket and unfinished quote
