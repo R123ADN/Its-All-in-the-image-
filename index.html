@@ -15615,9 +15615,13 @@ A.cloudImport = () => {
 };
 
 load();
+/* direct links: <site>/#admin opens the staff area (or its sign in), <site>/#login the customer portal (or its log in) */
+const hashRoute = () => { if (/^#admin/i.test(location.hash)) UI.route = 'a-dash'; else if (/^#login/i.test(location.hash)) UI.route = 'c-dash'; };
+hashRoute();
 if (CLOUD.on) {
   DB = cloudBlank(); UI.session = { customerId: null, adminId: null };
   try { const u = JSON.parse(localStorage.getItem(STORE_KEY + '.ui') || 'null'); if (u) Object.assign(UI, u); } catch (e) { }   // this screen's basket and unfinished quote
+  hashRoute();
   cloudBoot();
 }
 else {
