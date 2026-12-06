@@ -8398,7 +8398,7 @@ function topUpFinishes() {
   DB.items.forEach(i => { if (i.blank === undefined) { i.blank = /corner/i.test(i.name || ''); ch = true; } });
   if (!Array.isArray(DB.worktopColours)) { DB.worktopColours = seedWorktops(); ch = true; }
   if (!Array.isArray(DB.legTypes)) { DB.legTypes = seedLegs(); ch = true; }
-  if (!Array.isArray(DB.finishNotes)) { DB.finishNotes = seedNotes(); ch = true; }
+  if (!Array.isArray(DB.finishNotes)) { DB.finishNotes = typeof seedNotes === 'function' ? seedNotes() : []; ch = true; }   // finish notes have no starter list (seedNotes never existed), so start empty
   if (ch) save();
 }
 
@@ -15512,7 +15512,7 @@ async function cloudLoadAll() {
     u.role = CLOUD.staff.role; u.active = true;
   }
   DB.orders = DB.orders || []; DB.settings.orderPrefix = DB.settings.orderPrefix || 'OR-2026-'; DB.settings.nextOrderNo = DB.settings.nextOrderNo || 1;
-  topUpCatalogue(); topUpFinishes(); syncBoardSheet();                         // brings the shared catalogue up to this version of the app (saved by staff only)
+  [topUpCatalogue, topUpFinishes, syncBoardSheet].forEach(fn => { try { fn(); } catch (e) { console.error('Start-up step failed: ' + fn.name, e); } });   // brings the shared catalogue up to this version of the app (saved by staff only); one failing step never stops the others
 }
 function cloudSync(state, msg) {                                                // a small dot in the corner: saved / saving / not saved
   let el = document.getElementById('cloudDot');
