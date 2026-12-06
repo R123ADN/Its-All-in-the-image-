@@ -8723,15 +8723,15 @@ function authArt() {
   for (let i = 0; i < 5; i++) { const x = 40 + i * 120; s += `<rect x="${x}" y="330" width="112" height="190" rx="3" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="2"/><rect x="${x + 44}" y="350" width="24" height="3" rx="1.5" fill="rgba(176,127,82,.55)"/>`; }
   return `<svg class="art" viewBox="0 0 680 700" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><rect width="680" height="700" fill="transparent"/>${s}<rect x="30" y="300" width="620" height="18" fill="rgba(255,255,255,.08)"/><path d="M40 560h600" stroke="rgba(255,255,255,.08)" stroke-width="2"/><text x="40" y="600" fill="rgba(255,255,255,.22)" font-family="JetBrains Mono,monospace" font-size="13">HL600 · 720 × 600 × 570 · Sage Green U638 ST9</text></svg>`;
 }
-/* login / sign up, right-hand side (user, 6 Dec 2026): the company building, with the address and opening hours over the "Coming soon" sign.
-   The sign sits almost at the centre of the photo, so with object-fit: cover the card stays over it at any screen size. */
+/* login / sign up, right-hand side (user, 6 Dec 2026): the company building with the ITS sign left showing, and the address and
+   opening hours in a card in the bottom right corner, over the car park. */
 const SITE_ADDR = { name: 'It’s All in the Image Ltd', lines: ['Units 7 A, B & C, Trans Pennine Trading Estate', 'Gorrells Way, Rochdale OL11 2PX'], hours: [['Monday to Friday', '9am to 4pm'], ['Saturday and Sunday', 'Closed']], map: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent("It's All in the Image Ltd, Trans Pennine Trading Estate, Gorrells Way, Rochdale OL11 2PX") };
 function authShell(inner) {
   return `<div class="auth"><div class="auth-l"><div class="row"><a data-act="go" data-to="home">${logo()}</a><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="go" data-to="home">${ic('arrowL', 16)} Back to website</button></div>${inner}</div>
   <div class="auth-r" style="padding:0;justify-content:center;align-items:center">
     <img src="its-building.jpg" alt="It’s All in the Image Ltd, Trans Pennine Trading Estate, Rochdale" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%">
     <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 55%,rgba(0,0,0,.35) 100%)"></div>
-    <div style="position:relative;transform:translate(3%,-4%);width:min(340px,80%);padding:18px 20px;border-radius:14px;background:#fff;color:#1D201C;box-shadow:0 18px 40px -12px rgba(0,0,0,.45);border-top:4px solid #E2690F">
+    <div style="position:absolute;right:28px;bottom:28px;width:min(340px,calc(100% - 56px));padding:18px 20px;border-radius:14px;background:#fff;color:#1D201C;box-shadow:0 18px 40px -12px rgba(0,0,0,.45);border-top:4px solid #E2690F">
       <div style="font-size:11px;font-weight:800;letter-spacing:.14em;color:#E2690F;text-transform:uppercase">Visit us</div>
       <div style="font-size:17px;font-weight:800;margin-top:4px;letter-spacing:-.01em">${SITE_ADDR.name}</div>
       <div style="font-size:13.5px;line-height:1.5;margin-top:4px;color:#4A4E46">${SITE_ADDR.lines.map(esc).join('<br>')}</div>
