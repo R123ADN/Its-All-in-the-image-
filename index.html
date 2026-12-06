@@ -8339,7 +8339,7 @@ function topUpCatalogue() {
 
 /* The board sheet (the user's list): every colour New Orders offers, in the sheet's order, as [code, name, sheet group].
    Sheet Groups 1 and 2 are charged at the Group 1 price, Sheet Group 3 at the Group 2 price (board and edging). */
-/* The board sheet: Lawcrisp (and Latham) MFC price list of 23 Nov 2026, 2800 x 2070. [code, name, cost per sheet]. Each colour is priced by its own sheet
+/* The board sheet: Lawcris (and Latham) MFC price list of 23 Nov 2026, 2800 x 2070. [code, name, cost per sheet]. Each colour is priced by its own sheet
    price in the cost calculator; there are no board price groups any more. Sheets listed at 0.00 (no price yet) and the cut-and-edged PANELCO service are left out. */
 const BOARD_SHEET = [
   ['U963 ST9', 'Diamond Grey', 49.50], ['FB47', 'Cleaf Ares FB47', 138.57], ['FB49', 'Cleaf Ares FB49 (18.9mm)', 138.57], ['0162', 'Graphite Grey (0162)', 40.35], ['5994', 'Alby Blue', 48.55], ['8984 BS', 'Navy Blue', 48.55],
@@ -14926,8 +14926,8 @@ const ENT = {
     cols: [['Room', r => `<span class="strong">${esc(r.name)}</span>`], ['Categories', r => DB.categories.filter(c => c.rooms.includes(r.id) || c.rooms.includes('all')).length, 'num'], ['Sort', r => r.sort, 'num'], ['Status', r => activePill(r.active)]],
     fields: [{ k: 'name', l: 'Room name', req: 1 }, { k: 'sort', l: 'Sort order', type: 'number' }, { k: 'active', l: 'Active', type: 'toggle' }],
     defaults: () => ({ sort: DB.rooms.length + 1, active: true }), prep: o => { o.sort = +o.sort || 0; }, used: r => DB.categories.filter(c => c.rooms.includes(r.id)).length, usedWord: 'categories', saved: o => `${o.name} saved.` },
-  /* user, 6 Dec 2026: the board colours exactly as on the supplier sheet (Lawcrisp MFC price list), in its order, with code, colour and sheet price; exportable */
-  cabColours: { title: 'Cabinet Colours', one: 'cabinet colour', sub: 'The board colours from the supplier sheet (Lawcrisp MFC price list, 2800 x 2070), in the sheet’s order, with each sheet’s price. Only the sheet colours are offered in New Orders.', search: c => c.name + ' ' + c.code,
+  /* user, 6 Dec 2026: the board colours exactly as on the supplier sheet (Lawcris MFC price list), in its order, with code, colour and sheet price; exportable */
+  cabColours: { title: 'Cabinet Colours', one: 'cabinet colour', sub: 'The board colours from the supplier sheet (Lawcris MFC price list, 2800 x 2070), in the sheet’s order, with each sheet’s price. Only the sheet colours are offered in New Orders.', search: c => c.name + ' ' + c.code,
     filter: { k: 'sheet', all: 'All colours (sheet and others)', def: 'sheet', opts: () => [['sheet', 'Supplier sheet (in New Orders)'], ['other', 'Not on the sheet']], fn: (c, x) => x === 'sheet' ? !!c.sheet : !c.sheet },
     sort: (a, b) => (a.sheet ? 0 : 1) - (b.sheet ? 0 : 1) || (a.sheet ? a.sheetOrder - b.sheetOrder : String(a.name).localeCompare(String(b.name))),
     exportCsv: list => [['Sheet no.', 'Code', 'Colour', 'Finish', 'Sheet price (GBP, ex VAT)', 'Sheet size (mm)', 'Edging price', 'In New Orders', 'Status', 'Swatch hex']].concat(list.map(c => [c.sheet ? c.sheetOrder + 1 : '', c.code, c.name, boardFinLbl(c), c.sheet && c.sheetPrice != null ? (+c.sheetPrice).toFixed(2) : '', c.sheet ? '2800 x 2070' : '', c.group === 3 ? 'Dearer edging' : 'Standard edging', c.sheet ? 'Yes' : 'No', c.active === false ? 'Inactive' : 'Active', c.hex || ''])),
