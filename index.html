@@ -8377,7 +8377,8 @@ function syncBoardSheet0() {
   const nz = s => String(s || '').toUpperCase().replace(/\s+/g, '').replace(/O/g, '0').replace(/[LI]/g, '1');
   const claimed = new Set(), was = new Map(DB.cabColours.filter(c => c.sheet).map(c => [c, c.sheetOrder])); let changed = false;
   DB.cabColours.forEach(c => { if (c.sheet) { delete c.sheet; delete c.sheetOrder; } });
-  const fit = (c, code, name, price, i) => { const g = EDGE_DEAR.includes(code) ? 3 : 1; if (c.code !== code || c.name !== name || c.group !== g || c.sheetPrice !== price || was.get(c) !== i) changed = true; Object.assign(c, { code, name, group: g, sheetPrice: price, sheet: true, sheetOrder: i }); if (BOARD_HEX[code] && c.hex !== BOARD_HEX[code]) { c.hex = BOARD_HEX[code]; changed = true; } claimed.add(c); };
+  const finOf = (code, name) => /woodgrain/i.test(name) || /^[HK]/i.test(code) ? 'wood' : /^F/i.test(code) ? 'stone' : 'solid';   // the swatch look follows the board code: H / K wood, F structure, U / W plain
+  const fit = (c, code, name, price, i) => { const g = EDGE_DEAR.includes(code) ? 3 : 1; const fin = finOf(code, name); if (c.finish !== fin) { c.finish = fin; changed = true; } if (c.code !== code || c.name !== name || c.group !== g || c.sheetPrice !== price || was.get(c) !== i) changed = true; Object.assign(c, { code, name, group: g, sheetPrice: price, sheet: true, sheetOrder: i }); if (BOARD_HEX[code] && c.hex !== BOARD_HEX[code]) { c.hex = BOARD_HEX[code]; changed = true; } claimed.add(c); };
   const left = [];
   BOARD_SHEET.forEach(([code, name, g], i) => { const c = DB.cabColours.find(x => !claimed.has(x) && nz(x.code) === nz(code)); if (c) fit(c, code, name, g, i); else left.push([code, name, g, i]); });
   left.forEach(([code, name, g, i]) => {
@@ -8585,10 +8586,12 @@ function heroScene() {
   </svg>`;
 }
 function homeView() {
-  const q = Object.assign({ number: 'Example quote', project: 'Kitchen refit', status: 'Submitted', discountPct: 12, customerId: null, cabColour: (DB.cabColours.find(c => c.name === 'Sage Green') || DB.cabColours[0]).id, doorStyle: 'ds-shaker', doorColour: 'match', lines: [] }, DB.sample || {});
+  const q = Object.assign({ number: 'Example quote', project: 'Kitchen refit', status: 'Submitted', discountPct: 12, customerId: null, cabColour: (ocList().find(c => c.name === 'Sage Green') || DB.cabColours.find(c => c.name === 'Sage Green') || DB.cabColours[0]).id, doorStyle: 'ds-shaker', doorColour: 'match', lines: [] }, DB.sample || {});
   const t = totals(q), cab = cabCol(q.cabColour);
   const cats = DB.categories.filter(c => c.active && !['cat-appliance', 'cat-hood', 'cat-sink'].includes(c.id)).sort((a, b) => a.sort - b.sort);   // user, 6 Dec 2026: no Appliances, Extraction & Hoods or Sinks & Taps on the website
-  const cols = DB.cabColours.filter(c => c.active);
+  const cols = ocList();                                                         // user, 6 Dec 2026: the same board colours (and codes) New Orders offers
+  const finLbl = c => /woodgrain/i.test(c.name) || /^[HK]/i.test(c.code || '') ? 'Woodgrain' : /^F/i.test(c.code || '') ? 'Structure' : 'Plain';   // by the board code: H / K wood decors, F stone and metal structures, U / W plain colours
+  const showCols = UI.allCols ? cols : (cols.filter(c => c.featured).length >= 12 ? cols.filter(c => c.featured) : cols).slice(0, 12);
   const faqs = [
     ['Who can open a Easy Cab Builder account?', 'Kitchen fitters, joiners, interior designers and developers who buy cabinets for their own projects. Your account manager sets your trade discount once your account is approved.'],
     ['How is my discount applied?', 'Your customer-specific discount is attached to your account and applied automatically to every new quote. It shows on the quote summary, the review page and the submitted quote.'],
@@ -8608,7 +8611,7 @@ function homeView() {
         <div class="trust"><span>${ic('check', 16, 2.4)}18mm carcasses, made in Lancashire</span><span>${ic('check', 16, 2.4)}${DB.items.filter(i => i.active).length} catalogue items</span><span>${ic('check', 16, 2.4)}UK mainland delivery</span></div>
       </div>
       <div class="hero-art">${heroScene()}
-        <div class="float-card fc-swatch"><i style="background:${swatchBg(cab)}"></i><div><b style="font-size:13px">${esc(cab.name)}</b><div class="mono" style="font-size:11px;color:#7F7B70">${esc(cab.code)} · ${GROUPS[cab.group]}</div></div></div>
+        <div class="float-card fc-swatch"><i style="background:${swatchBg(cab)}"></i><div><b style="font-size:13px">${esc(cab.name)}</b><div class="mono" style="font-size:11px;color:#7F7B70">${esc(cab.code)} · ${finLbl(cab)}</div></div></div>
         <div class="float-card fc-quote">
           <div class="fc-h"><span class="mono">${q.number}</span><span style="color:#56643E">${t.pct}% trade discount</span></div>
           <div style="font-weight:700;margin:4px 0 6px">${esc(qTitle(q))}</div>
@@ -8632,9 +8635,9 @@ function homeView() {
     </div></section>
 
     <section class="band alt" id="finishes"><div class="wrap">
-      <div class="band-head"><span class="eyebrow">Finishes</span><h2>${cols.length} cabinet colours across three price groups.</h2><p>Plain, Woodgrain and Structure finishes, each priced from its own column of the price list.</p></div>
-      <div class="finishes">${(cols.filter(c => c.featured).length ? cols.filter(c => c.featured) : cols).slice(0, 12).map(c => `<div class="fin"><div class="sw" style="background:${swatchBg(c)}"></div><div><b>${esc(c.name)}</b><span class="mono">${esc(c.code)} · ${GROUPS[c.group]}</span></div></div>`).join('')}</div>
-      ${cols.length > 12 ? `<p class="muted" style="margin-top:18px">Plus ${cols.length - 12} more finishes in the quote builder, and custom colour matching on doors.</p>` : ''}
+      <div class="band-head"><span class="eyebrow">Finishes</span><h2>${cols.length} cabinet board colours.</h2><p>The same colours you choose from in New Orders: plain, woodgrain and structured boards, each priced from its own sheet price.</p></div>
+      <div class="finishes">${showCols.map(c => `<div class="fin"><div class="sw" style="background:${swatchBg(c)}"></div><div><b>${esc(c.name)}</b><span class="mono">${esc(c.code)} · ${finLbl(c)}</span></div></div>`).join('')}</div>
+      ${cols.length > 12 ? `<div style="margin-top:18px"><button class="btn btn-secondary" data-act="allCols">${UI.allCols ? 'Show fewer colours' : 'Show all ' + cols.length + ' colours'}</button></div>` : ''}
     </div></section>
 
     <section class="band" id="why"><div class="wrap">
@@ -8682,6 +8685,7 @@ function homeView() {
   </div></footer>`;
 }
 A.legal = t => openModal(`${modalHead(t.dataset.to === 'Terms' ? 'Terms of trade' : 'Privacy notice')}<div class="modal-b"><p class="prose-sm">${t.dataset.to === 'Terms' ? 'Quotes are valid for 30 days from submission. Orders are confirmed when a quote is approved by Easy Cab Builder. Custom sizes are checked by our team before production. Delivery is to the UK mainland; lead times are estimates.' : 'We store your account and quote details to prepare quotations and fulfil orders. Attachments you upload are visible only to you and Easy Cab Builder staff. You can ask us to export or delete your data at any time.'}</p></div><div class="modal-f"><button class="btn btn-primary" data-act="closeModal">Close</button></div>`, 'sm');
+A.allCols = () => { UI.allCols = !UI.allCols; render(); setTimeout(() => A.scroll({ dataset: { to: 'finishes' } }), 20); };
 A.contactAgain = () => { UI.contactSent = null; render(); setTimeout(() => A.scroll({ dataset: { to: 'contact' } }), 20); };
 /* contact form (user, 6 Dec 2026): every message is saved for the team and shows in the staff notification bell, addressed to the
    enquiry email in Admin > Settings (queries@itsonlineportal.co.uk). Emailing it out comes once that mailbox exists. */
