@@ -10635,7 +10635,7 @@ function sptPick(sel) {
     <div class="muted">Doors:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('sptDoors', 'full', 'Full height door' + (sptPair() ? 's' : ''), !sptSplit())}${btn('sptDoors', 'split', 'Split doors', sptSplit())}</div>
     ${sptPair() ? '<p class="muted" style="margin:0">Over 600 wide, so it takes a pair of doors.</p>' : `<div class="muted">Door hinge:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('sptHinge', 'left', 'Left hinge', SPT.hinge === 'left')}${btn('sptHinge', 'right', 'Right hinge', SPT.hinge === 'right')}</div>`}
     <div class="muted">Drawer type:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${SPT_SYS.map(s => btn('sptSys', s, s, SPT.sys === s)).join('')}</div>
-    <div class="muted">Top drawer:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('sptTop', 'yes', 'With top drawer', SPT.top !== false)}${btn('sptTop', 'no', '4 pan drawers only', SPT.top === false)}</div>
+    <div class="muted">Drawers:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('sptTop', 'yes', '5 drawers', SPT.top !== false)}${btn('sptTop', 'no', '4 drawers', SPT.top === false)}</div>
     <div class="muted" style="font-size:13px">${sptN()} internal drawers, each with an internal front.</div>
     ${drwPick('spt')}`;
 }
