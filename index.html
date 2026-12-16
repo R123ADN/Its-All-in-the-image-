@@ -10352,23 +10352,31 @@ A.ffSplit = t => { FF.split = t.dataset.v; ffRefresh(); };
 A.ffHinge = t => { FF.hinge = t.dataset.v; ffRefresh(); };
 /* Kitchen > All Larders: Oven Housing Larder. Pick the drawer type (or none), then the configuration:
    the oven and microwave, the top door and the bottom door or drawers. The sizes come from the supplier's list (OHL_P). */
-const OHL = { sys: 'none', h: 1970, cfg: 'e', hinge: 'left', d: 570, v: 50, gola: 'none', mtm: false, top: null };
-const ohlList = () => OHL_P.filter(p => p.h === OHL.h && (OHL.sys === 'none' ? !p.dr : !!p.dr));
-const ohlBase = () => { const l = ohlList(); return l.find(p => p.id === OHL.cfg) || l[0]; };
-/* MTM: the customer types the top door size and the cabinet height follows (the preset height plus the change in the top door). */
-const ohlTopMax = b => Math.min(1100, b.top + 2400 - b.h);
-const ohlP = () => { const b = ohlBase(); if (!OHL.mtm) return b; const top = Math.min(Math.max(Math.round(OHL.top || b.top), 200), ohlTopMax(b)); return Object.assign({}, b, { top, h: b.h + top - b.top }); };
-const ohlCode = () => OHL_CODE(ohlBase(), OHL.sys) + mtmTag('ohl');
-const ohlResetTop = () => { OHL.top = ohlBase().top; };
-const ohlOvenTxt = p => (p.ov === 'd' ? 'Double oven' : 'Single oven' + (p.mw ? ' and ' + p.mw + ' microwave' : ''));
-const ohlLabel = p => ohlOvenTxt(p) + (p.dr ? ', ' + p.dr.length + ' drawer' + (p.dr.length > 1 ? 's' : '') : ', bottom door') + ' (' + OHL_CODE(p, OHL.sys) + ')';
-const ohlDoors = () => { const p = ohlP(); return p.dr ? [[596, p.top]] : [[596, p.top], [596, p.bot]]; };
+/* user, 16 Dec 2026: no fixed configurations any more. The customer picks one of five layouts and types the sizes:
+   bottom door + top door, 1 / 2 / 3 drawers + top door, or 1 drawer + open top. The oven opening is whatever is left between the two fixed shelves.
+   Drawer heights follow each front (D / C for a pan front, M for a shallow one) and can still be changed. */
+const OHL = { sys: 'Antaro', lay: 'door', h: 1970, top: null, bot: null, drs: null, hinge: 'left', d: 570, v: 50, gola: 'none', mtm: false };
+const OHL_LAYS = [['door', 'Bottom door + top door', 0], ['dr1', 'Bottom 1 drawer + top door', 1], ['dr2', 'Bottom 2 drawers + top door', 2], ['dr3', 'Bottom 3 drawers + top door', 3], ['open1', 'Bottom 1 drawer + open top', 1]];
+const OHL_DEF = { 1970: { door: { top: 645, bot: 715 }, dr1: { top: 645, dr: [715] }, dr2: { top: 645, dr: [355, 355] }, dr3: { top: 645, dr: [140, 283, 283] }, open1: { top: 645, dr: [715] } },
+                  2150: { door: { top: 715, bot: 715 }, dr1: { top: 715, dr: [715] }, dr2: { top: 715, dr: [355, 355] }, dr3: { top: 715, dr: [140, 283, 283] }, open1: { top: 715, dr: [715] } } };
+const ohlSz = (v, def, lo, hi) => { const n = Math.round(+v); return Math.min(hi, Math.max(lo, isFinite(n) && v != null && v !== '' ? n : def)); };
+function ohlPOf(s) {                                                             // the layout and sizes of one oven housing (this card, or a basket line's saved settings)
+  const h = +s.h === 2150 ? 2150 : 1970, lay = OHL_LAYS.some(x => x[0] === s.lay) ? s.lay : 'door', n = OHL_LAYS.find(x => x[0] === lay)[2], def = OHL_DEF[h][lay];
+  const dr = n ? (Array.isArray(s.drs) && s.drs.length === n ? s.drs : def.dr).map((v, i) => ohlSz(v, def.dr[i], 90, 900)) : null;
+  return { id: lay, lay, h, ov: 's', mw: 0, open: lay === 'open1', top: ohlSz(s.top, def.top, 100, 1200), bot: n ? null : ohlSz(s.bot, def.bot, 100, 1200), dr };
+}
+const ohlP = () => { if (!DP_SYSTEMS.includes(OHL.sys)) OHL.sys = 'Antaro'; return ohlPOf(OHL); };   // older settings said 'none' for no drawers: the layout decides that now
+const ohlOpening = p => Math.round((p.h - p.top - 5 - ohlZone(p) - 5 - 2 * 18) * 10) / 10;   // clear height between the two fixed shelves, where the oven goes
+const ohlCode = () => { const p = ohlP(), hc = p.h === 2150 ? 'T' : 'M', sc = OHL.sys === 'Legrabox' ? 'L' : 'A', fr = p.dr ? (p.dr.every(x => x === p.dr[0]) ? p.dr[0] + 'B' : p.dr.join('X')) : p.bot + 'B';   // follows the supplier pattern, e.g. OHM645TX715B, OHMA2DRW645TX355B
+  return 'OH' + hc + (p.dr ? sc + p.dr.length + 'DRW' : '') + (p.open ? 'OPEN' : p.top + 'T') + 'X' + fr + mtmTag('ohl'); };
+const ohlOvenTxt = p => 'Oven housing, ' + (p.open ? 'open top' : 'top door ' + p.top);
+const ohlDoors = () => { const p = ohlP(), ds = []; if (!p.open) ds.push([596, p.top]); if (!p.dr) ds.push([596, p.bot]); return ds; };
 const ohlHinges = () => ohlDoors().length * 2;
 const ohlZone = p => (p.dr ? p.dr.reduce((a, b) => a + b, 0) + 3 * (p.dr.length - 1) + 4 : p.bot + 2.5) + (p.fil ? p.fil + 5 : 0);   // the height of the bottom zone: the door, or the drawer fronts with their 3 mm gaps, and any filler
 const ohlArt = (extra, bare) => {
   const p = ohlP(), H = p.h, n = p.dr ? p.dr.length : 0, T = 18, y0 = 150;
   const zone = ohlZone(p), s1 = y0 + zone + 5 + T, s2 = y0 + H - p.top - 5;
-  const panels = [[H - 2.5 - p.top, H - 2.5, 't']].concat(p.dr ? [] : [[2.5, 2.5 + p.bot, 'b']]);
+  const panels = (p.open ? [] : [[H - 2.5 - p.top, H - 2.5, 't']]).concat(p.dr ? [] : [[2.5, 2.5 + p.bot, 'b']]);
   const r1 = x => String(Math.round(x * 10) / 10);
   let vd = null, hd = null;
   if (extra && extra.dims) {                                   // the technical drawing: every section and opening, measured up the right hand side
@@ -10377,27 +10385,25 @@ const ohlArt = (extra, bare) => {
     else v.push([y0, gl, 'Bottom door ' + p.bot]);
     if (p.mw) { v.push([gl, gl + ST, 'Oven opening ' + ST], [gl + ST, gu, 'Microwave opening ' + r1(gap - ST)]); }
     else v.push([gl, gu, 'Oven opening ' + r1(gap)]);
-    v.push([gu, y0 + H, 'Top door ' + p.top]);
+    v.push([gu, y0 + H, (p.open ? 'Open top ' : 'Top door ') + p.top]);
     vd = v; hd = [[gl + (p.mw ? ST : gap) / 2, 'Opening width 563.6']];
   }
   return baseArt(600, OHL.d, H, hArt(OHL.hinge), OHL.v, Object.assign({ golaSet: lgSet(OHL), doors: false, noBack: true, noShelf: !p.mw, shelfAt: s1 + 600 + T, fullTop: true, noRail: true,
     fixedShelves: [s1, s2], backParts: [[y0 + T, s1 - T], [s2, y0 + H - T]] }, p.dr ? { drawers: { fronts: p.dr.slice(), open: p.dr.map((x, i) => bare ? 0 : i === 0 ? 170 : 0), h: zone - (p.fil ? p.fil + 5 : 0) - 4 + 0, bottom: true }, noFronts: !!bare } : {},
     bare ? {} : { ffOpen: { panels } }, vd ? { vdims: vd, hdims: hd } : {}, extra));
 };
-function ohlMtmBlock() {
-  const b = ohlBase(), p = ohlP();
-  return `<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="ohlMtm" ${OHL.mtm ? 'checked' : ''}><span><b>MTM cabinet</b> (made to measure)</span></label>
-    ${OHL.mtm ? `<label class="field"><span class="lbl">Top door size (mm)</span><input class="input" type="number" min="200" max="${ohlTopMax(b)}" step="1" value="${p.top}" data-chg="ohlTop"></label>
-    <div class="muted" style="font-size:13px;line-height:1.5">The cabinet height follows the top door: <b>${p.h} mm</b> (${b.h} ${p.top >= b.top ? '+' : '-'} ${Math.abs(p.top - b.top)}). The oven opening and the bottom stay as the standard cabinet. The code ends in ${MTM_SUFFIX}.</div>` : ''}`;
-}
 function ohlPick(sel) {
-  const btn = (act, v, text, on) => `<button class="btn btn-secondary btn-sm" style="width:100%;min-width:0;padding:0 6px;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${text}</button>`;
-  const grid = items => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${items.join('')}</div>`;
-  return `<div class="muted">Height:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${[1970, 2150].map(h => btn('ohlH', h, h + ' high', OHL.h === h)).join('')}</div>
-    <div class="muted">Drawer type:</div>${grid([['none', 'No drawer'], ['Antaro', 'Antaro'], ['Legrabox', 'Legrabox']].map(([v, t]) => btn('ohlSys', v, t, OHL.sys === v)))}
-    <label class="field"><span class="lbl">Configuration</span><select class="select" data-chg="ohlCfg">${ohlList().map(p => `<option value="${p.id}" ${p.id === ohlP().id ? 'selected' : ''}>${esc(ohlLabel(p))}</option>`).join('')}</select></label>
-    ${OHL.sys !== 'none' && (ohlP().dr || []).length ? drwPick('ohl') : ''}
-    <div class="muted">Door hinge:</div>${grid(['left', 'right'].map(h => btn('ohlHinge', h, h === 'left' ? 'Left hinge' : 'Right hinge', OHL.hinge === h)))}
+  const btn = (act, v, text, on) => `<button class="btn btn-secondary btn-sm" style="width:100%;min-width:0;padding:0 6px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${sel(on)}" data-act="${act}" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${text}</button>`;
+  const grid = (items, n = 2) => `<div style="display:grid;grid-template-columns:repeat(${n},1fr);gap:8px">${items.join('')}</div>`;
+  const p = ohlP(), op = ohlOpening(p);
+  const box = (f, label, v) => `<label class="field" style="min-width:0"><span class="lbl">${label}</span><input class="input" type="number" min="90" max="1200" step="1" value="${v}" data-chg="ohlSize" data-f="${f}"></label>`;
+  const sizes = [box('top', p.open ? 'Open top section' : 'Top door', p.top)].concat(p.dr ? p.dr.map((v, i) => box('dr' + i, p.dr.length === 1 ? 'Drawer front' : 'Drawer ' + (i + 1) + (i === 0 ? ' (top)' : ''), v)) : [box('bot', 'Bottom door', p.bot)]);
+  return `<div class="muted">Height:</div>${grid([1970, 2150].map(h => btn('ohlH', h, h + ' high', OHL.h === h)))}
+    <div class="muted">Layout:</div>${grid(OHL_LAYS.map(([v, t]) => btn('ohlLay', v, t, p.lay === v)), 1)}
+    <div class="muted">Sizes (mm), height of each door and front:</div>${grid(sizes)}
+    <div class="muted" style="font-size:13px;line-height:1.5">Oven opening between the shelves: <b>${op} mm</b>${op < 560 ? ' <span style="color:var(--bad);font-weight:700">· too small for most built-in ovens (about 560 to 600 needed)</span>' : ''}</div>
+    ${p.dr ? `<div class="muted">Drawer type:</div>${grid(DP_SYSTEMS.map(v => btn('ohlSys', v, v, OHL.sys === v)))}${drwPick('ohl')}` : ''}
+    ${p.open && p.dr ? '' : `<div class="muted">Door hinge:</div>${grid(['left', 'right'].map(h => btn('ohlHinge', h, h === 'left' ? 'Left hinge' : 'Right hinge', OHL.hinge === h)))}`}
     ${lgPick('ohlGola', OHL, sel)}`;
 }
 function ohlCard() {
@@ -10443,12 +10449,18 @@ function ohlDetails() {
 }
 const ohlRefresh = () => { if (UI.orderCat === 'ohldetails') { const y = window.scrollY; render(); window.scrollTo(0, y); return; } const el = $('#ohl'); if (el) el.outerHTML = ohlCard(); else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
 A.ohlMore = () => { UI.orderCat = 'ohldetails'; render(); window.scrollTo(0, 0); };
-A.ohlSys = t => { OHL.sys = t.dataset.v; OHL.cfg = ohlBase().id; ohlResetTop(); ohlRefresh(); };
-A.ohlH = t => { OHL.h = +t.dataset.v; OHL.cfg = ohlBase().id; ohlResetTop(); ohlRefresh(); };
-CH.ohlMtm = t => { OHL.mtm = !!t.checked; ohlResetTop(); ohlRefresh(); };
-CH.ohlTop = t => { let v = Math.round(+t.value); if (!isFinite(v)) v = OHL.top; OHL.top = Math.min(Math.max(v, 200), ohlTopMax(ohlBase())); ohlRefresh(); };
+const ohlResetSizes = () => { OHL.top = null; OHL.bot = null; OHL.drs = null; OHL.uh = null; };
+A.ohlSys = t => { OHL.sys = t.dataset.v; OHL.uh = null; ohlRefresh(); };
+A.ohlH = t => { OHL.h = +t.dataset.v; ohlResetSizes(); ohlRefresh(); };
+A.ohlLay = t => { OHL.lay = t.dataset.v; ohlResetSizes(); ohlRefresh(); };
+CH.ohlSize = t => {                                                              // the customer's own door / front sizes; drawer heights are picked again to suit the new fronts
+  const f = t.dataset.f, p = ohlP();
+  if (f === 'top') OHL.top = t.value; else if (f === 'bot') OHL.bot = t.value;
+  else { const d = (p.dr || []).slice(); d[+f.slice(2)] = t.value; OHL.drs = d; OHL.uh = null; }
+  const q = ohlP(); OHL.top = q.top; OHL.bot = q.bot; OHL.drs = q.dr;      // keep the cleaned-up values
+  ohlRefresh();
+};
 A.ohlHinge = t => { OHL.hinge = t.dataset.v; ohlRefresh(); };
-CH.ohlCfg = t => { OHL.cfg = t.value; ohlResetTop(); ohlRefresh(); };
 CH.ohlDim = t => { const k = t.dataset.k; let v = Math.round(+t.value); if (!isFinite(v)) v = OHL[k]; if (k === 'd') v = Math.min(800, Math.max(300, v)); else v = Math.min(Math.max(0, v), OHL.d - 200); OHL[k] = v; ohlRefresh(); };
 /* Kitchen > All Larders: Corner Larder, 800 to 1200 wide, 1970 high, 570 deep. One door plus a fixed blank panel on the left or right,
    the same rule as the corner base: the blank is entered by the customer (it starts at 600) and the door is what is left, width - blank - 18.2. */
@@ -12525,7 +12537,7 @@ function bkLine(key) {
     l = { name: 'Corner Larder', code: lcCode(), w: LC.w, h: LC.h, d: LC.d, v: LC.v, opt: (LC.side === 'right' ? 'Right' : 'Left') + ' hand blank ' + lcBlankTxt() + ', door ' + lcDoor() + ' x ' + (LC.h - 5) + ' mm, 5 x shelves, ' + lcHinges() + ' x blank corner hinges, ' + tallLegs(LC.w) + ' x legs' + (LC.gola !== 'none' ? ', ' + lgText(LC) : '') };
   } else if (key === 'ohl') {
     const p = ohlP(), n = p.dr ? p.dr.length : 0;
-    l = { name: 'Oven Housing Larder', code: ohlCode(), w: 600, h: p.h, d: OHL.d, v: OHL.v, opt: ohlOvenTxt(p) + ', top door ' + p.top + ' mm, ' + (p.dr ? n + ' x ' + OHL.sys + ' drawer' + (n > 1 ? 's' : '') + ' (' + p.dr.join(' + ') + ' mm)' + (p.fil ? ', ' + p.fil + ' mm filler' : '') : 'bottom door ' + p.bot + ' mm') + ', ' + OHL.hinge + ' door hinge, 2 x fixed shelf, ' + (p.mw ? '1 x loose shelf between the oven and the microwave, ' : '') + 'back on the top and bottom sections only, ' + ohlHinges() + ' x hinges' + (OHL.gola !== 'none' ? ', ' + lgText(OHL) : '') };
+    l = { name: 'Oven Housing Larder', code: ohlCode(), w: 600, h: p.h, d: OHL.d, v: OHL.v, opt: (p.open ? 'Open top section ' + p.top + ' mm' : 'Top door ' + p.top + ' mm') + ', oven opening ' + ohlOpening(p) + ' mm, ' + (p.dr ? n + ' x ' + OHL.sys + ' drawer' + (n > 1 ? 's' : '') + ' (' + p.dr.join(' + ') + ' mm)' + (p.fil ? ', ' + p.fil + ' mm filler' : '') : 'bottom door ' + p.bot + ' mm') + (ohlDoors().length ? ', ' + OHL.hinge + ' door hinge' : '') + ', 2 x fixed shelf, ' + (p.mw ? '1 x loose shelf between the oven and the microwave, ' : '') + 'back on the top and bottom sections only, ' + ohlHinges() + ' x hinges' + (OHL.gola !== 'none' ? ', ' + lgText(OHL) : '') };
   } else if (key === 'dresser') {
     drsClamp();
     drsSync(); l = { name: 'Dresser', code: drsCode(), w: DRS.w, h: DRS.h, d: DRS.d, v: DRS.v, opt: (drsPair() ? 'Pair of full height doors' : 'Single full height door, ' + DRS.hinge + ' hinge') + ', door height ' + drsDoorH() + ' mm, ' + drsDrawerText().toLowerCase() + (drsRows() ? ', ' + drsDrawerSpec() + ', 1 x fixed shelf on top of the drawers' : '') + ', ' + (DRS.glass ? drsGlassText() : drsShelves() + ' x shelves') + ', ' + (drsPair() ? 4 : 2) + ' x hinges' + (drsSide() ? ', 1 x divider' : '') + (drsHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 20)') };
@@ -13079,7 +13091,7 @@ function poUnit(u) {
     return lgPo(C({ top: 'full', back: true, shelves: 5, doors: [[door - 4, H - 5]], hingesPerDoor: 5, legs: true, legCount: tallLegs(w), clipCount: tallClips(w), extra: [{ name: 'Blank panel', l: H - 2 * T, w: bl, q: 1, ef: H - 2 * T, er: 0 }] }), s);
   }
   if (k === 'ohl') {                                                                                    // top door, oven opening between two fixed shelves, then a bottom door or drawers; no back
-    const p0 = (window.OHL_P || []).find(x => x.id === s.cfg) || OHL_P[0], p = s.mtm ? Object.assign({}, p0, { top: Math.round(s.top || p0.top), h: H }) : p0, dd = p.dr ? [[w - 4, p.top]] : [[w - 4, p.top], [w - 4, p.bot]];
+    const p = ohlPOf(Object.assign({}, s, { h: H })), dd = (p.open ? [] : [[w - 4, p.top]]).concat(p.dr ? [] : [[w - 4, p.bot]]);   // the layout and sizes the customer chose
     const inner = w - 2 * T, zone = ohlZone(p), upBack = p.top + 5 - T, lowBack = zone + 5 - T;      // a back above the top shelf and one below the bottom shelf, none where the oven goes
     const r = C({ top: 'full', back: false, v: v + T, shelves: p.mw ? 1 : 0, fixed: 2, doors: dd, legs: true, extra: [{ name: 'Back (top section)', l: upBack, w: inner, q: 1 }, { name: 'Back (bottom section)', l: lowBack, w: inner, q: 1 }].concat(p.fil ? [{ name: 'Filler panel', l: p.fil, w: w - 4, q: 1, ef: 2 * (w - 4 + p.fil), er: 0 }] : []) });
     r.f.mp += 12;
