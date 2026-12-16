@@ -11340,12 +11340,13 @@ const WALLS = { w: { h: 720, w: 600, hinge: 'left', d: 300, v: 20, gola: false, 
 let WK = 'w';
 const WALL = new Proxy({}, { get: (_, k) => WALLS[WK][k], set: (_, k, v) => { WALLS[WK][k] = v; return true; } });
 const WP = () => WK === 'g' ? 'wallg' : 'wall';                         // prefix of the handler names, so each card edits its own range
-const WALL_GPREFIX = { 575: 'WSG', 720: 'WMG', 900: 'WTG' };
+const nearestKeyMap = o => new Proxy(o, { get: (t, k) => k in t || typeof k !== 'string' || !/^\d+(\.\d+)?$/.test(k) ? t[k] : t[Object.keys(t).reduce((a, b) => Math.abs(+b - +k) < Math.abs(+a - +k) ? b : a)] });   // an MTM wall height takes the code letters and shelf count of the nearest standard height (user, 16 Dec 2026)
+const WALL_GPREFIX = nearestKeyMap({ 575: 'WSG', 720: 'WMG', 900: 'WTG' });
 const wallGolaText = () => 'Gola: base set back ' + GOLA_WALL_SB + ' mm from the front, handleless';
 const WALL_HEIGHTS = [575, 720, 900];
 const WALL_WIDTHS = [150, 200, 250, 300, 350, 400, 450, 500, 600, 700, 800, 900, 1000, 1100, 1200];
-const WALL_PREFIX = { 575: 'WS', 720: 'WM', 900: 'WT' };
-const WALL_SHELVES = { 575: 1, 720: 2, 900: 3 };
+const WALL_PREFIX = nearestKeyMap({ 575: 'WS', 720: 'WM', 900: 'WT' });
+const WALL_SHELVES = nearestKeyMap({ 575: 1, 720: 2, 900: 3 });
 const WALL_LIM = { d: [300, 600], v: [0, 100] };
 const wallClamp = () => { WALL.d = Math.min(WALL_LIM.d[1], Math.max(WALL.mtm ? 200 : WALL_LIM.d[0], WALL.d)); WALL.v = Math.min(Math.min(WALL_LIM.v[1], WALL.d - 150), Math.max(WALL_LIM.v[0], WALL.v)); if (WALL.shelves != null) WALL.shelves = Math.min(8, Math.max(0, Math.round(WALL.shelves))); };
 const WALL_BACK_T = 18.2;                                       // thickness of the back panel
@@ -11365,7 +11366,6 @@ function wallPick(sel) {
     <div class="muted">Width:</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${WALL_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x === WALL.w)}" data-act="${WP()}W" data-w="${x}">${x}</button>`).join('')}</div>
     ${WALL.w > 600 ? `<p class="muted" style="margin:0">Over 600mm wide, so it takes a pair of doors${wallPost() ? ' and a flat centre post (70 x 18mm)' : ''}.</p>`
       : `<div class="row" style="gap:8px">${hingeButtons(WP() + 'Hinge', hingeSide(WALL.hinge, WALL.w), WALL.w, sel)}</div>`}
-    <div class="row" style="gap:10px;flex-wrap:wrap">${num('d', 'Depth (mm)')}${num('v', 'Void (mm)')}</div>
     ${WK === 'g' ? `<div class="muted">Glass shelves:</div><div class="row" style="gap:6px;flex-wrap:wrap">${[['yes', 'With glass shelves', wallShelves() > 0], ['no', 'Without glass shelves', wallShelves() === 0]].map(([v, t, on]) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 auto;min-width:max-content;padding:0 10px;font-size:12px;white-space:nowrap;${sel(on)}" data-act="wallgGlass" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${t}</button>`).join('')}</div>` : ''}
     ${WK === 'g' && wallShelves() > 0 ? `<div class="muted" style="font-size:13px;line-height:1.5">Glass shelf size: <b>${glassShelfSize().w} x ${glassShelfSize().d} mm</b> (width - 43, depth - (void + 18.2) - 20)</div>` : ''}
     ${WK === 'g' ? `<div class="row" style="gap:10px;flex-wrap:wrap"><label class="field" style="flex:1;min-width:110px"><span class="lbl">Glass shelves (usual for ${WALL.h}: ${WALL_SHELVES[WALL.h]})</span><input class="input" type="number" min="0" max="8" step="1" value="${wallShelves()}" data-chg="${WP()}Dim" data-k="shelves"></label></div>` : ''}
@@ -11454,7 +11454,7 @@ function cwPick(sel) {
     <div class="muted">Blank:</div><div class="row" style="gap:6px">${btn('cwSide', 'right', 'Right hand blank', CW.side === 'right')}${btn('cwSide', 'left', 'Left hand blank', CW.side === 'left')}</div>
     <label class="field"><span class="lbl">Door size (mm)</span><input class="input" type="number" min="${CW_MIN_DOOR}" max="${cwDoorMax()}" step="1" value="${cwDoor()}" data-chg="cwDoor"></label>
     <div class="muted">Blank size: <b>${cwBlank()} x ${cwBlankH()} mm</b> (${CW.w} - ${cwDoor()} - 18.2 wide, ${CW.h} - 36.4 high)</div>
-    <div class="row" style="gap:10px;flex-wrap:wrap">${num('d', 'Depth (mm)', CW.d)}${num('v', 'Void (mm)', CW.v)}</div>
+    
     ${CW.v < 20 ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}`;
 }
 function cwCard() {
@@ -13756,8 +13756,8 @@ function mtmCfg(key) {
     case 'sink': return { s: SINK, ref: () => sinkRefresh(), depth: false, wLim: [100, 1500], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => SINK_WIDTHS };
     case 'dl': return { s: DL, ref: () => dlRefresh(), depth: false, wLim: [100, 1500], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => DL_WIDTHS };
     case 'corner': return { s: CORNER, ref: () => cornerRefresh(), depth: false, wLim: [500, 1800], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => CORNER_WIDTHS, afterW: () => { CORNER.door = cornerDoor(); } };
-    case 'wall': case 'wallg': return { s: WALLS[wallKey], pre: () => { WK = wallKey; }, ref: () => { WK = wallKey; wallRefresh(); }, depth: false, wLim: [100, 1500], dLim: [200, 600], dStd: [300, 600], heightNote: 'one of the three wall heights (575, 720 or 900), picked above', widths: () => WALL_WIDTHS, after: () => { WK = wallKey; wallClamp(); } };
-    case 'cwall': return { s: CW, ref: () => cwRefresh(), depth: false, wLim: [400, 1500], dLim: [200, 600], dStd: [300, 600], heightNote: 'one of the three wall heights (575, 720 or 900), picked above', widths: () => CW_WIDTHS, afterW: () => { CW.door = Math.round(CW.w / 2); }, after: () => cwClamp() };
+    case 'wall': case 'wallg': return { full: true, hLim: [200, 1300], hStd: h => mtmNearest(WALL_HEIGHTS, h), s: WALLS[wallKey], pre: () => { WK = wallKey; }, ref: () => { WK = wallKey; wallRefresh(); }, depth: false, wLim: [100, 1500], dLim: [200, 600], dStd: [300, 600], heightNote: 'one of the three wall heights (575, 720 or 900), picked above', widths: () => WALL_WIDTHS, after: () => { WK = wallKey; wallClamp(); } };
+    case 'cwall': return { full: true, hLim: [200, 1300], hStd: h => mtmNearest(WALL_HEIGHTS, h), s: CW, ref: () => cwRefresh(), depth: false, wLim: [400, 1500], dLim: [200, 600], dStd: [300, 600], heightNote: 'one of the three wall heights (575, 720 or 900), picked above', widths: () => CW_WIDTHS, afterW: () => { CW.door = Math.round(CW.w / 2); }, after: () => cwClamp() };
     case 'dresser': return { s: DRS, ref: () => drsRefresh(), depth: true, wLim: [200, 1500], dLim: [200, 600], dStd: [300, 330], heightNote: 'locked to 1065, 1210 or 1390', widths: () => DRS_WIDTHS, after: () => drsClamp() };
   }
   if (key === 'ohl') return { s: OHL };                                  // handled by its own block (top door size), only the flag and the code suffix are shared
@@ -13766,14 +13766,14 @@ function mtmCfg(key) {
   return null;
 }
 const mtmTag = key => { const c = mtmCfg(key); return c && c.s.mtm ? MTM_SUFFIX : ''; };
-const mtmFull = c => !!c && c.heightNote === 'locked at 720';                  // the base family: MTM edits width, height, depth and void together
+const mtmFull = c => !!c && (c.full || c.heightNote === 'locked at 720');                  // the base family: MTM edits width, height, depth and void together
 const MTM_H_LIM = [300, 1000], MTM_V_LIM = [0, 200];
 function mtmBlock(key) {
   const c = mtmCfg(key); if (!c) return '';
   const s = c.s;
   const inp = (f, label, lim) => `<label class="field" style="flex:1;min-width:110px"><span class="lbl">${label}</span><input class="input" type="number" min="${lim[0]}" max="${lim[1]}" step="1" value="${f === 'h' ? bh(s) : s[f]}" data-chg="mtmSize" data-k="${key}" data-f="${f}"></label>`;
   if (mtmFull(c)) return `<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="mtmTog" data-k="${key}" ${s.mtm ? 'checked' : ''}><span><b>MTM cabinet</b> (made to measure)</span></label>
-    ${s.mtm ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${inp('w', 'Width (mm)', c.wLim)}${inp('h', 'Height (mm)', MTM_H_LIM)}${inp('d', 'Depth (mm)', c.dLim)}${inp('v', 'Void (mm)', MTM_V_LIM)}</div>
+    ${s.mtm ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${inp('w', 'Width (mm)', c.wLim)}${inp('h', 'Height (mm)', c.hLim || MTM_H_LIM)}${inp('d', 'Depth (mm)', c.dLim)}${inp('v', 'Void (mm)', MTM_V_LIM)}</div>
     <div class="muted" style="font-size:13px;line-height:1.5">Any width, height, depth and void. Doors and drawer fronts are sized to suit. The code ends in ${MTM_SUFFIX}.</div>` : ''}`;   // bases (user, 16 Dec 2026): all four sizes live here, not under the card
   return `<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="mtmTog" data-k="${key}" ${s.mtm ? 'checked' : ''}><span><b>MTM cabinet</b> (made to measure)</span></label>
     ${s.mtm ? `<div class="row" style="gap:10px;flex-wrap:wrap">${inp('w', 'Width (mm)', c.wLim)}${c.depth ? inp('d', 'Depth (mm)', c.dLim) : ''}</div>
@@ -13783,11 +13783,11 @@ CH.mtmTog = t => {
   const c = mtmCfg(t.dataset.k); if (!c) return;
   if (c.pre) c.pre();
   c.s.mtm = !!t.checked;
-  if (c.s.mtm && mtmFull(c)) { if (!c.s.std) c.s.std = { d: c.s.d, v: c.s.v }; c.s.h = c.s.h || BASE_H; }   // remember the standard depth and void to go back to
+  if (c.s.mtm && mtmFull(c)) { if (!c.s.std) c.s.std = { d: c.s.d, v: c.s.v, h: c.s.h || BASE_H }; c.s.h = c.s.h || BASE_H; }   // remember the standard depth and void to go back to
   if (!c.s.mtm) {                                                      // back to a standard cabinet: nearest standard width, depth inside the standard range
     c.s.w = mtmNearest(c.widths(), c.s.w);
     if (c.afterW) c.afterW();
-    if (mtmFull(c)) { if (c.s.std) { c.s.d = c.s.std.d; c.s.v = c.s.std.v; } c.s.h = BASE_H; delete c.s.std; }
+    if (mtmFull(c)) { if (c.s.std) { c.s.d = c.s.std.d; c.s.v = c.s.std.v; } c.s.h = c.hStd ? c.hStd(c.s.std && c.s.std.h || c.s.h) : BASE_H; delete c.s.std; }
     else c.s.d = c.dStd.length === 2 && c.dStd[1] - c.dStd[0] > 40 ? Math.min(c.dStd[1], Math.max(c.dStd[0], c.s.d)) : mtmNearest(c.dStd, c.s.d);
   }
   if (c.after) c.after();
@@ -13797,7 +13797,7 @@ CH.mtmSize = t => {
   const c = mtmCfg(t.dataset.k), f = t.dataset.f; if (!c) return;
   if (c.pre) c.pre();
   let v = Math.round(+t.value); if (!isFinite(v)) v = c.s[f];
-  const lim = f === 'w' ? c.wLim : f === 'h' ? MTM_H_LIM : f === 'v' ? [MTM_V_LIM[0], Math.min(MTM_V_LIM[1], (c.s.d || 570) - 200)] : c.dLim;
+  const lim = f === 'w' ? c.wLim : f === 'h' ? (c.hLim || MTM_H_LIM) : f === 'v' ? [MTM_V_LIM[0], Math.min(MTM_V_LIM[1], (c.s.d || 570) - 200)] : c.dLim;
   c.s[f] = Math.min(lim[1], Math.max(lim[0], v));
   if (f === 'w' && c.afterW) c.afterW();
   if (c.after) c.after();
