@@ -10282,7 +10282,7 @@ const FF = { h: 1970, split: '50/50', hinge: 'left', w: 600, d: 570, v: 50, gola
 const FF_AP = 1800;                                                // the opening for the appliance, from the top of the base panel to the underside of the fixed shelf
 const FF_T = 18.2;
 const FF_RB = 400;                                                 // the removable back: just a panel in the middle of the opening, 400 high (a guess)
-const ffCode = () => (FF.h === 2150 ? 'FFT' : 'FFM') + FF.w + FF.split;
+const ffCode = () => (FF.h >= 2060 ? 'FFT' : 'FFM') + FF.w + FF.split + mtmTag('ff');
 const ffDoors = () => { const fz = FF.split === '70/30' ? 0.3 : 0.5, b = FF.h === 2150 && fz === 0.5 ? 895 : Math.round(FF_T + fz * FF_AP); return { w: FF.w - 4, b, t: FF.h - 10 - b }; };   // 2150 high, 50/50: 1245 top and 895 bottom (user, 23 Nov 2026)   // doors sit on the cabinet: width less 4, and the two heights add up to the height less 5 top and bottom plus a 5 gap
 /* Larder Gola: the customer picks the gable (left or right) that carries the Gola; that gable is set back 20 mm from the front. */
 const LGOLA_SB = 20;
@@ -10310,8 +10310,8 @@ function ffCard() {
     <div style="height:480px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${ffArt()}</div>
     <div class="row"><div><h3 style="margin:0">Fridge Freezer Larder</h3><span class="mono">${ffCode()}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="ffMore">More Details ${ic('chevR', 14)}</button></div>
     ${ffPick(sel)}
-    <div class="row" style="gap:10px">${num('d', 'Depth (mm)', FF.d)}${num('v', 'Void (mm)', FF.v)}</div>
-    ${bkRow('ff')}
+    
+    ${mtmBlock('ff')}${bkRow('ff')}
   </article>`;
 }
 function ffDetails() {
@@ -10334,9 +10334,9 @@ function ffDetails() {
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
       <div>${row('CABINET', 'Code: ' + ffCode())}${row('OPENING', FF_AP + ' mm for the fridge freezer')}${row('SHELF', 'Quantity: 1 x fixed shelf, above the opening')}${row('BACK', 'Fixed back on the top section, removable back, ' + FF_RB + ' mm high, in the middle of the ' + FF_AP + ' mm opening')}${row('HINGES', 'Quantity: 5 x appliance hinges')}${FF.gola !== 'none' ? row('GOLA', lgText(FF)) : ''}${row('LEGS', 'Quantity: ' + legQty(w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + clipQty(w) + ' x plinth clips')}${row('CABINET COMPONENT', 'None')}</div>
       ${ffPick(sel)}
-      <div class="row" style="gap:10px">${num('d', 'Depth (mm)', FF.d)}${num('v', 'Void (mm)', FF.v)}</div>
+      
       ${ocDetail(null)}
-      ${bkRow('ff')}
+      ${mtmBlock('ff')}${bkRow('ff')}
     </div>
   </div>
   <h3 style="margin:24px 0 8px;letter-spacing:.08em">TECHNICAL IMAGE</h3>
@@ -10472,7 +10472,7 @@ const lcDoor = () => Math.min(Math.max(Math.round(LC.door), LC_MIN_DOOR), lcDoor
 const lcBlank = () => Math.round((LC.w - lcDoor() - 18.2) * 10) / 10;    // blank = cabinet width - door size - 18.2, worked out for the customer
 const lcBlankH = () => Math.round((LC.h - 36.4) * 10) / 10;               // the blank runs between the base and the top: cabinet height - 36.4
 const lcBlankTxt = () => lcBlank() + ' x ' + lcBlankH() + ' mm';
-const lcCode = () => (LC.h === 2150 ? 'LTC' : 'LMC') + LC.w + (LC.side === 'right' ? 'RB' : 'LB') + mtmTag('lc');
+const lcCode = () => (LC.h >= 2060 ? 'LTC' : 'LMC') + LC.w + (LC.side === 'right' ? 'RB' : 'LB') + mtmTag('lc');
 const lcHinges = () => 5;                                                // a full height door: 5 blank corner hinges
 const LC_LEGS = 6;                                                       // the corner larder stands on 6 legs
 /* Larders over 700 wide: 6 legs and 3 plinth clips. Hinges: 5 on a door that hangs on a blank, 10 for a larder without a blank (a pair of tall doors). */
@@ -10496,7 +10496,7 @@ function lcCard() {
     <div class="muted">Width:</div>
     <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px">${LC_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="padding:0 2px;${sel(x === LC.w)}" data-act="lcW" data-w="${x}">${x}</button>`).join('')}</div>
     ${lcPick(sel)}
-    <div class="row" style="gap:10px">${num('d', 'Depth (mm)', LC.d)}${num('v', 'Void (mm)', LC.v)}</div>
+    
     ${mtmBlock('lc')}
     ${bkRow('lc')}
   </article>`;
@@ -10524,7 +10524,7 @@ function lcDetails() {
       <div>${row('CABINET', 'Code: ' + lcCode())}${row('BLANK', (LC.side === 'right' ? 'Right' : 'Left') + ' hand, ' + lcBlankTxt() + ' (width ' + w + ' - ' + lcDoor() + ' - 18.2, height ' + LC.h + ' - 36.4)')}${row('DOOR SIZE', lcDoor() + ' mm')}${row('SHELVES', 'Quantity: 5 x shelves')}${row('HINGES', 'Quantity: ' + lcHinges() + ' x blank corner hinges')}${LC.gola !== 'none' ? row('GOLA', lgText(LC)) : ''}${row('LEGS', 'Quantity: ' + tallLegs(LC.w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + clipQty(w) + ' x plinth clips')}${row('CABINET COMPONENT', 'Quantity: 1 x blank panel, ' + lcBlankTxt() + ', carries the door hinges')}</div>
       ${lcPick(sel)}
       ${ocDetail(null)}
-      <div class="row" style="gap:10px">${num('d', 'Depth (mm)', LC.d)}${num('v', 'Void (mm)', LC.v)}</div>
+      
       ${mtmBlock('lc')}
       ${bkRow('lc')}
     </div>
@@ -10541,15 +10541,16 @@ CH.lcDoor = t => { let v = Math.round(+t.value); if (!isFinite(v)) v = LC.door; 
 CH.lcDim = t => { const k = t.dataset.k; let v = Math.round(+t.value); if (!isFinite(v)) v = LC[k]; if (k === 'd') v = Math.min(800, Math.max(LC.mtm ? 200 : 300, v)); else v = Math.min(Math.max(0, v), LC.d - 200); LC[k] = v; lcRefresh(); };
 /* Kitchen > All Larders: Pantry Larder, 1000 wide, 1970 (LMP) or 2150 (LTP) high, 570 deep. A pair of full height doors over 2 shelves and
    3 internal drawers with scalloped fronts. Codes: LMP / LTP + A, L or M (Antaro, Legrabox, Merivo) + 1000, e.g. LMPA1000. */
-const PAN = { h: 1970, sys: 'Antaro', chest: true, doors: 'split', d: 570, v: 50, gola: 'none' };
+const PAN = { h: 1970, w: 1000, sys: 'Antaro', chest: true, doors: 'split', d: 570, v: 50, gola: 'none' };
 /* Doors: a pair of full height doors, or split doors (each side a top door of 1245 and a bottom door: 715 on the 1970, 895 on the 2150). No centre post. */
 const panSplit = () => PAN.doors === 'split';
 const panDoorSizes = () => panSplit() ? { w: 496, top: 1245, bot: PAN.h - 10 - 1245 } : { w: 496, full: PAN.h - 5 };
 const panDoorTxt = () => panSplit() ? 'Split doors, 4 doors: top 1245 and bottom ' + panDoorSizes().bot + ' on each side' : 'Pair of full height doors';
+const panW = () => PAN.w || PAN_W;                                             // 1000, or any width on an MTM pantry (user, 16 Dec 2026)
 const PAN_W = 1000, PAN_DR = 160, PAN_ZONE = 3 * 160 + 2 * 3 + 4, PAN_FILL = 32;   // three internal drawers of 160 (a guess), with their gaps; a 32 filler each side of the chest
-const panCode = () => (PAN.h === 2150 ? 'LTP' : 'LMP') + (PAN.chest ? ({ Antaro: 'A', Legrabox: 'L', Merivo: 'M' })[PAN.sys] : '') + PAN_W;
+const panCode = () => (PAN.h >= 2060 ? 'LTP' : 'LMP') + (PAN.chest ? ({ Antaro: 'A', Legrabox: 'L', Merivo: 'M' })[PAN.sys] : '') + panW() + mtmTag('pan');
 const panHinges = () => 10;                                                   // no blank: 10 hinges, full height or split doors
-const panArt = (extra, bare) => baseArt(PAN_W, PAN.d, PAN.h, 'left', PAN.v, Object.assign({ doors: !bare, noPost: true, fullTop: true, noRail: true, splitDoors: panSplit() ? { bot: panDoorSizes().bot } : null },
+const panArt = (extra, bare) => baseArt(panW(), PAN.d, PAN.h, 'left', PAN.v, Object.assign({ doors: !bare, noPost: true, fullTop: true, noRail: true, splitDoors: panSplit() ? { bot: panDoorSizes().bot } : null },
   PAN.chest ? { shelfN: 3, shelfFrom: 150 + PAN_ZONE + 18, fixedShelfAt: 150 + PAN_ZONE + 18, fillers: { w: PAN_FILL, h: PAN_ZONE },
     drawers: { fronts: [1, 1, 1], open: [170, 0, 0], h: PAN_ZONE - 4, bottom: true, inset: PAN_FILL, scallop: true } } : { shelfN: 5 }, extra));      // with the chest: a fixed shelf on top of the drawers and 2 shelves above; without: 5 equal adjustable shelves
 function panPick(sel) {
@@ -10565,12 +10566,12 @@ function panCard() {
   const sel = on => on ? 'border-bottom:3px solid var(--ink)' : '';
   const num = (k, label, v) => `<label class="field" style="flex:1"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="1" value="${v}" data-chg="panDim" data-k="${k}"></label>`;
   return `<article class="card card-pad stack" id="pan" style="max-width:420px">
-    <div class="row" style="gap:8px">${chip('H', PAN.h)}${chip('W', PAN_W)}${chip('D', PAN.d)}${chip('Void', PAN.v)}</div>
+    <div class="row" style="gap:8px">${chip('H', PAN.h)}${chip('W', panW())}${chip('D', PAN.d)}${chip('Void', PAN.v)}</div>
     <div style="height:480px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${panArt()}</div>
     <div class="row"><div><h3 style="margin:0">Pantry Larder</h3><span class="mono">${panCode()}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="panMore">More Details ${ic('chevR', 14)}</button></div>
     ${panPick(sel)}
-    <div class="row" style="gap:10px">${num('d', 'Depth (mm)', PAN.d)}${num('v', 'Void (mm)', PAN.v)}</div>
-    ${bkRow('pan')}
+    
+    ${mtmBlock('pan')}${bkRow('pan')}
   </article>`;
 }
 function panDetails() {
@@ -10583,18 +10584,18 @@ function panDetails() {
     <div class="stack">
       ${panel(panArt({}, true), 520)}
       <h3 style="margin:8px 0 0;letter-spacing:.08em">SPECIFICATION</h3>
-      <div>${row('Cabinet code', panCode())}${row('Width', PAN_W + ' mm')}${row('Height (without legs)', PAN.h + ' mm')}${row('Height (with legs)', (PAN.h + 150) + ' mm')}${row('Depth', PAN.d + ' mm')}${row('Void', PAN.v + ' mm')}${row('Leg height', '150 mm')}</div>
+      <div>${row('Cabinet code', panCode())}${row('Width', panW() + ' mm')}${row('Height (without legs)', PAN.h + ' mm')}${row('Height (with legs)', (PAN.h + 150) + ' mm')}${row('Depth', PAN.d + ' mm')}${row('Void', PAN.v + ' mm')}${row('Leg height', '150 mm')}</div>
     </div>
     <div class="stack">
-      <h1 style="margin:0">${PAN_W}MM PANTRY LARDER ${PAN.h}</h1>
+      <h1 style="margin:0">${panW()}MM PANTRY LARDER ${PAN.h}</h1>
       <span class="mono">${panCode()}</span>
-      <p class="muted" style="margin:0">${PAN_W} Pantry Larder ${PAN.chest ? 'with 2 shelves and 3 ' + PAN.sys + ' internal scalloped fronts' : 'without an internal chest, with 5 equal adjustable shelves'}, ${PAN.h} High ${PAN.d} Deep.</p>
+      <p class="muted" style="margin:0">${panW()} Pantry Larder ${PAN.chest ? 'with 2 shelves and 3 ' + PAN.sys + ' internal scalloped fronts' : 'without an internal chest, with 5 equal adjustable shelves'}, ${PAN.h} High ${PAN.d} Deep.</p>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
-      <div>${row('CABINET', 'Code: ' + panCode())}${row('DOORS', panSplit() ? 'Split doors, a top and a bottom door on each side' : 'Pair of full height doors')}${PAN.chest ? row('INTERNAL CHEST', 'Quantity: 3 x ' + PAN.sys + ' internal drawers, scalloped fronts') + row('FILLERS', 'Quantity: 2 x ' + PAN_FILL + ' mm fillers, one on each side of the chest') + row('FIXED TOP FOR CHEST', 'Quantity: 1 x fixed internal top, on top of the internal drawers') + row('SHELVES', 'Quantity: 3 x equal adjustable shelves above the chest') : row('SHELVES', 'Quantity: 5 x equal adjustable shelves')}${row('HINGES', 'Quantity: ' + panHinges() + ' x hinges')}${row('LEGS', 'Quantity: ' + tallLegs(PAN_W) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + tallClips(PAN_W) + ' x plinth clips')}${row('CABINET COMPONENT', 'None')}</div>
+      <div>${row('CABINET', 'Code: ' + panCode())}${row('DOORS', panSplit() ? 'Split doors, a top and a bottom door on each side' : 'Pair of full height doors')}${PAN.chest ? row('INTERNAL CHEST', 'Quantity: 3 x ' + PAN.sys + ' internal drawers, scalloped fronts') + row('FILLERS', 'Quantity: 2 x ' + PAN_FILL + ' mm fillers, one on each side of the chest') + row('FIXED TOP FOR CHEST', 'Quantity: 1 x fixed internal top, on top of the internal drawers') + row('SHELVES', 'Quantity: 3 x equal adjustable shelves above the chest') : row('SHELVES', 'Quantity: 5 x equal adjustable shelves')}${row('HINGES', 'Quantity: ' + panHinges() + ' x hinges')}${row('LEGS', 'Quantity: ' + tallLegs(panW()) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + tallClips(panW()) + ' x plinth clips')}${row('CABINET COMPONENT', 'None')}</div>
       ${panPick(sel)}
       ${ocDetail(null)}
-      <div class="row" style="gap:10px">${num('d', 'Depth (mm)', PAN.d)}${num('v', 'Void (mm)', PAN.v)}</div>
-      ${bkRow('pan')}
+      
+      ${mtmBlock('pan')}${bkRow('pan')}
     </div>
   </div>
   <h3 style="margin:24px 0 8px;letter-spacing:.08em">TECHNICAL IMAGE</h3>
@@ -10618,7 +10619,7 @@ const sptN = () => sptFms().length;
 const SPT_WIDTHS = [300, 350, 400, 450, 500, 550, 600, 700, 800, 900, 1000, 1100, 1200], SPT_SYS = ['Antaro', 'Legrabox'];
 const SPT_FM = [200, 300, 300, 300, 300];                                       // the room each internal drawer has, top first (sets which heights fit)
 const SPT_ZONE = 160 + 4 * 260 + 4 * 3 + 4;                                     // the height the 5 internal drawers take
-const sptCode = () => (SPT.h === 2150 ? 'LTSP' : 'LMSP') + (SPT.sys === 'Legrabox' ? 'L' : 'A') + SPT.w;
+const sptCode = () => (SPT.h >= 2060 ? 'LTSP' : 'LMSP') + (SPT.sys === 'Legrabox' ? 'L' : 'A') + SPT.w + mtmTag('spt');
 const sptPair = () => SPT.w > 600;
 const sptSplit = () => SPT.doors === 'split';
 const sptDoorTxt = () => (sptPair() ? 'Pair of ' : 'Single ') + (sptSplit() ? 'split doors (top 1245, bottom ' + (SPT.h - 10 - 1245) + ')' : 'full height door' + (sptPair() ? 's' : '')) + (sptPair() ? '' : ', ' + SPT.hinge + ' hinge');
@@ -10647,8 +10648,8 @@ function sptCard() {
     <div style="height:480px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${sptArt()}</div>
     <div class="row"><div><h3 style="margin:0">Space Tower Larder</h3><span class="mono">${sptCode()}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="sptMore">More Details ${ic('chevR', 14)}</button></div>
     ${sptPick(sel)}
-    <div class="row" style="gap:10px">${num('d', 'Depth (mm)', SPT.d)}${num('v', 'Void (mm)', SPT.v)}</div>
-    ${bkRow('spt')}
+    
+    ${mtmBlock('spt')}${bkRow('spt')}
   </article>`;
 }
 function sptDetails() {
@@ -10673,8 +10674,8 @@ function sptDetails() {
       <div>${row('CABINET', 'Code: ' + sptCode())}${row('DOORS', sptDoorTxt())}${row('INTERNAL DRAWERS', 'Quantity: ' + sptN() + ' x ' + SPT.sys + ' internal drawers, ' + SPT.run + ' mm runners<br>' + drs)}${row('FIXED TOP', 'Quantity: 1 x fixed internal top, on top of the drawers')}${row('SHELVES', 'Quantity: 2 x adjustable shelves above')}${row('HINGES', 'Quantity: ' + sptHinges() + ' x hinges')}${row('LEGS', 'Quantity: ' + tallLegs(SPT.w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + tallClips(SPT.w) + ' x plinth clips')}</div>
       ${sptPick(sel)}
       ${ocDetail(null)}
-      <div class="row" style="gap:10px">${num('d', 'Depth (mm)', SPT.d)}${num('v', 'Void (mm)', SPT.v)}</div>
-      ${bkRow('spt')}
+      
+      ${mtmBlock('spt')}${bkRow('spt')}
     </div>
   </div>
   <h3 style="margin:24px 0 8px;letter-spacing:.08em">TECHNICAL IMAGE</h3>
@@ -10699,7 +10700,7 @@ const broShelves = () => 2;
 const broSizes = () => { const T = 18.2, Dp = Math.round((BRO.d - BRO.v - T - 2) * 10) / 10, r1 = n => Math.round(n * 10) / 10; return { fixed: r1(BRO.w - 2 * T) + ' x ' + Dp, divider: r1(BRO.h - 2 * T - BRO.top - T) + ' x ' + Dp, shelf: r1(BRO.w - 2 * T - BRO_APPT - T - 1) + ' x ' + r1(Dp - 20) }; };                                                // always 2 shelves
 /* the shelf heights, measured up from the top of the base panel: s1 = the first shelf (650 clear under it), s2 = the second, fs = underside of the fixed shelf */
 const broLayout = () => { const T = 18, inner = BRO.h - 2 * T, fs = inner - BRO.top - T, s1 = BRO_LOW, gap = (fs - (s1 + T) - T) / 2; return { s1, s2: s1 + T + gap, fs, gap: Math.round(gap), inner }; };
-const broCode = () => (BRO.h === 2150 ? 'LT' : 'LM') + BRO.w + 'BRO' + (BRO.side === 'left' ? 'L' : 'R');
+const broCode = () => (BRO.h >= 2060 ? 'LT' : 'LM') + BRO.w + 'BRO' + (BRO.side === 'left' ? 'L' : 'R') + mtmTag('bro');
 const broClamp = () => { BRO.top = Math.min(800, BRO.h - 36 - 18 - BRO_LOW - 36 - 300, Math.max(200, Math.round(+BRO.top || 350))); if (BRO.shelves != null) BRO.shelves = Math.min(8, Math.max(0, Math.round(BRO.shelves))); BRO.v = Math.min(100, Math.max(0, BRO.v)); };
 function broArt(o) {
   o = Object.assign({ dims: false }, o); broClamp();
@@ -10748,7 +10749,7 @@ function broCard() {
     <div style="height:480px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${broArt()}</div>
     <div class="row"><div><h3 style="margin:0">Broom Larder</h3><span class="mono">${broCode()}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="broMore">More Details ${ic('chevR', 14)}</button></div>
     ${broPick(sel)}
-    ${bkRow('bro')}
+    ${mtmBlock('bro')}${bkRow('bro')}
   </article>`;
 }
 function broDetails() {
@@ -10763,7 +10764,7 @@ function broDetails() {
       <h1 style="margin:0">${BRO.w}MM BROOM LARDER ${BRO.h}</h1><span class="mono">${broCode()}</span>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
       <div>${row('TOP APERTURE', BRO.top + ' mm, over 1 x fixed shelf')}${row('APERTURES', 'Top ' + BRO.top + ' mm; ' + broLayout().gap + ' mm between the shelves; ' + BRO_LOW + ' mm under the shelves')}${row('IRON BOARD SPACE', BRO_APPT + ' mm internal, on the ' + (BRO.side === 'right' ? 'right' : 'left') + ', with a divider')}${row('FIXED SHELF', 'Quantity: 1 x full width fixed shelf under the top aperture, ' + broSizes().fixed + ' mm')}${row('DIVIDER', 'Quantity: 1 x divider, from the base up to the fixed shelf, ' + broSizes().divider + ' mm, keeping the ' + BRO_APPT + ' mm iron board space')}${row('SHELVES', 'Quantity: ' + broShelves() + ' x adjustable shelves on the ' + (BRO.side === 'right' ? 'left' : 'right') + ' (between the gable and the divider), ' + broSizes().shelf + ' mm')}${row('DOOR', BRO.w > 600 ? 'Pair of full height doors' : 'Full height door, ' + BRO.hinge + ' hinge')}${row('HINGES', 'Quantity: ' + (BRO.w > 600 ? 10 : 5) + ' x hinges')}${row('LEGS', 'Quantity: ' + tallLegs(BRO.w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + tallClips(BRO.w) + ' x plinth clips')}</div>
-      ${broPick(sel)}${ocDetail(null)}${bkRow('bro')}
+      ${broPick(sel)}${ocDetail(null)}${mtmBlock('bro')}${bkRow('bro')}
     </div></div>
   <h3 style="margin:24px 0 8px;letter-spacing:.08em">TECHNICAL IMAGE</h3><div style="max-width:620px">${panel(broArt({ dims: true }), 640)}</div>`;
 }
@@ -10866,7 +10867,7 @@ A.ldyHinge = t => { LDY.hinge = t.dataset.v; ldyRefresh(); };/* Kitchen > All La
    5 adjustable shelves, or no shelves. Code: SL / TL + width, e.g. SL600. Hinges: 5 on each tall door (10 on a pair). */
 const TLR = { h: 1970, w: 600, hinge: 'left', shelves: true, d: 570, v: 50 };
 const TLR_WIDTHS = [300, 350, 400, 450, 500, 550, 600, 700, 800, 900, 1000, 1100, 1200], TLR_SHELVES = 5;
-const tlrCode = () => (TLR.h === 2150 ? 'TL' : 'SL') + TLR.w;
+const tlrCode = () => (TLR.h >= 2060 ? 'TL' : 'SL') + TLR.w + mtmTag('tlr');
 const tlrPair = () => TLR.w > 600;
 const tlrHinges = () => tlrPair() ? 10 : 5;
 const tlrArt = (extra, bare) => baseArt(TLR.w, TLR.d, TLR.h, hArt(TLR.hinge), TLR.v, Object.assign({ doors: !bare, pair: tlrPair(), noPost: true, fullTop: true, noRail: true }, TLR.shelves ? { shelfN: TLR_SHELVES } : { noShelf: true }, extra));
@@ -10886,8 +10887,8 @@ function tlrCard() {
     <div style="height:480px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${tlrArt()}</div>
     <div class="row"><div><h3 style="margin:0">Larder Unit</h3><span class="mono">${tlrCode()}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="tlrMore">More Details ${ic('chevR', 14)}</button></div>
     ${tlrPick(sel)}
-    <div class="row" style="gap:10px">${num('v', 'Void (mm)', TLR.v)}</div>
-    ${bkRow('tlr')}
+    
+    ${mtmBlock('tlr')}${bkRow('tlr')}
   </article>`;
 }
 function tlrDetails() {
@@ -10908,7 +10909,7 @@ function tlrDetails() {
       <div>${row('CABINET', 'Code: ' + tlrCode())}${row('DOORS', tlrPair() ? 'Pair of full height doors' : 'Full height door, ' + TLR.hinge + ' hinge')}${row('SHELVES', TLR.shelves ? 'Quantity: ' + TLR_SHELVES + ' x adjustable shelves' : 'None')}${row('HINGES', 'Quantity: ' + tlrHinges() + ' x hinges')}${row('LEGS', 'Quantity: ' + tallLegs(TLR.w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + tallClips(TLR.w) + ' x plinth clips')}</div>
       ${tlrPick(sel)}
       ${ocDetail(null)}
-      ${bkRow('tlr')}
+      ${mtmBlock('tlr')}${bkRow('tlr')}
     </div>
   </div>
   <h3 style="margin:24px 0 8px;letter-spacing:.08em">TECHNICAL IMAGE</h3>
@@ -10926,7 +10927,7 @@ CH.tlrDim = t => { let v = Math.round(+t.value); if (!isFinite(v)) v = TLR.v; TL
 const LPL = { h: 1970, w: 300, d: 570, v: 50 };
 const LPL_WIDTHS = [300, 400, 500, 600];
 const LPL_SET = { 300: ['I560-073', 277.45], 400: ['I560-074', 293.02], 500: ['I560-075', 322.71] };
-const lplCode = () => (LPL.h === 2150 ? 'LTP' : 'LMP') + LPL.w;
+const lplCode = () => (LPL.h >= 2060 ? 'LTP' : 'LMP') + LPL.w + mtmTag('lpl');
 const lplSet = w => { const s = LPL_SET[w]; return s ? { code: s[0], p: s[1], name: 'Proline Anthracite ' + w + 'mm SC Larder pull-out (' + s[0] + ')' } : null; };
 const lplArt = (extra, bare) => baseArt(LPL.w, LPL.d, LPL.h, 'left', LPL.v, Object.assign({ doors: !bare, noShelf: true, fullTop: true, noRail: true, lpull: { out: !bare, n: LPL.h === 2150 ? 6 : 5 } }, extra));
 function lplPick(sel) {
@@ -10945,8 +10946,8 @@ function lplCard() {
     <div style="height:480px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${lplArt()}</div>
     <div class="row"><div><h3 style="margin:0">Pull-out Larder</h3><span class="mono">${lplCode()}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="lplMore">More Details ${ic('chevR', 14)}</button></div>
     ${lplPick(sel)}
-    <div class="row" style="gap:10px">${num('v', 'Void (mm)', LPL.v)}</div>
-    ${bkRow('lpl')}
+    
+    ${mtmBlock('lpl')}${bkRow('lpl')}
   </article>`;
 }
 function lplDetails() {
@@ -10967,7 +10968,7 @@ function lplDetails() {
       <div>${row('CABINET', 'Code: ' + lplCode())}${row('PULL-OUT', s ? s.name + ', soft close' : '600mm pull-out: price to be confirmed')}${row('DOOR', 'Full height door fixed to the pull-out frame (no hinges)')}${row('LEGS', 'Quantity: ' + tallLegs(LPL.w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + tallClips(LPL.w) + ' x plinth clips')}</div>
       ${lplPick(sel)}
       ${ocDetail(null)}
-      ${bkRow('lpl')}
+      ${mtmBlock('lpl')}${bkRow('lpl')}
     </div>
   </div>`;
 }
@@ -12529,7 +12530,7 @@ function bkLine(key) {
   } else if (key === 'spt') {
     drwUSync('spt'); l = { name: 'Space Tower Larder', code: sptCode(), w: SPT.w, h: SPT.h, d: SPT.d, v: SPT.v, opt: sptDoorTxt() + ', ' + sptN() + ' x ' + SPT.sys + ' internal drawers with internal fronts' + (SPT.top === false ? ' (4 pan drawers, no top drawer)' : '') + ', 1 x fixed internal top, 2 x adjustable shelves above, ' + sptHinges() + ' x hinges, ' + tallLegs(SPT.w) + ' x legs' };
   } else if (key === 'pan') {
-    l = { name: 'Pantry Larder', code: panCode(), w: PAN_W, h: PAN.h, d: PAN.d, v: PAN.v, opt: panDoorTxt() + ', no centre post, ' + (PAN.chest ? 'internal chest of 3 x ' + PAN.sys + ' drawers with scalloped fronts and a ' + PAN_FILL + ' mm filler each side, 1 x fixed internal top on top of the drawers, 3 x equal adjustable shelves above' : 'no internal chest, 5 x equal adjustable shelves') + ', ' + panHinges() + ' x hinges' };
+    l = { name: 'Pantry Larder', code: panCode(), w: panW(), h: PAN.h, d: PAN.d, v: PAN.v, opt: panDoorTxt() + ', no centre post, ' + (PAN.chest ? 'internal chest of 3 x ' + PAN.sys + ' drawers with scalloped fronts and a ' + PAN_FILL + ' mm filler each side, 1 x fixed internal top on top of the drawers, 3 x equal adjustable shelves above' : 'no internal chest, 5 x equal adjustable shelves') + ', ' + panHinges() + ' x hinges' };
   } else if (key === 'dlr') {
     dlrClamp();
     l = { name: 'Diagonal Larder', code: dlrCode(), w: DLR.rh, h: DLR.h, d: DLR.d, v: DLR.v, opt: 'Right hand width ' + DLR.rh + ' mm, left hand width ' + DLR.lh + ' mm, diagonal ' + Math.round(dlrDiag()) + ' mm, diagonal top and base, ' + DLR_SHELVES + ' x diagonal shelves, ' + (dlrPair() ? '' : DLR.hand + ' hinge, ') + dlrDoorTxt() + ', ' + dlrHinges() + ' x 155 degree hinges, ' + tallLegs(Math.max(DLR.rh, DLR.lh)) + ' x legs' };
@@ -13773,7 +13774,15 @@ function mtmCfg(key) {
     case 'dresser': return { s: DRS, ref: () => drsRefresh(), depth: true, wLim: [200, 1500], dLim: [200, 600], dStd: [300, 330], heightNote: 'locked to 1065, 1210 or 1390', widths: () => DRS_WIDTHS, after: () => drsClamp() };
   }
   if (key === 'ohl') return { s: OHL, ref: () => ohlRefresh(), full: true, wLim: [400, 900], hLim: [1200, 2600], hStd: h => mtmNearest([1970, 2150], h), dLim: [300, 800], dStd: [570], widths: () => [600] };   // oven housing MTM: width, height, depth and void (user, 16 Dec 2026)
-  if (key === 'lc') return { s: LC, ref: () => lcRefresh(), depth: false, wLim: [400, 1800], dLim: [200, 800], dStd: [570], heightNote: 'one of 1970 or 2150, picked above', widths: () => LC_WIDTHS, afterW: () => { LC.door = lcDoor(); }, after: () => { LC.door = lcDoor(); } };
+  /* larders (user, 16 Dec 2026): MTM edits width, height, depth and void; unticked, they go back to a standard width and 1970 / 2150 */
+  const LARD = (s, ref, widths, wLim) => ({ s, ref, full: true, wLim: wLim || [200, 1500], hLim: [1200, 2600], hStd: h => mtmNearest([1970, 2150], h), dLim: [300, 800], dStd: [570], widths });
+  if (key === 'tlr') return LARD(TLR, () => tlrRefresh(), () => TLR_WIDTHS);
+  if (key === 'bro') return LARD(BRO, () => broRefresh(), () => BRO_WIDTHS);
+  if (key === 'ff') return LARD(FF, () => ffRefresh(), () => [600], [500, 900]);
+  if (key === 'pan') return Object.assign(LARD(PAN, () => panRefresh(), () => [1000], [600, 1500]), { after: () => { PAN.w = PAN.mtm ? (PAN.w || PAN_W) : PAN_W; } });
+  if (key === 'spt') return LARD(SPT, () => sptRefresh(), () => SPT_WIDTHS);
+  if (key === 'lpl') return LARD(LPL, () => lplRefresh(), () => LPL_WIDTHS);
+  if (key === 'lc') return { s: LC, ref: () => lcRefresh(), full: true, hLim: [1200, 2600], hStd: h => mtmNearest([1970, 2150], h), depth: false, wLim: [400, 1800], dLim: [200, 800], dStd: [570], heightNote: 'one of 1970 or 2150, picked above', widths: () => LC_WIDTHS, afterW: () => { LC.door = lcDoor(); }, after: () => { LC.door = lcDoor(); } };
   if (key.slice(0, 3) === 'dp:') { const id = key.slice(3); return { s: DPK[id], ref: () => dpRefresh(id), depth: false, wLim: [100, 1500], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => dpWidths(dpType(id)) }; }
   return null;
 }
