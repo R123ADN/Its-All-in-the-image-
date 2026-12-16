@@ -12139,8 +12139,13 @@ const swiftFor = (door, side) => { const s = SWIFT.find(x => x.door === Math.rou
 const CORNER_T = 18.2;                                            // the internal blank panel
 const CORNER_MIN_DOOR = 300;                                      // the door can't be narrower than this
 const cornerDoorMax = () => Math.min(DOOR_MAX, Math.floor(CORNER.w - CORNER_T - 50));   // leaves at least a 50mm blank
-const cornerDoor = () => Math.min(Math.max(CORNER.door, CORNER_MIN_DOOR), cornerDoorMax());
-const cornerBlank = () => Math.round((CORNER.w - cornerDoor() - CORNER_T) * 10) / 10;   // blank = cabinet width - door size - 18.2
+/* MTM corner (user, 16 Dec 2026): the customer sets the blank (500 to 550) and the door is what is left; over 1300 wide they choose 1 door or a pair */
+const CORNER_BLANK_LIM = [500, 550];
+const cornerMtmBlank = s => Math.min(CORNER_BLANK_LIM[1], Math.max(CORNER_BLANK_LIM[0], Math.round(+(s || CORNER).blank || 500)));
+const cornerPairOf = s => !!s.mtm && s.w > 1300 && s.doors === 'pair';
+const cornerPair = () => cornerPairOf(CORNER);
+const cornerDoor = () => CORNER.mtm ? Math.round(CORNER.w - cornerMtmBlank() - CORNER_T) : Math.min(Math.max(CORNER.door, CORNER_MIN_DOOR), cornerDoorMax());
+const cornerBlank = () => CORNER.mtm ? cornerMtmBlank() : Math.round((CORNER.w - cornerDoor() - CORNER_T) * 10) / 10;   // blank = cabinet width - door size - 18.2
 const cornerCode = () => (CORNER.gola ? 'GBCHL' : 'BCHL') + CORNER.w + (CORNER.side === 'right' ? 'RB' : 'LB') + mtmTag('corner');
 const cornerArt = (extra) => {
   const w = CORNER.w, dr = cornerDoor(), right = CORNER.side === 'right';
@@ -12150,10 +12155,14 @@ const cornerArt = (extra) => {
   }, extra));
 };
 function cornerPick(sel) {
-  const num = `<label class="field"><span class="lbl">Door size (mm)</span><input class="input" type="number" min="${CORNER_MIN_DOOR}" max="${cornerDoorMax()}" step="1" value="${cornerDoor()}" data-chg="cornerDoor"></label>`;
+  const b2 = (act, v, t, on) => `<button class="btn btn-secondary btn-sm" style="width:100%;min-width:0;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${t}</button>`;
+  const num = CORNER.mtm
+    ? `<label class="field"><span class="lbl">Blank size (mm), ${CORNER_BLANK_LIM[0]} to ${CORNER_BLANK_LIM[1]}</span><input class="input" type="number" min="${CORNER_BLANK_LIM[0]}" max="${CORNER_BLANK_LIM[1]}" step="1" value="${cornerBlank()}" data-chg="cornerBlank"></label>`
+    : `<label class="field"><span class="lbl">Door size (mm)</span><input class="input" type="number" min="${CORNER_MIN_DOOR}" max="${cornerDoorMax()}" step="1" value="${cornerDoor()}" data-chg="cornerDoor"></label>`;
+  const doorsQ = CORNER.mtm && CORNER.w > 1300 ? `<div class="muted">Doors:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${b2('cornerDoors', 'single', '1 door', !cornerPair())}${b2('cornerDoors', 'pair', '2 doors', cornerPair())}</div>` : '';
   return `<div class="muted">Blank:</div><div class="row" style="gap:6px">${[['right', 'Right hand blank'], ['left', 'Left hand blank']].map(([k, t]) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;white-space:nowrap;${sel(CORNER.side === k)}" data-act="cornerSide" data-v="${k}">${CORNER.side === k ? '&#9745;' : '&#9744;'} ${t}</button>`).join('')}</div>${num}
-    <div class="muted">Blank size: <b>${cornerBlank()} mm</b> (${CORNER.w} - ${cornerDoor()} - 18.2)</div>
-    ${(() => { const sw = swiftFor(cornerDoor(), CORNER.side); return `<div class="row"><button class="btn btn-secondary btn-sm" style="flex:1;font-size:12px;white-space:normal;${sel(CORNER.carousel)}" data-act="cornerCar">${CORNER.carousel ? '&#9745;' : '&#9744;'} Corner pull-out: ${sw ? sw.name : 'Proline Swift 2.0'}</button></div>` + (sw ? '' : `<div class="muted" style="font-size:13px">The Swift 2.0 comes for a 400, 450, 500 or 600 door. Set the door to one of those to price it.</div>`); })()}`;
+    ${CORNER.mtm ? `<div class="muted">Door opening: <b>${cornerDoor()} mm</b> (${CORNER.w} - ${cornerBlank()} - 18.2)${cornerPair() ? ', 2 doors of ' + Math.floor((cornerDoor() - 7) / 2) + ' mm' : ''}</div>${doorsQ}` : `<div class="muted">Blank size: <b>${cornerBlank()} mm</b> (${CORNER.w} - ${cornerDoor()} - 18.2)</div>`}
+    ${cornerPair() ? '' : (() => { const sw = swiftFor(cornerDoor(), CORNER.side); return `<div class="row"><button class="btn btn-secondary btn-sm" style="flex:1;font-size:12px;white-space:normal;${sel(CORNER.carousel)}" data-act="cornerCar">${CORNER.carousel ? '&#9745;' : '&#9744;'} Corner pull-out: ${sw ? sw.name : 'Proline Swift 2.0'}</button></div>` + (sw ? '' : `<div class="muted" style="font-size:13px">The Swift 2.0 comes for a 400, 450, 500 or 600 door. Set the door to one of those to price it.</div>`); })()}`;
 }
 function cornerCard() {
   const w = CORNER.w;
@@ -12208,6 +12217,8 @@ A.cornerMore = () => { UI.orderCat = 'cornerdetails'; render(); window.scrollTo(
 A.cornerW = t => { CORNER.w = +t.dataset.w; CORNER.door = cornerDoor(); cornerRefresh(); };
 A.cornerCar = () => { CORNER.carousel = !CORNER.carousel; cornerRefresh(); };
 A.cornerSide = t => { CORNER.side = t.dataset.v; cornerRefresh(); };
+CH.cornerBlank = t => { CORNER.blank = cornerMtmBlank({ blank: t.value }); cornerRefresh(); };
+A.cornerDoors = t => { CORNER.doors = t.dataset.v === 'pair' ? 'pair' : 'single'; if (CORNER.doors === 'pair') CORNER.carousel = false; cornerRefresh(); };   // a pair of doors leaves no room for the corner pull-out
 CH.cornerDoor = t => { let v = Math.round(+t.value); if (!isFinite(v)) v = CORNER.door; CORNER.door = Math.min(Math.max(v, CORNER_MIN_DOOR), cornerDoorMax()); cornerRefresh(); };
 CH.cornerDim = t => { const k = t.dataset.k; let v = Math.round(+t.value); if (!isFinite(v)) v = CORNER[k]; if (k === 'd') v = Math.min(800, Math.max(CORNER.mtm ? 200 : 300, v)); else v = Math.min(Math.max(0, v), CORNER.d - 200); CORNER[k] = v; cornerRefresh(); };
 /* Kitchen > All Bases: Made to Measure base (MTM Base), last in the list. The customer sets
@@ -12571,7 +12582,7 @@ function bkLine(key) {
     cwClamp();
     l = { name: 'Corner Wall Unit', code: cwCode(), w: CW.w, h: CW.h, d: CW.d, v: CW.v, opt: (CW.side === 'right' ? 'Right' : 'Left') + ' hand blank ' + cwBlank() + ' x ' + cwBlankH() + ' mm, door ' + (cwDoor() - 4) + ' x ' + (CW.h - 5) + ' mm (' + cwDoor() + ' less 4 width, 5 height), 2 blank corner hinges' + (CW.v >= 20 ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 20)') };
   } else if (key === 'corner') {
-    l = { name: 'Corner Base Unit', code: cornerCode(), w: CORNER.w, d: CORNER.d, v: CORNER.v, opt: (CORNER.side === 'right' ? 'Right' : 'Left') + ' hand blank ' + cornerBlank() + ' mm, door ' + cornerDoor() + ' mm, 2 blank corner hinges' + (CORNER.carousel ? ', corner pull-out ' + ((swiftFor(cornerDoor(), CORNER.side) || {}).name || 'Proline Swift 2.0 (door size not made)') : '') };
+    l = { name: 'Corner Base Unit', code: cornerCode(), w: CORNER.w, d: CORNER.d, v: CORNER.v, opt: (CORNER.side === 'right' ? 'Right' : 'Left') + ' hand blank ' + cornerBlank() + ' mm, ' + (cornerPair() ? 'pair of doors (' + cornerDoor() + ' mm opening)' : 'door ' + cornerDoor() + ' mm') + (cornerPair() ? ', 4 hinges' : ', 2 blank corner hinges') + (CORNER.carousel && !cornerPair() ? ', corner pull-out ' + ((swiftFor(cornerDoor(), CORNER.side) || {}).name || 'Proline Swift 2.0 (door size not made)') : '') };
   } else if (key === 'mtm') {
     l = { name: 'Made to Measure Base Unit', code: MTM_CODE, w: MTM.w, h: MTM.h, d: MTM.d, v: MTM.back === 'fixed' ? 0 : MTM.v, opt: MTM.h + ' high, ' + MTM.shelves + ' shelf' + (MTM.shelves === 1 ? '' : 's') + ', ' + (MTM.top === 'full' ? 'full top' : 'top rail') + ', ' + mtmBackText().toLowerCase() };
   } else if (key === 'crv') {
@@ -13111,9 +13122,10 @@ function poUnit(u) {
   }      // the 5 appliance hinges come with the cabinet
   if (k === 'mtm') return C({ top: s.top === 'full' ? 'full' : 'rail', back: true, backH: s.back === 'custom' ? Math.min(s.backH || 400, H - 36) : H, shelves: s.shelves || 0, posts: w > 600 ? 2 : 0, postLen: H - T - 160, legs: true });
   if (k === 'corner') {
-    const door = Math.min(Math.max(s.door || 500, 300), Math.floor(w - T - 50), DOOR_MAX), blank = poR(w - door - T);
-    const r = C({ top: 'rail', back: true, shelves: s.carousel ? 0 : 1, doors: [[door - 4, H - 5]], legs: true, extra: [{ name: 'Blank panel', l: H - 2 * T, w: blank, q: 1, ef: H - 2 * T, er: 0 }] });
-    if (s.carousel) { const sw = swiftFor(door, s.side); if (sw) r.binSet = { name: sw.name, p: sw.p }; else sup(r, 'car', 'Corner pull-out (Swift 2.0 for a ' + door + ' door is not made)'); } return r;
+    const mb = s.mtm ? cornerMtmBlank(s) : 0, pair = cornerPairOf(Object.assign({}, s, { w }));   // MTM: the blank is set (500 to 550) and the door is what is left; over 1300 it can be a pair
+    const door = s.mtm ? Math.round(w - mb - T) : Math.min(Math.max(s.door || 500, 300), Math.floor(w - T - 50), DOOR_MAX), blank = s.mtm ? mb : poR(w - door - T);
+    const r = C({ top: 'rail', back: true, shelves: s.carousel && !pair ? 0 : 1, doors: pair ? [[Math.floor((door - 7) / 2), H - 5], [Math.floor((door - 7) / 2), H - 5]] : [[door - 4, H - 5]], legs: true, extra: [{ name: 'Blank panel', l: H - 2 * T, w: blank, q: 1, ef: H - 2 * T, er: 0 }] });
+    if (s.carousel && !pair) { const sw = swiftFor(door, s.side); if (sw) r.binSet = { name: sw.name, p: sw.p }; else sup(r, 'car', 'Corner pull-out (Swift 2.0 for a ' + door + ' door is not made)'); } return r;
   }
   if (k === 'lsh') {
     const rh = s.rh, lh = s.lh, Dp = d - v - T - fe, di = rh - d - L_DOOR_DEDUCT, dl = lh - d - L_DOOR_DEDUCT;
