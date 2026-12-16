@@ -7605,12 +7605,12 @@ window.OHL_P = [
 ];
 window.OHL_CODE = (p, sys) => p.dr && sys && sys !== 'Antaro' ? p.code.replace(/^(OH[MST])A/, '$1' + (sys === 'Legrabox' ? 'L' : 'M')) : p.code;
 window.OHL_TEXT = p => (p.ov === 'd' ? 'Double Oven' : 'Single Oven' + (p.mw ? ' & ' + p.mw + ' Micro Wave' : '')) + ' Housing' + (p.dr ? ' Larder' : '') + ' ' + p.h + ' High 570 Deep';
-OHL_P.forEach(p => (p.dr ? ['Antaro', 'Legrabox', 'Merivo'] : [null]).forEach(s => {
+OHL_P.forEach(p => (p.dr ? ['Antaro', 'Legrabox'] : [null]).forEach(s => {
   const n = p.dr ? p.dr.length : 0;
   PRICELIST.push([OHL_CODE(p, s), '600 ' + OHL_TEXT(p) + (s ? ' (' + s + ' drawers)' : ''), 'cat-appl', 'Kitchen', p.h, 600, 570, +(246.28 + 84 * n).toFixed(2), +(273.38 + 84 * n).toFixed(2), +(300.49 + 84 * n).toFixed(2), 1, 'Larders', 's', '600 ' + OHL_TEXT(p) + ', top door ' + p.top + (p.dr ? ', ' + n + ' ' + s + ' drawer' + (n > 1 ? 's' : '') : ', bottom door ' + p.bot)]);
 }));
 /* Pantry larders, 1000 wide, 570 deep: LMP (1970) or LTP (2150) + A, L or M for the drawer system + 1000. Priced like the plain pantry larder. */
-[[1970, 'LMP', 'PL1000'], [2150, 'LTP', 'PL1000']].forEach(([hh, cp, pr]) => [['A', 'Antaro'], ['L', 'Legra'], ['M', 'Merivo']].forEach(([c, sys]) => {
+[[1970, 'LMP', 'PL1000'], [2150, 'LTP', 'PL1000']].forEach(([hh, cp, pr]) => [['A', 'Antaro'], ['L', 'Legra']].forEach(([c, sys]) => {
   const sl = PRICELIST.find(r => r[0] === pr) || [], nm = '1000 Pantry Larder With 2 Shelves & 3 ' + sys + ' Internal scalloped fronts ' + hh + ' High 570 Deep';
   PRICELIST.push([cp + c + '1000', nm, 'cat-tall', 'Kitchen', hh, 1000, 570, sl[7] || 0, sl[8] || 0, sl[9] || 0, 1, 'Larders', '', nm]);
 }));
@@ -10392,7 +10392,7 @@ function ohlPick(sel) {
   const btn = (act, v, text, on) => `<button class="btn btn-secondary btn-sm" style="width:100%;min-width:0;padding:0 6px;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${text}</button>`;
   const grid = items => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${items.join('')}</div>`;
   return `<div class="muted">Height:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${[1970, 2150].map(h => btn('ohlH', h, h + ' high', OHL.h === h)).join('')}</div>
-    <div class="muted">Drawer type:</div>${grid([['none', 'No drawer'], ['Antaro', 'Antaro'], ['Legrabox', 'Legrabox'], ['Merivo', 'Merivo']].map(([v, t]) => btn('ohlSys', v, t, OHL.sys === v)))}
+    <div class="muted">Drawer type:</div>${grid([['none', 'No drawer'], ['Antaro', 'Antaro'], ['Legrabox', 'Legrabox']].map(([v, t]) => btn('ohlSys', v, t, OHL.sys === v)))}
     <label class="field"><span class="lbl">Configuration</span><select class="select" data-chg="ohlCfg">${ohlList().map(p => `<option value="${p.id}" ${p.id === ohlP().id ? 'selected' : ''}>${esc(ohlLabel(p))}</option>`).join('')}</select></label>
     ${OHL.sys !== 'none' && (ohlP().dr || []).length ? drwPick('ohl') : ''}
     <div class="muted">Door hinge:</div>${grid(['left', 'right'].map(h => btn('ohlHinge', h, h === 'left' ? 'Left hinge' : 'Right hinge', OHL.hinge === h)))}
@@ -10543,7 +10543,7 @@ function panPick(sel) {
   return `<div class="muted">Height:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${[1970, 2150].map(h => btn('panH', h, h + ' high', PAN.h === h)).join('')}</div>
     <div class="muted">Doors:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('panDoors', 'split', 'Split doors', panSplit())}${btn('panDoors', 'full', 'Full height doors', !panSplit())}</div>
     <div class="muted">Internal chest:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('panChest', 'yes', 'With internal chest', PAN.chest)}${btn('panChest', 'no', 'Without chest', !PAN.chest)}</div>
-    ${PAN.chest ? `<div class="muted">Drawer type:</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${DP_SYSTEMS.map(s => btn('panSys', s, s, PAN.sys === s)).join('')}</div>${drwPick('pan')}` : ''}
+    ${PAN.chest ? `<div class="muted">Drawer type:</div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">${DP_SYSTEMS.map(s => btn('panSys', s, s, PAN.sys === s)).join('')}</div>${drwPick('pan')}` : ''}
 `;
 }
 function panCard() {
@@ -13483,7 +13483,9 @@ function robeDetails() {
 const DP_TYPES = [
   /* Front heights are the standard door-company sizes (user, 27 Nov 2026): 3 drawer = 140 + 283 + 283 (the 283s are pan drawers, D on Antaro / C on Legrabox,
      the 140 is M); 2 pan + 1 internal = 2 x 355 (the internal drawer sits behind the top front). 4 drawer 3 x 140 + 283 is my reading. */
-  { id: 'd3', name: '3 Drawer Base Unit', code: 'D3', hs: [140, 283, 283], fronts: [140, 283, 283], open: [170, 0, 0] },
+  { id: 'd3', name: '3 Drawer Base Unit', code: 'B3D', sysCode: true, hs: [140, 283, 283], fronts: [140, 283, 283], open: [170, 0, 0] },
+  /* user, 16 Dec 2026: 2 Drawer Base Unit, code B2D + width + A (Antaro; L Legrabox, M Merivo), 300 to 1200. Two pan drawers behind 2 x 355 fronts. */
+  { id: 'd2', name: '2 Drawer Base Unit', code: 'B2D', sysCode: true, hs: [355, 355], fronts: [355, 355], open: [170, 0], widths: [300, 400, 500, 600, 700, 800, 900, 1000, 1200] },
   { id: 'p2i1', name: '2 Pan Drawer + 1 Internal Drawer Unit', code: 'D2I1', hs: [355, 355], fronts: [355, 355], internal: true, internalPull: 160 },
   { id: 'd4', name: '4 Drawer Base Unit', code: 'D4', hs: [140, 140, 140, 283], fronts: [140, 140, 140, 283], open: [170, 120, 70, 0], lim: [['N', 'M'], ['N', 'M'], ['N', 'M'], null], innerHost: 3 },   // standard height: only 3 x M (or N) and 1 deep drawer at the bottom fit, never 2 M + 2 D
   /* Gola drawer packs: their own range. Front heights are fixed; the J profile cut-out is on top and a C profile cut-out sits only
@@ -13491,12 +13493,13 @@ const DP_TYPES = [
   { id: 'gd3', name: 'Gola 3 Drawer Base Unit (2 x 160 + 325)', code: 'GBD3', gola: true, hs: [160, 160, 325], cGaps: [1], fronts: [160, 160, 325], open: [170, 0, 0], plain: true },   // user, 9 Nov 2026: 2 x 160 (M drawers) + 325 (D Antaro / C Legrabox)
   { id: 'gd2', name: 'Gola 2 Drawer Base Unit (2 x 325)', code: 'GBD2', gola: true, hs: [325, 325], cGaps: [0], fronts: [325, 325], open: [170, 0], plain: true }       // 2 x 325, D Antaro / C Legrabox
 ];
-const DP_SYSTEMS = ['Antaro', 'Legrabox', 'Merivo'];
+const DP_SYSTEMS = ['Antaro', 'Legrabox'];                                   // Merivo hidden until its prices come in (user, 16 Dec 2026)
 const DP_WIDTHS = Array.from({ length: 19 }, (_, i) => 300 + i * 50);          // 300 to 1200 in 50s
 const DPK = {}; DP_TYPES.forEach(t => DPK[t.id] = { w: 600, sys: 'Antaro', d: 570, v: 50, mtm: false });
 const dpGolaText = t => 'Gola: J profile cut-out ' + GOLA_CUT.d + ' x ' + GOLA_CUT.h + ' mm at the top, and ' + t.cGaps.length + ' x C profile cut-out ' + GOLA_C.d + ' x ' + GOLA_C.h + ' mm ' + (t.hs.length === 3 ? 'between the 160 and the 325 drawer (none between the two 160s)' : 'between the two 325 drawers') + '. Fronts: ' + t.hs.join(' + ') + ' mm';
 const dpType = id => DP_TYPES.find(t => t.id === id);
-const dpCode = (t, w) => (t.gola ? t.code + w : 'DP' + w + t.code) + mtmTag('dp:' + t.id);           // Gola packs: GBD3 / GBD2 + width, e.g. GBD3600
+const dpWidths = t => (t && t.widths) || DP_WIDTHS;
+const dpCode = (t, w) => (t.sysCode ? t.code + w + (({ Antaro: 'A', Legrabox: 'L', Merivo: 'M' })[(DPK[t.id] || {}).sys] || 'A') : t.gola ? t.code + w : 'DP' + w + t.code) + mtmTag('dp:' + t.id);           // Gola packs: GBD3 / GBD2 + width, e.g. GBD3600
 const dpArt = (t, s, extra) => {
   const ex = Object.assign({}, extra), ant = drwS(s.sys) && s.hts ? { sides: s.hts.map(h => drwAh(s.sys, h, !!s.glass && drwGlassOk(s.sys, h, s.run))), inSide: drwAh(s.sys, s.inH, false) } : {};
   ex.drawers = Object.assign({}, ex.drawers || t, ant);                                    // the drawer boxes show the chosen heights
@@ -13697,7 +13700,7 @@ function dpCard(id) {
     <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${dpArt(t, s)}</div>
     <div class="row"><div><h3 style="margin:0">${t.name}</h3><span class="mono">${dpCode(t, w)}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="dpMore" data-id="${id}">More Details ${ic('chevR', 14)}</button></div>
     <div class="muted">Width:</div>
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${DP_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x === w)}" data-act="dpW" data-id="${id}" data-w="${x}">${x}</button>`).join('')}</div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${dpWidths(dpType(id)).map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x === w)}" data-act="dpW" data-id="${id}" data-w="${x}">${x}</button>`).join('')}</div>
     <div class="muted">Drawer type:</div>
     <div class="row" style="gap:6px">${DP_SYSTEMS.map(x => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;padding:0 4px;font-size:12px;white-space:nowrap;${sel(s.sys === x)}" data-act="dpSys" data-id="${id}" data-sys="${x}">${s.sys === x ? '&#9745;' : '&#9744;'} ${x}</button>`).join('')}</div>
     ${dpOpts(id)}
@@ -13725,7 +13728,7 @@ function dpDetails() {
       <span class="mono">${dpCode(t, w)}</span>
       <p class="muted" style="margin:0">${w}mm wide ${t.name}.</p>
       <div class="muted">Available widths:</div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px">${DP_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="${x === w ? 'border-bottom:3px solid var(--ink)' : ''}" data-act="dpW" data-id="${id}" data-w="${x}">${x}</button>`).join('')}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px">${dpWidths(dpType(id)).map(x => `<button class="btn btn-secondary btn-sm" style="${x === w ? 'border-bottom:3px solid var(--ink)' : ''}" data-act="dpW" data-id="${id}" data-w="${x}">${x}</button>`).join('')}</div>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
       <div>${row('CABINET', 'Code: ' + dpCode(t, w))}${row('DRAWER TYPE', s.sys)}${row('RUNNERS', s.run + ' mm' + (s.run === DP_RUN_STD ? ' (standard)' : '') + ', inside depth ' + Math.round(dpInside(s)) + ' mm')}${row('DRAWERS', drw.map((x, i) => (x.fo ? 'Internal front' : (i === 0 ? 'Top' : 'Drawer ' + (i + 1)) + (x.inDr ? ' (internal drawer)' : '')) + ': ' + (x.h ? x.h + ' height (' + drwMm(x) + ' mm)' + (x.fo ? ', internal front only' : '') + (x.sys === 'Antaro' && x.h === 'D' && !x.fo ? (x.glass ? ', glass sides' : ', gallery rail') : x.glass ? ', ' + x.gtype + ' glass sides' : '') + (!x.fo && drwRun70(x) ? ', 70 kg runners' : '') : s.sys)).join('<br>'))}${row('LEGS', 'Quantity: ' + legs + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + clips + ' x plinth clips')}${t.gola ? row('GOLA', dpGolaText(t)) : ''}</div>
       <div class="row" style="gap:8px">${DP_SYSTEMS.map(x => `<button class="btn btn-secondary" style="flex:1;${s.sys === x ? 'border-bottom:3px solid var(--ink)' : ''}" data-act="dpSys" data-id="${id}" data-sys="${x}">${s.sys === x ? '&#9745;' : '&#9744;'} ${x}</button>`).join('')}</div>
@@ -13756,7 +13759,7 @@ function mtmCfg(key) {
   }
   if (key === 'ohl') return { s: OHL };                                  // handled by its own block (top door size), only the flag and the code suffix are shared
   if (key === 'lc') return { s: LC, ref: () => lcRefresh(), depth: false, wLim: [400, 1800], dLim: [200, 800], dStd: [570], heightNote: 'one of 1970 or 2150, picked above', widths: () => LC_WIDTHS, afterW: () => { LC.door = lcDoor(); }, after: () => { LC.door = lcDoor(); } };
-  if (key.slice(0, 3) === 'dp:') { const id = key.slice(3); return { s: DPK[id], ref: () => dpRefresh(id), depth: false, wLim: [100, 1500], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => DP_WIDTHS }; }
+  if (key.slice(0, 3) === 'dp:') { const id = key.slice(3); return { s: DPK[id], ref: () => dpRefresh(id), depth: false, wLim: [100, 1500], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => dpWidths(dpType(id)) }; }
   return null;
 }
 const mtmTag = key => { const c = mtmCfg(key); return c && c.s.mtm ? MTM_SUFFIX : ''; };
@@ -14177,7 +14180,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter') { e.preventDefault(); A.cbxPick({ dataset: { k: UI.cbx, id: UI.cbxOpts[UI.cbxHi] } }); }
 });
 /* the quote's room sets the drawer systems on offer: a kitchen takes Antaro, Legrabox or Merivo, a bedroom DTC */
-const Q_DRAWERS = { Kitchen: ['Antaro', 'Legra', 'Merivo'], Bedroom: ['DTC'] };
+const Q_DRAWERS = { Kitchen: ['Antaro', 'Legra'], Bedroom: ['DTC'] };
 const qRoom = d => d && d.room === 'Bedroom' ? 'Bedroom' : 'Kitchen';
 const drawerShow = s => String(s).replace(/\bLegra\b/g, 'Legrabox');
 const qDrawerList = d => { const want = Q_DRAWERS[qRoom(d)]; return DB.drawerTypes.filter(x => x.active && want.includes(x.name)).sort((a, b) => want.indexOf(a.name) - want.indexOf(b.name)); };
@@ -15814,7 +15817,7 @@ function newOrderInventory() {
   [300, 560].forEach(dd => add('Curved End Base 300 x ' + dd, 'BHL300CURV' + (dd === 560 ? '560' : ''), 'cat-base', 'Base', '300 x ' + dd + ' Curved End Base ' + BASE_H + ' High, curved top, curved base and 1 curved shelf. Open or hinged (curved door), curve left or right.', BASE_H, 300, dd, { doors: false, no: { k: 'crv', p: { d: dd, door: 'open', hand: 'left', shape: 'curved' } } }));
   add('Angle End Base 300', 'BHL300ANG', 'cat-base', 'Base', '300 Angle End Base ' + BASE_H + ' High, LH and RH gable depths to order, angled top, base and 1 shelf. Open or hinged (angled door).', BASE_H, 300, 560, { doors: false, no: { k: 'crv', p: { shape: 'angle', dl: 560, dr: 300, door: 'open', hand: 'left' } } });
   [['', 'No drawer'], ['A', 'Antaro drawer'], ['L', 'Legrabox drawer'], ['M', 'Merivo drawer']].forEach(([s, t]) => add('Built Under Oven Housing, ' + t, '600_BUOH' + s, 'cat-appl', 'Larders', 'Open oven space on top' + (s ? ', drawer underneath' : '') + '.', BASE_H, 600, 570, { doors: false, no: { k: 'oven', p: s ? { drawer: true, sys: SYS[s] } : { drawer: false } } }));
-  DP_TYPES.forEach(t => DP_WIDTHS.forEach(w => add(t.name + ' ' + w, dpCode(t, w), 'cat-drawer', 'DrawPack', 'Drawer pack. Antaro, Legrabox or Merivo.' + (t.gola ? ' Gola.' : ''), BASE_H, w, 570, { doors: false, no: { k: 'dp:' + t.id, p: { w, mtm: false } } })));
+  DP_TYPES.forEach(t => dpWidths(t).forEach(w => add(t.name + ' ' + w, dpCode(t, w), 'cat-drawer', 'DrawPack', 'Drawer pack. Antaro, Legrabox or Merivo.' + (t.gola ? ' Gola.' : ''), BASE_H, w, 570, { doors: false, no: { k: 'dp:' + t.id, p: { w, mtm: false } } })));
   CORNER_WIDTHS.forEach(w => ['right', 'left'].forEach(s => add('Corner Base Unit ' + w + ' ' + s + ' hand blank', 'BCHL' + w + (s === 'right' ? 'RB' : 'LB'), 'cat-corner', 'CornerBase', 'One door and a blank panel; the customer sets the door size. Optional corner carousel.', BASE_H, w, 570, { blank: true, no: { k: 'corner', p: { w, side: s, mtm: false } } })));
   add('L Shape Corner Base Unit', 'BCHL' + LSH.rh + 'x' + LSH.lh, 'cat-corner', 'CornerBase', 'Right hand and left hand widths set by the customer (code BCHL + right width x left width). Gola option GBCHL.', BASE_H, LSH.rh, LSH.d, { no: { k: 'lsh', p: {} } });
   [false, true].forEach(g => WALL_HEIGHTS.forEach(h => WALL_WIDTHS.forEach(w => add((g ? 'Glass Wall Unit ' : 'Wall Unit ') + h + ' x ' + w, (g ? WALL_GPREFIX : WALL_PREFIX)[h] + w, 'cat-wall', WPK[h], g ? 'Glass door wall unit with glass shelves.' : 'Wall unit.', h, w, 300, { no: { k: g ? 'wallg' : 'wall', p: { h, w, mtm: false, shelves: null } } }))));
@@ -15827,8 +15830,8 @@ function newOrderInventory() {
   BRG_WIDTHS.forEach(w => BRG_TYPES.forEach(t => add('Bridging Unit ' + w + ' ' + t.label, 'BUS' + w + (t.d === 330 ? '33D' : 'HKT'), 'cat-wall', 'Wall575H', 'Bridging unit with a flap door, ' + t.label + '.', BRG_H, w, t.d, { no: { k: 'brg', p: { w, d: t.d } } })));
   robeWidths().forEach(i => add('Single Hanging Robe ' + i.w, i.code, 'cat-robe', 'ROBES', 'Hanging robe.', +i.h || 2150, +i.w, 570, { room: 'Bedroom', no: { k: 'robe', p: { w: +i.w } } }));
   [[2150, 'FFT'], [1970, 'FFM']].forEach(([h, p]) => ['50/50', '70/30'].forEach(s => add('Fridge Freezer Larder ' + h + ' ' + s, p + '600' + s, 'cat-tall', 'Larders', '600 Fridge Freezer Larder ' + h + ' High 570 Deep to suit a ' + s + ' split. 1800 opening, fixed shelf above, 5 appliance hinges. Gola option.', h, 600, 570, { no: { k: 'ff', p: { h, split: s } } })));
-  OHL_P.forEach(p => (p.dr ? ['Antaro', 'Legrabox', 'Merivo'] : [null]).forEach(s => add('600 ' + OHL_TEXT(p) + (s ? ' (' + s + ' drawers)' : ''), OHL_CODE(p, s), 'cat-appl', 'Larders', 'Oven housing larder. Gola option.', p.h, 600, 570, { no: { k: 'ohl', p: { cfg: p.id, h: p.h, sys: s || 'none', mtm: false, top: null } } })));
-  [[1970, 'LMP'], [2150, 'LTP']].forEach(([h, p]) => [['A', 'Antaro'], ['L', 'Legrabox'], ['M', 'Merivo']].forEach(([c, sys]) => add('Pantry Larder 1000 ' + h + ' ' + sys, p + c + '1000', 'cat-tall', 'Larders', '1000 Pantry Larder with 2 shelves and 3 ' + sys + ' internal scalloped fronts, ' + h + ' High 570 Deep. Split or full height doors.', h, 1000, 570, { no: { k: 'pan', p: { h, sys, chest: true } } })));
+  OHL_P.forEach(p => (p.dr ? ['Antaro', 'Legrabox'] : [null]).forEach(s => add('600 ' + OHL_TEXT(p) + (s ? ' (' + s + ' drawers)' : ''), OHL_CODE(p, s), 'cat-appl', 'Larders', 'Oven housing larder. Gola option.', p.h, 600, 570, { no: { k: 'ohl', p: { cfg: p.id, h: p.h, sys: s || 'none', mtm: false, top: null } } })));
+  [[1970, 'LMP'], [2150, 'LTP']].forEach(([h, p]) => [['A', 'Antaro'], ['L', 'Legrabox']].forEach(([c, sys]) => add('Pantry Larder 1000 ' + h + ' ' + sys, p + c + '1000', 'cat-tall', 'Larders', '1000 Pantry Larder with 2 shelves and 3 ' + sys + ' internal scalloped fronts, ' + h + ' High 570 Deep. Split or full height doors.', h, 1000, 570, { no: { k: 'pan', p: { h, sys, chest: true } } })));
   [[1970, 'LMSP'], [2150, 'LTSP']].forEach(([hh, p]) => [['A', 'Antaro'], ['L', 'Legra']].forEach(([c, sys]) => SPT_WIDTHS.forEach(w => add(w + ' ' + sys + ' Space Tower Larder ' + hh, p + c + w, 'cat-tall', 'Larders', w + ' ' + sys + ' Space Tower Larder ' + hh + ' High 570 Deep, 5 internal drawers with internal fronts.', hh, w, 570, { no: { k: 'spt', p: { h: hh, w, sys: c === 'L' ? 'Legrabox' : 'Antaro', uh: null } } }))));
   [[1970, 'LMDW'], [2150, 'LTDW']].forEach(([hh, p]) => [['L', 'left'], ['R', 'right']].forEach(([c, sd]) => add('Diagonal Walk-in Larder ' + hh + ' ' + c + 'H hinge', p + c, 'cat-tall', 'Larders', '1155 x 1155 Diagonal Walk-in Larder ' + hh + ' High, 570 Deep, L-shape base inc wine rack and shelving.', hh, 1155, 1155, { no: { k: 'dlw', p: { h: hh, hand: sd } } })));
   [[1970, 'LM'], [2150, 'LT']].forEach(([hh, p]) => BRO_WIDTHS.forEach(w => [['R', 'right'], ['L', 'left']].forEach(([c, sd]) => add(w + ' Broom Larder ' + hh + ' (200 space ' + sd + ')', p + w + 'BRO' + c, 'cat-tall', 'Larders', w + ' Broom / iron board larder ' + hh + ' High 570 Deep, 200 space on the ' + sd + ', shelves on the other side.', hh, w, 570, { no: { k: 'bro', p: { h: hh, w, side: sd, top: 350, shelves: null } } }))));
