@@ -12132,7 +12132,7 @@ const wallCards = () => wallCard(false) + wallCard(true) + cwCard() + lwCard() +
 /* Kitchen > All Bases: Corner Base Unit, 800 to 1500 wide. One door, plus a fixed blank panel
    on the right or the left whose width the customer can change. Code is BCHL + width + RB or LB. */
 const CORNER = { w: 1000, side: 'right', door: 500, d: 570, v: 50, carousel: false, mtm: false };
-const CORNER_WIDTHS = [800, 900, 1000, 1100, 1200, 1300, 1400, 1500];
+const CORNER_WIDTHS = [800, 900, 1000, 1100, 1200];                          // 1300 to 1500 taken off (user, 16 Dec 2026)
 /* corner pull-out: Proline Anthracite Swift 2.0 (cost prices given 23 Nov 2026), sized by the door; L or R by the blank side (right hand blank = R) */
 const SWIFT = [[400, 'I560-200', 241.82], [450, 'I560-225', 241.82], [500, 'I560-250', 246.25], [600, 'I560-300', 251.08]].map(([door, code, p]) => ({ door, code, p }));
 const swiftFor = (door, side) => { const s = SWIFT.find(x => x.door === Math.round(door)); return s ? Object.assign({}, s, { code: s.code + (side === 'left' ? 'L' : 'R'), name: 'Proline Anthracite Swift 2.0 ' + s.door + 'mm (' + s.code + (side === 'left' ? 'L' : 'R') + ')' }) : null; };
