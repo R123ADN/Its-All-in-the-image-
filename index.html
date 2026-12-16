@@ -12144,25 +12144,44 @@ const CORNER_BLANK_LIM = [500, 550];
 const cornerMtmBlank = s => Math.min(CORNER_BLANK_LIM[1], Math.max(CORNER_BLANK_LIM[0], Math.round(+(s || CORNER).blank || 500)));
 const cornerPairOf = s => !!s.mtm && s.w > 1300 && s.doors === 'pair';
 const cornerPair = () => cornerPairOf(CORNER);
-const cornerDoor = () => CORNER.mtm ? Math.round(CORNER.w - cornerMtmBlank() - CORNER_T) : Math.min(Math.max(CORNER.door, CORNER_MIN_DOOR), cornerDoorMax());
-const cornerBlank = () => CORNER.mtm ? cornerMtmBlank() : Math.round((CORNER.w - cornerDoor() - CORNER_T) * 10) / 10;   // blank = cabinet width - door size - 18.2
+/* over 1300 wide (user, 16 Dec 2026): no corner pull-out; 1 door or 2, and the customer types each door's width; the blank is what is left
+   (width - doors - gaps - 18.2): one door takes 4 mm of gap, a pair 7 mm. The blank is usually 500 to 550. */
+function cornerWideOf(s) {
+  if (!s.mtm || !(s.w > 1300)) return null;
+  const pair = s.doors === 'pair', gap = pair ? 7 : 4, open0 = s.w - 500 - CORNER_T, n = pair ? 2 : 1;
+  const def = pair ? [Math.floor((open0 - 7) / 2), Math.floor((open0 - 7) / 2)] : [Math.round(open0 - 4)];
+  const dws = (Array.isArray(s.dws) && s.dws.length === n ? s.dws : def).map((v, i) => Math.min(1200, Math.max(150, Math.round(+v) || def[i])));
+  const opening = dws.reduce((a, b) => a + b, 0) + gap, blank = Math.round((s.w - opening - CORNER_T) * 10) / 10;
+  return { pair, dws, opening, blank };
+}
+const cornerWide = () => cornerWideOf(CORNER);
+const cornerDoor = () => { const wd = cornerWide(); return wd ? wd.opening : CORNER.mtm ? Math.round(CORNER.w - cornerMtmBlank() - CORNER_T) : Math.min(Math.max(CORNER.door, CORNER_MIN_DOOR), cornerDoorMax()); };
+const cornerBlank = () => { const wd = cornerWide(); return wd ? wd.blank : CORNER.mtm ? cornerMtmBlank() : Math.round((CORNER.w - cornerDoor() - CORNER_T) * 10) / 10; };   // blank = cabinet width - door size - 18.2
 const cornerCode = () => (CORNER.gola ? 'GBCHL' : 'BCHL') + CORNER.w + (CORNER.side === 'right' ? 'RB' : 'LB') + mtmTag('corner');
 const cornerArt = (extra) => {
   const w = CORNER.w, dr = cornerDoor(), right = CORNER.side === 'right';
   return baseArt(w, CORNER.d, bh(CORNER), 'left', CORNER.v, Object.assign({
-    gola: !!CORNER.gola, blank: { side: CORNER.side, w: cornerBlank() }, noShelf: CORNER.carousel,
-    carousel: CORNER.carousel ? { x0: right ? 20 : w - dr, x1: right ? dr - 70 : w - 20, pole: right ? dr - 95 : w - dr + 25 } : null   // pulled in on the blank side so the trays aren't hidden behind the blank panel
+    gola: !!CORNER.gola, blank: { side: CORNER.side, w: cornerBlank() }, noShelf: CORNER.carousel && !cornerWide(),
+    carousel: CORNER.carousel && !cornerWide() ? { x0: right ? 20 : w - dr, x1: right ? dr - 70 : w - 20, pole: right ? dr - 95 : w - dr + 25 } : null   // pulled in on the blank side so the trays aren't hidden behind the blank panel
   }, extra));
 };
 function cornerPick(sel) {
   const b2 = (act, v, t, on) => `<button class="btn btn-secondary btn-sm" style="width:100%;min-width:0;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${t}</button>`;
+  const wd = cornerWide();
+  const sideBtns = `<div class="muted">Blank:</div><div class="row" style="gap:6px">${[['right', 'Right hand blank'], ['left', 'Left hand blank']].map(([k, t]) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;white-space:nowrap;${sel(CORNER.side === k)}" data-act="cornerSide" data-v="${k}">${CORNER.side === k ? '&#9745;' : '&#9744;'} ${t}</button>`).join('')}</div>`;
+  if (wd) {                                                                       // over 1300: doors first, then their widths; the blank follows; no corner pull-out
+    const okB = wd.blank >= CORNER_BLANK_LIM[0] && wd.blank <= CORNER_BLANK_LIM[1];
+    return `${sideBtns}<div class="muted">Doors:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${b2('cornerDoors', 'single', '1 door', !wd.pair)}${b2('cornerDoors', 'pair', '2 doors', wd.pair)}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${wd.dws.map((v, i) => `<label class="field" style="min-width:0"><span class="lbl">${wd.pair ? 'Door ' + (i + 1) + ' width (mm)' : 'Door width (mm)'}</span><input class="input" type="number" min="150" max="1200" step="1" value="${v}" data-chg="cornerDw" data-i="${i}"></label>`).join('')}</div>
+      <div class="muted">Blank size: <b>${wd.blank} mm</b> (${CORNER.w} - ${wd.dws.join(' - ')} - ${wd.pair ? 7 : 4} gap - 18.2)${okB ? '' : ` <span style="color:var(--bad);font-weight:700">· usually ${CORNER_BLANK_LIM[0]} to ${CORNER_BLANK_LIM[1]}</span>`}</div>
+      <div class="muted" style="font-size:13px">Over 1300 wide, so there is no corner pull-out option.</div>`;
+  }
   const num = CORNER.mtm
     ? `<label class="field"><span class="lbl">Blank size (mm), ${CORNER_BLANK_LIM[0]} to ${CORNER_BLANK_LIM[1]}</span><input class="input" type="number" min="${CORNER_BLANK_LIM[0]}" max="${CORNER_BLANK_LIM[1]}" step="1" value="${cornerBlank()}" data-chg="cornerBlank"></label>`
     : `<label class="field"><span class="lbl">Door size (mm)</span><input class="input" type="number" min="${CORNER_MIN_DOOR}" max="${cornerDoorMax()}" step="1" value="${cornerDoor()}" data-chg="cornerDoor"></label>`;
-  const doorsQ = CORNER.mtm && CORNER.w > 1300 ? `<div class="muted">Doors:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${b2('cornerDoors', 'single', '1 door', !cornerPair())}${b2('cornerDoors', 'pair', '2 doors', cornerPair())}</div>` : '';
-  return `<div class="muted">Blank:</div><div class="row" style="gap:6px">${[['right', 'Right hand blank'], ['left', 'Left hand blank']].map(([k, t]) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;white-space:nowrap;${sel(CORNER.side === k)}" data-act="cornerSide" data-v="${k}">${CORNER.side === k ? '&#9745;' : '&#9744;'} ${t}</button>`).join('')}</div>${num}
-    ${CORNER.mtm ? `<div class="muted">Door opening: <b>${cornerDoor()} mm</b> (${CORNER.w} - ${cornerBlank()} - 18.2)${cornerPair() ? ', 2 doors of ' + Math.floor((cornerDoor() - 7) / 2) + ' mm' : ''}</div>${doorsQ}` : `<div class="muted">Blank size: <b>${cornerBlank()} mm</b> (${CORNER.w} - ${cornerDoor()} - 18.2)</div>`}
-    ${cornerPair() ? '' : (() => { const sw = swiftFor(cornerDoor(), CORNER.side); return `<div class="row"><button class="btn btn-secondary btn-sm" style="flex:1;font-size:12px;white-space:normal;${sel(CORNER.carousel)}" data-act="cornerCar">${CORNER.carousel ? '&#9745;' : '&#9744;'} Corner pull-out: ${sw ? sw.name : 'Proline Swift 2.0'}</button></div>` + (sw ? '' : `<div class="muted" style="font-size:13px">The Swift 2.0 comes for a 400, 450, 500 or 600 door. Set the door to one of those to price it.</div>`); })()}`;
+  return `${sideBtns}${num}
+    ${CORNER.mtm ? `<div class="muted">Door opening: <b>${cornerDoor()} mm</b> (${CORNER.w} - ${cornerBlank()} - 18.2)</div>` : `<div class="muted">Blank size: <b>${cornerBlank()} mm</b> (${CORNER.w} - ${cornerDoor()} - 18.2)</div>`}
+    ${(() => { const sw = swiftFor(cornerDoor(), CORNER.side); return `<div class="row"><button class="btn btn-secondary btn-sm" style="flex:1;font-size:12px;white-space:normal;${sel(CORNER.carousel)}" data-act="cornerCar">${CORNER.carousel ? '&#9745;' : '&#9744;'} Corner pull-out: ${sw ? sw.name : 'Proline Swift 2.0'}</button></div>` + (sw ? '' : `<div class="muted" style="font-size:13px">The Swift 2.0 comes for a 400, 450, 500 or 600 door. Set the door to one of those to price it.</div>`); })()}`;
 }
 function cornerCard() {
   const w = CORNER.w;
@@ -12218,7 +12237,8 @@ A.cornerW = t => { CORNER.w = +t.dataset.w; CORNER.door = cornerDoor(); cornerRe
 A.cornerCar = () => { CORNER.carousel = !CORNER.carousel; cornerRefresh(); };
 A.cornerSide = t => { CORNER.side = t.dataset.v; cornerRefresh(); };
 CH.cornerBlank = t => { CORNER.blank = cornerMtmBlank({ blank: t.value }); cornerRefresh(); };
-A.cornerDoors = t => { CORNER.doors = t.dataset.v === 'pair' ? 'pair' : 'single'; if (CORNER.doors === 'pair') CORNER.carousel = false; cornerRefresh(); };   // a pair of doors leaves no room for the corner pull-out
+A.cornerDoors = t => { CORNER.doors = t.dataset.v === 'pair' ? 'pair' : 'single'; CORNER.dws = null; cornerRefresh(); };   // the door widths start again from a 500 blank
+CH.cornerDw = t => { const wd = cornerWide(); if (!wd) return; const d = wd.dws.slice(); d[+t.dataset.i] = t.value; CORNER.dws = d; CORNER.dws = cornerWide().dws; cornerRefresh(); };
 CH.cornerDoor = t => { let v = Math.round(+t.value); if (!isFinite(v)) v = CORNER.door; CORNER.door = Math.min(Math.max(v, CORNER_MIN_DOOR), cornerDoorMax()); cornerRefresh(); };
 CH.cornerDim = t => { const k = t.dataset.k; let v = Math.round(+t.value); if (!isFinite(v)) v = CORNER[k]; if (k === 'd') v = Math.min(800, Math.max(CORNER.mtm ? 200 : 300, v)); else v = Math.min(Math.max(0, v), CORNER.d - 200); CORNER[k] = v; cornerRefresh(); };
 /* Kitchen > All Bases: Made to Measure base (MTM Base), last in the list. The customer sets
@@ -12582,7 +12602,7 @@ function bkLine(key) {
     cwClamp();
     l = { name: 'Corner Wall Unit', code: cwCode(), w: CW.w, h: CW.h, d: CW.d, v: CW.v, opt: (CW.side === 'right' ? 'Right' : 'Left') + ' hand blank ' + cwBlank() + ' x ' + cwBlankH() + ' mm, door ' + (cwDoor() - 4) + ' x ' + (CW.h - 5) + ' mm (' + cwDoor() + ' less 4 width, 5 height), 2 blank corner hinges' + (CW.v >= 20 ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 20)') };
   } else if (key === 'corner') {
-    l = { name: 'Corner Base Unit', code: cornerCode(), w: CORNER.w, d: CORNER.d, v: CORNER.v, opt: (CORNER.side === 'right' ? 'Right' : 'Left') + ' hand blank ' + cornerBlank() + ' mm, ' + (cornerPair() ? 'pair of doors (' + cornerDoor() + ' mm opening)' : 'door ' + cornerDoor() + ' mm') + (cornerPair() ? ', 4 hinges' : ', 2 blank corner hinges') + (CORNER.carousel && !cornerPair() ? ', corner pull-out ' + ((swiftFor(cornerDoor(), CORNER.side) || {}).name || 'Proline Swift 2.0 (door size not made)') : '') };
+    l = { name: 'Corner Base Unit', code: cornerCode(), w: CORNER.w, d: CORNER.d, v: CORNER.v, opt: (CORNER.side === 'right' ? 'Right' : 'Left') + ' hand blank ' + cornerBlank() + ' mm, ' + (cornerWide() ? (cornerWide().pair ? '2 doors ' + cornerWide().dws.join(' + ') + ' mm wide, 4 hinges' : '1 door ' + cornerWide().dws[0] + ' mm wide, 2 blank corner hinges') : 'door ' + cornerDoor() + ' mm, 2 blank corner hinges') + (CORNER.carousel && !cornerWide() ? ', corner pull-out ' + ((swiftFor(cornerDoor(), CORNER.side) || {}).name || 'Proline Swift 2.0 (door size not made)') : '') };
   } else if (key === 'mtm') {
     l = { name: 'Made to Measure Base Unit', code: MTM_CODE, w: MTM.w, h: MTM.h, d: MTM.d, v: MTM.back === 'fixed' ? 0 : MTM.v, opt: MTM.h + ' high, ' + MTM.shelves + ' shelf' + (MTM.shelves === 1 ? '' : 's') + ', ' + (MTM.top === 'full' ? 'full top' : 'top rail') + ', ' + mtmBackText().toLowerCase() };
   } else if (key === 'crv') {
@@ -13122,10 +13142,10 @@ function poUnit(u) {
   }      // the 5 appliance hinges come with the cabinet
   if (k === 'mtm') return C({ top: s.top === 'full' ? 'full' : 'rail', back: true, backH: s.back === 'custom' ? Math.min(s.backH || 400, H - 36) : H, shelves: s.shelves || 0, posts: w > 600 ? 2 : 0, postLen: H - T - 160, legs: true });
   if (k === 'corner') {
-    const mb = s.mtm ? cornerMtmBlank(s) : 0, pair = cornerPairOf(Object.assign({}, s, { w }));   // MTM: the blank is set (500 to 550) and the door is what is left; over 1300 it can be a pair
-    const door = s.mtm ? Math.round(w - mb - T) : Math.min(Math.max(s.door || 500, 300), Math.floor(w - T - 50), DOOR_MAX), blank = s.mtm ? mb : poR(w - door - T);
-    const r = C({ top: 'rail', back: true, shelves: s.carousel && !pair ? 0 : 1, doors: pair ? [[Math.floor((door - 7) / 2), H - 5], [Math.floor((door - 7) / 2), H - 5]] : [[door - 4, H - 5]], legs: true, extra: [{ name: 'Blank panel', l: H - 2 * T, w: blank, q: 1, ef: H - 2 * T, er: 0 }] });
-    if (s.carousel && !pair) { const sw = swiftFor(door, s.side); if (sw) r.binSet = { name: sw.name, p: sw.p }; else sup(r, 'car', 'Corner pull-out (Swift 2.0 for a ' + door + ' door is not made)'); } return r;
+    const wd = cornerWideOf(Object.assign({}, s, { w })), mb = s.mtm ? cornerMtmBlank(s) : 0;   // MTM: the blank is set (500 to 550) and the door is what is left; over 1300 the customer sets 1 or 2 door widths and the blank follows
+    const door = wd ? wd.opening : s.mtm ? Math.round(w - mb - T) : Math.min(Math.max(s.door || 500, 300), Math.floor(w - T - 50), DOOR_MAX), blank = wd ? wd.blank : s.mtm ? mb : poR(w - door - T);
+    const r = C({ top: 'rail', back: true, shelves: s.carousel && !wd ? 0 : 1, doors: wd ? wd.dws.map(x => [x, H - 5]) : [[door - 4, H - 5]], legs: true, extra: [{ name: 'Blank panel', l: H - 2 * T, w: blank, q: 1, ef: H - 2 * T, er: 0 }] });
+    if (s.carousel && !wd) { const sw = swiftFor(door, s.side); if (sw) r.binSet = { name: sw.name, p: sw.p }; else sup(r, 'car', 'Corner pull-out (Swift 2.0 for a ' + door + ' door is not made)'); } return r;
   }
   if (k === 'lsh') {
     const rh = s.rh, lh = s.lh, Dp = d - v - T - fe, di = rh - d - L_DOOR_DEDUCT, dl = lh - d - L_DOOR_DEDUCT;
@@ -13786,7 +13806,7 @@ function mtmCfg(key) {
     case 'base': return { s: BASE, ref: () => baseRefresh(), depth: false, wLim: [100, 1500], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => baseWidths().map(i => +i.w) };
     case 'sink': return { s: SINK, ref: () => sinkRefresh(), depth: false, wLim: [100, 1500], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => SINK_WIDTHS };
     case 'dl': return { s: DL, ref: () => dlRefresh(), depth: false, wLim: [100, 1500], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => DL_WIDTHS };
-    case 'corner': return { s: CORNER, ref: () => cornerRefresh(), depth: false, wLim: [500, 1800], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => CORNER_WIDTHS, afterW: () => { CORNER.door = cornerDoor(); } };
+    case 'corner': return { s: CORNER, ref: () => cornerRefresh(), depth: false, wLim: [500, 1800], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => CORNER_WIDTHS, afterW: () => { CORNER.dws = null; CORNER.door = cornerDoor(); } };
     case 'wall': case 'wallg': return { full: true, hLim: [200, 1300], hStd: h => mtmNearest(WALL_HEIGHTS, h), s: WALLS[wallKey], pre: () => { WK = wallKey; }, ref: () => { WK = wallKey; wallRefresh(); }, depth: false, wLim: [100, 1500], dLim: [200, 600], dStd: [300, 600], heightNote: 'one of the three wall heights (575, 720 or 900), picked above', widths: () => WALL_WIDTHS, after: () => { WK = wallKey; wallClamp(); } };
     case 'cwall': return { full: true, hLim: [200, 1300], hStd: h => mtmNearest(WALL_HEIGHTS, h), s: CW, ref: () => cwRefresh(), depth: false, wLim: [400, 1500], dLim: [200, 600], dStd: [300, 600], heightNote: 'one of the three wall heights (575, 720 or 900), picked above', widths: () => CW_WIDTHS, afterW: () => { CW.door = Math.round(CW.w / 2); }, after: () => cwClamp() };
     case 'dresser': return { s: DRS, ref: () => drsRefresh(), depth: true, wLim: [200, 1500], dLim: [200, 600], dStd: [300, 330], heightNote: 'locked to 1065, 1210 or 1390', widths: () => DRS_WIDTHS, after: () => drsClamp() };
