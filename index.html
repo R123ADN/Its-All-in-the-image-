@@ -8803,11 +8803,13 @@ function forgotView() {
   return authShell(`<form class="auth-form" data-submit="forgot" novalidate>
     <div><span class="eyebrow">Password reset</span><h1 style="margin-top:10px">Reset your password</h1><p class="muted" style="margin-top:6px">Enter the email on your account and we’ll send a reset link.</p></div>
     ${UI.errors.sent ? `<div class="alert ok">${ic('check', 18)}<span>If an account exists for <b>${esc(UI.errors.sent)}</b>, a reset link is on its way. It expires in 30 minutes.</span></div>` : ''}
-    <div class="field"><label class="lbl" for="fp-email">Email</label><input class="input" id="fp-email" name="email" type="email" value="john@smithinteriors.co.uk"></div>
+    <div class="field"><label class="lbl" for="fp-email">Email</label><input class="input" id="fp-email" name="email" type="email" autocomplete="username" value="${esc(UI.forgotEmail || '')}"></div>
     <button class="btn btn-primary btn-lg">Send reset link</button>
-    <p class="muted" style="text-align:center"><a style="font-weight:800;cursor:pointer;color:var(--ink)" data-act="go" data-to="login">Back to login</a></p>
+    <p class="muted" style="text-align:center"><a style="font-weight:800;cursor:pointer;color:var(--ink)" data-act="go" data-to="${UI.forgotFrom === 'admin' ? 'admin-login' : 'login'}">${UI.forgotFrom === 'admin' ? 'Back to staff sign in' : 'Back to login'}</a></p>
   </form>`, 'Every revision is on the timeline. No more digging through email threads for the latest version.');
 }
+/* staff sign in: "Forgot password?" uses the same reset email; the link back leads to the staff sign in (user, 16 Dec 2026) */
+A.staffForgot = () => { const e = $('#al-email'); UI.forgotEmail = e ? e.value.trim() : ''; UI.forgotFrom = 'admin'; UI.errors = {}; go('forgot'); };
 SUB.forgot = async f => {
   const em = String(new FormData(f).get('email') || '').trim();
   if (CLOUD.on && em) { const r = await CLOUD.sb.auth.resetPasswordForEmail(em, { redirectTo: location.href.split('#')[0] }); if (r.error) { toast(r.error.message, { err: 1 }); return; } }
@@ -8877,7 +8879,7 @@ function adminLoginView() {
       <div><span class="eyebrow">Staff only</span><h1 style="margin-top:10px;font-size:28px">Easy Cab Builder Admin</h1><p class="muted" style="margin-top:6px">Manage quotes, customers, pricing and the product catalogue.</p></div>
       ${CLOUD.on ? '' : `<div class="demo-note">${ic('info', 18)}<span>Default admin: <b>admin@easycabbuilder.co.uk</b>, password <b class="mono">Admin@1234</b>.</span></div>`}
       <div class="field"><label class="lbl" for="al-email">Work email</label><input class="input ${e.admin ? 'err' : ''}" id="al-email" name="email" type="email" value="${CLOUD.on ? '' : 'admin@easycabbuilder.co.uk'}" autocomplete="username"></div>
-      <div class="field"><label class="lbl" for="al-pw">Password</label><input class="input ${e.admin ? 'err' : ''}" id="al-pw" name="password" type="password" value="${CLOUD.on ? '' : 'Admin@1234'}" autocomplete="current-password"></div>
+      <div class="field"><div class="row"><label class="lbl" for="al-pw">Password</label><span class="spacer"></span><a class="hint" style="cursor:pointer;font-weight:700" data-act="staffForgot">Forgot password?</a></div><input class="input ${e.admin ? 'err' : ''}" id="al-pw" name="password" type="password" value="${CLOUD.on ? '' : 'Admin@1234'}" autocomplete="current-password"></div>
       ${e.admin ? `<p class="err-msg">${esc(e.admin)}</p>` : ''}
       <button class="btn btn-primary btn-lg">Sign in to Admin</button>
     </form></div></div>`;
@@ -15727,6 +15729,7 @@ function cloudAskNewPassword() {
     const v = ($('#cl-newpw') || {}).value || ''; if (v.length < 8) { toast('Use at least 8 characters', { err: 1 }); return; }
     const r = await CLOUD.sb.auth.updateUser({ password: v }); if (r.error) { toast(r.error.message, { err: 1 }); return; }
     closeModal(); toast('Password changed. You are logged in.');
+    if (CLOUD.staff) go('a-dash'); else if (CLOUD.customerId) go('c-dash');          // straight into Admin for staff, the portal for customers
   };
   openModal(`${modalHead('Choose a new password')}<div class="modal-b stack" style="gap:12px"><div class="field"><label class="lbl" for="cl-newpw">New password</label><input class="input" id="cl-newpw" type="password" autocomplete="new-password"></div><p class="hint">At least 8 characters.</p></div><div class="modal-f"><button class="btn btn-primary" data-act="_newPw">Save password</button></div>`, 'sm');
 }
