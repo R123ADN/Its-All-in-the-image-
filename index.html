@@ -9238,6 +9238,8 @@ const GOLA_C = { d: 27, h: 73 };                      // Gola C profile notch be
 const golaRows = (hs, yb, yt) => { const g = hs.length > 1 ? (yt - yb - hs.reduce((a, b) => a + b, 0)) / (hs.length - 1) : 0; let top = yt; return hs.map(h => { const r = { ytop: top, ybot: top - h }; top -= h + g; return r; }); };   // Gola drawer pack: fronts at their real heights, the left-over height shared between the gaps
 const GOLA_CUT = { d: 27, h: 57 };                  // Gola (J profile) notch in the front top corner of each side panel of a normal base, mm
 const BASE_H = 720;                                   // base units are always 720 high
+const bh = s => s && s.mtm && +s.h > 0 ? +s.h : BASE_H;                 // a base's height: 720, or the customer's own on an MTM cabinet (user, 16 Dec 2026)
+const dpScaleHs = (hs, H) => { const sum = hs.reduce((a, b) => a + b, 0), gap = BASE_H - 5 - sum, k = (H - 5 - gap) / sum; return hs.map(x => Math.round(x * k * 10) / 10); };
 /* Legs, the same for every cabinet: 150 wide has 2, 200 to 600 has 4, 700 to 1200 has 5.
    The plinth only runs along the front, so it takes a clip on each front leg only: 1, 2 and 3. */
 const legQty = w => w <= 150 ? 2 : w <= 600 ? 4 : 5;
@@ -9663,13 +9665,13 @@ function baseCard() {
   const sel = on => on ? 'border-bottom:3px solid var(--ink)' : '';
   const num = (k, label, v) => `<label class="field" style="flex:1"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="1" value="${v}" data-chg="baseDim" data-k="${k}"></label>`;
   return `<article class="card card-pad stack" id="bc" style="max-width:420px">
-    <div class="row" style="gap:8px">${chip('H', BASE_H)}${chip('W', w)}${chip('D', BASE.d)}${chip('Void', BASE.v)}</div>
-    <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${baseArt(w, BASE.d, BASE_H, hArt(hinge), BASE.v, Object.assign({ gola: BASE.gola }, hOpts(hinge)))}</div>
+    <div class="row" style="gap:8px">${chip('H', bh(BASE))}${chip('W', w)}${chip('D', BASE.d)}${chip('Void', BASE.v)}</div>
+    <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${baseArt(w, BASE.d, bh(BASE), hArt(hinge), BASE.v, Object.assign({ gola: BASE.gola }, hOpts(hinge)))}</div>
     <div class="row"><div><h3 style="margin:0">Highline Base Unit</h3><span class="mono">${baseCode(w)}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="baseMore">More Details ${ic('chevR', 14)}</button></div>
     <div class="muted">Width:</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${list.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x.w === w)}" data-act="baseW" data-w="${x.w}">${x.w}</button>`).join('')}</div>
     ${single ? `<div class="row" style="gap:8px">${hingeButtons('baseHinge', hinge, w, sel)}</div>` : '<p class="muted" style="margin:0">Over 600mm wide, so it takes a pair of doors and two centre posts (70 x 18mm).</p>'}
-    <div class="row" style="gap:10px">${num('d', 'Depth (mm)', BASE.d)}${num('v', 'Void (mm)', BASE.v)}</div>
+    
     <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="baseGola" ${BASE.gola ? 'checked' : ''}><span>Gola (J profile cut-out)</span></label>
     ${mtmBlock('base')}
     ${bkRow('base')}
@@ -9688,9 +9690,9 @@ function baseDetails() {
   return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} All Bases</button>
   <div class="two-col" style="align-items:start">
     <div class="stack">
-      ${panel(baseArt(w, d, BASE_H, 'left', BASE.v, { doors: false, gola: BASE.gola }), 320)}
+      ${panel(baseArt(w, d, bh(BASE), 'left', BASE.v, { doors: false, gola: BASE.gola }), 320)}
       <h3 style="margin:8px 0 0;letter-spacing:.08em">SPECIFICATION</h3>
-      <div>${row('Cabinet code', baseCode(w))}${row('Width', w + ' mm')}${row('Height (with legs)', (BASE_H + 150) + ' mm')}${row('Height (without legs)', BASE_H + ' mm')}${row('Depth', d + ' mm')}${row('Void', BASE.v + ' mm')}${row('Leg height', '150 mm')}</div>
+      <div>${row('Cabinet code', baseCode(w))}${row('Width', w + ' mm')}${row('Height (with legs)', (bh(BASE) + 150) + ' mm')}${row('Height (without legs)', bh(BASE) + ' mm')}${row('Depth', d + ' mm')}${row('Void', BASE.v + ' mm')}${row('Leg height', '150 mm')}</div>
     </div>
     <div class="stack">
       <h1 style="margin:0">${w}MM HIGHLINE BASE UNIT</h1>
@@ -9701,14 +9703,14 @@ function baseDetails() {
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
       <div>${row('CABINET', 'Code: ' + baseCode(w))}${row('HINGES', 'Quantity: ' + (posts || hingeSide(BASE.hinge, w) === 'both' ? 4 : 2) + ' x hinges')}${row('LEGS', 'Quantity: ' + legQty(w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + clipQty(w) + ' x plinth clips')}${row('CABINET COMPONENT', posts ?'Quantity: 2 x centre support post (70 x 18 mm)' : 'None')}${BASE.gola ? row('GOLA', 'J profile cut-out on the front of each side panel, ' + GOLA_CUT.d + ' mm deep x ' + GOLA_CUT.h + ' mm high') : ''}</div>
       ${ocDetail(it)}
-      <div class="row" style="gap:10px">${num('d', 'Depth (mm)', d)}${num('v', 'Void (mm)', BASE.v)}</div>
+      
       <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="baseGola" ${BASE.gola ? 'checked' : ''}><span>Gola (J profile cut-out)</span></label>
       ${mtmBlock('base')}
     ${bkRow('base')}
     </div>
   </div>
   <h3 style="margin:24px 0 8px;letter-spacing:.08em">TECHNICAL IMAGE</h3>
-  <div style="max-width:620px">${panel(baseArt(w, d, BASE_H, 'left', BASE.v, { doors: false, dims: true, gola: BASE.gola }), 380)}</div>`;
+  <div style="max-width:620px">${panel(baseArt(w, d, bh(BASE), 'left', BASE.v, { doors: false, dims: true, gola: BASE.gola }), 380)}</div>`;
 }
 /* Kitchen > All Bases: Single Sink Base Unit, 500 to 1200 wide, same card as the bases. */
 const SINK = { w: 600, hinge: 'left', d: 560, v: 50, rail: 'horizontal', liner: false, backOff: false, gola: false, mtm: false };
@@ -9720,8 +9722,8 @@ function sinkCard() {
   const sel = on => on ? 'border-bottom:3px solid var(--ink)' : '';
   const num = (k, label, v) => `<label class="field" style="flex:1"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="1" value="${v}" data-chg="sinkDim" data-k="${k}"></label>`;
   return `<article class="card card-pad stack" id="sk" style="max-width:420px">
-    <div class="row" style="gap:8px">${chip('H', BASE_H)}${chip('W', w)}${chip('D', SINK.d)}${chip('Void', SINK.v)}</div>
-    <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${baseArt(w, SINK.d, BASE_H, hArt(hinge), SINK.v, Object.assign({ rail: SINK.rail, gola: SINK.gola }, hOpts(hinge)))}</div>
+    <div class="row" style="gap:8px">${chip('H', bh(SINK))}${chip('W', w)}${chip('D', SINK.d)}${chip('Void', SINK.v)}</div>
+    <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${baseArt(w, SINK.d, bh(SINK), hArt(hinge), SINK.v, Object.assign({ rail: SINK.rail, gola: SINK.gola }, hOpts(hinge)))}</div>
     <div class="row"><div><h3 style="margin:0">Single Sink Base Unit</h3><span class="mono">${sinkCode(w)}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="sinkMore">More Details ${ic('chevR', 14)}</button></div>
     <div class="muted">Width:</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${SINK_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x === w)}" data-act="sinkW" data-w="${x}">${x}</button>`).join('')}</div>
@@ -9729,7 +9731,7 @@ function sinkCard() {
     <div class="muted">Front top rail:</div>
     <div class="row" style="gap:6px">${['horizontal', 'vertical'].map(r => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;padding:0 6px;font-size:12px;white-space:nowrap;${sel(SINK.rail === r)}" data-act="sinkRail" data-r="${r}">${SINK.rail === r ? '&#9745;' : '&#9744;'} ${r[0].toUpperCase() + r.slice(1)}</button>`).join('')}</div>
     <div class="row" style="gap:6px"><button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;white-space:nowrap;${sel(SINK.liner)}" data-act="sinkLiner">${SINK.liner ? '&#9745;' : '&#9744;'} Sink liner</button><button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;white-space:nowrap;${sel(SINK.backOff)}" data-act="sinkBack">${SINK.backOff ? '&#9745;' : '&#9744;'} Removable back</button></div>
-    <div class="row" style="gap:10px">${num('d', 'Depth (mm)', SINK.d)}${num('v', 'Void (mm)', SINK.v)}</div>
+    
     <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="sinkGola" ${SINK.gola ? 'checked' : ''}><span>Gola (J profile cut-out)</span></label>
     ${mtmBlock('sink')}
     ${bkRow('sink')}
@@ -9745,9 +9747,9 @@ function sinkDetails() {
   return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} All Bases</button>
   <div class="two-col" style="align-items:start">
     <div class="stack">
-      ${panel(baseArt(w, d, BASE_H, 'left', SINK.v, { doors: false, rail: SINK.rail, gola: SINK.gola }), 320)}
+      ${panel(baseArt(w, d, bh(SINK), 'left', SINK.v, { doors: false, rail: SINK.rail, gola: SINK.gola }), 320)}
       <h3 style="margin:8px 0 0;letter-spacing:.08em">SPECIFICATION</h3>
-      <div>${row('Cabinet code', sinkCode(w))}${row('Width', w + ' mm')}${row('Height (with legs)', (BASE_H + 150) + ' mm')}${row('Height (without legs)', BASE_H + ' mm')}${row('Depth', d + ' mm')}${row('Void', SINK.v + ' mm')}${row('Leg height', '150 mm')}</div>
+      <div>${row('Cabinet code', sinkCode(w))}${row('Width', w + ' mm')}${row('Height (with legs)', (bh(SINK) + 150) + ' mm')}${row('Height (without legs)', bh(SINK) + ' mm')}${row('Depth', d + ' mm')}${row('Void', SINK.v + ' mm')}${row('Leg height', '150 mm')}</div>
     </div>
     <div class="stack">
       <h1 style="margin:0">${w}MM SINGLE SINK BASE UNIT</h1>
@@ -9760,14 +9762,14 @@ function sinkDetails() {
       <div class="muted">Front top rail:</div>
       <div class="row" style="gap:6px">${['horizontal', 'vertical'].map(r => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;${sel(SINK.rail === r)}" data-act="sinkRail" data-r="${r}">${SINK.rail === r ? '&#9745;' : '&#9744;'} ${r[0].toUpperCase() + r.slice(1)}</button>`).join('')}<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;${sel(SINK.liner)}" data-act="sinkLiner">${SINK.liner ? '&#9745;' : '&#9744;'} Sink liner</button><button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;${sel(SINK.backOff)}" data-act="sinkBack">${SINK.backOff ? '&#9745;' : '&#9744;'} Removable back</button></div>
       ${ocDetail(null)}
-      <div class="row" style="gap:10px">${num('d', 'Depth (mm)', d)}${num('v', 'Void (mm)', SINK.v)}</div>
+      
       <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="sinkGola" ${SINK.gola ? 'checked' : ''}><span>Gola (J profile cut-out)</span></label>
       ${mtmBlock('sink')}
     ${bkRow('sink')}
     </div>
   </div>
   <h3 style="margin:24px 0 8px;letter-spacing:.08em">TECHNICAL IMAGE</h3>
-  <div style="max-width:620px">${panel(baseArt(w, d, BASE_H, 'left', SINK.v, { doors: false, dims: true, rail: SINK.rail, gola: SINK.gola }), 380)}</div>`;
+  <div style="max-width:620px">${panel(baseArt(w, d, bh(SINK), 'left', SINK.v, { doors: false, dims: true, rail: SINK.rail, gola: SINK.gola }), 380)}</div>`;
 }
 A.sinkMore = () => { UI.orderCat = 'sinkdetails'; render(); window.scrollTo(0, 0); };
 const sinkRefresh = () => { if (UI.orderCat === 'sinkdetails') { const y = window.scrollY; render(); window.scrollTo(0, y); return; } const el = $('#sk'); if (el) el.outerHTML = sinkCard(); else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
@@ -9785,7 +9787,7 @@ const DL_WIDTHS = [300, 400, 450, 500, 600, 800, 900, 1000, 1200];
 const dlDouble = () => false;                                        // user, 27 Nov 2026: always ONE drawer with one full-width front (width - 4) x 140, even over 600 wide
 const dlDrawer = () => ({ fronts: [1], open: [170], h: 140, cols: dlDouble() ? 2 : 1 });   // user, 27 Nov 2026: a 140 drawer front over a 570 door
 const dlCode = w => 'BDL' + w + mtmTag('dl');
-const dlArt = (w, extra) => baseArt(w, DL.d, BASE_H, hArt(hingeSide(DL.hinge, w)), DL.v, Object.assign({ drawers: dlDrawer(), divider: false }, hOpts(hingeSide(DL.hinge, w)), extra));
+const dlArt = (w, extra) => baseArt(w, DL.d, bh(DL), hArt(hingeSide(DL.hinge, w)), DL.v, Object.assign({ drawers: dlDrawer(), divider: false }, hOpts(hingeSide(DL.hinge, w)), extra));
 const dlDrawerPick = () => '';
 function dlCard() {
   const w = DL.w, single = w <= 600, hinge = hingeSide(DL.hinge, w);
@@ -9793,7 +9795,7 @@ function dlCard() {
   const sel = on => on ? 'border-bottom:3px solid var(--ink)' : '';
   const num = (k, label, v) => `<label class="field" style="flex:1"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="1" value="${v}" data-chg="dlDim" data-k="${k}"></label>`;
   return `<article class="card card-pad stack" id="dl" style="max-width:420px">
-    <div class="row" style="gap:8px">${chip('H', BASE_H)}${chip('W', w)}${chip('D', DL.d)}${chip('Void', DL.v)}</div>
+    <div class="row" style="gap:8px">${chip('H', bh(DL))}${chip('W', w)}${chip('D', DL.d)}${chip('Void', DL.v)}</div>
     <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${dlArt(w, { doors: true })}</div>
     <div class="row"><div><h3 style="margin:0">Drawerline Single Base Unit</h3><span class="mono">${dlCode(w)}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="dlMore">More Details ${ic('chevR', 14)}</button></div>
     <div class="muted">Width:</div>
@@ -9802,7 +9804,7 @@ function dlCard() {
     <div class="muted">Drawer type:</div>
     <div class="row" style="gap:6px">${DP_SYSTEMS.map(x => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;padding:0 4px;font-size:12px;white-space:nowrap;${sel(DL.sys === x)}" data-act="dlSys" data-sys="${x}">${DL.sys === x ? '&#9745;' : '&#9744;'} ${x}</button>`).join('')}</div>
     ${drwPick('dl')}
-    <div class="row" style="gap:10px">${num('d', 'Depth (mm)', DL.d)}${num('v', 'Void (mm)', DL.v)}</div>
+    
     ${mtmBlock('dl')}
     ${bkRow('dl')}
   </article>`;
@@ -9818,7 +9820,7 @@ function dlDetails() {
     <div class="stack">
       ${panel(dlArt(w, { doors: false, posts: true, noFronts: true, drawers: Object.assign(dlDrawer(), { open: [0] }) }), 320)}
       <h3 style="margin:8px 0 0;letter-spacing:.08em">SPECIFICATION</h3>
-      <div>${row('Cabinet code', dlCode(w))}${row('Width', w + ' mm')}${row('Height (with legs)', (BASE_H + 150) + ' mm')}${row('Height (without legs)', BASE_H + ' mm')}${row('Depth', d + ' mm')}${row('Void', DL.v + ' mm')}${row('Leg height', '150 mm')}</div>
+      <div>${row('Cabinet code', dlCode(w))}${row('Width', w + ' mm')}${row('Height (with legs)', (bh(DL) + 150) + ' mm')}${row('Height (without legs)', bh(DL) + ' mm')}${row('Depth', d + ' mm')}${row('Void', DL.v + ' mm')}${row('Leg height', '150 mm')}</div>
     </div>
     <div class="stack">
       <h1 style="margin:0">${w}MM DRAWERLINE SINGLE BASE UNIT</h1>
@@ -9831,7 +9833,7 @@ function dlDetails() {
       <div class="row" style="gap:6px">${DP_SYSTEMS.map(x => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;${sel(DL.sys === x)}" data-act="dlSys" data-sys="${x}">${DL.sys === x ? '&#9745;' : '&#9744;'} ${x}</button>`).join('')}</div>
       ${drwPick('dl')}
       ${ocDetail(null)}
-      <div class="row" style="gap:10px">${num('d', 'Depth (mm)', d)}${num('v', 'Void (mm)', DL.v)}</div>
+      
       ${mtmBlock('dl')}
     ${bkRow('dl')}
     </div>
@@ -12123,7 +12125,7 @@ const cornerBlank = () => Math.round((CORNER.w - cornerDoor() - CORNER_T) * 10) 
 const cornerCode = () => (CORNER.gola ? 'GBCHL' : 'BCHL') + CORNER.w + (CORNER.side === 'right' ? 'RB' : 'LB') + mtmTag('corner');
 const cornerArt = (extra) => {
   const w = CORNER.w, dr = cornerDoor(), right = CORNER.side === 'right';
-  return baseArt(w, CORNER.d, BASE_H, 'left', CORNER.v, Object.assign({
+  return baseArt(w, CORNER.d, bh(CORNER), 'left', CORNER.v, Object.assign({
     gola: !!CORNER.gola, blank: { side: CORNER.side, w: cornerBlank() }, noShelf: CORNER.carousel,
     carousel: CORNER.carousel ? { x0: right ? 20 : w - dr, x1: right ? dr - 70 : w - 20, pole: right ? dr - 95 : w - dr + 25 } : null   // pulled in on the blank side so the trays aren't hidden behind the blank panel
   }, extra));
@@ -12140,13 +12142,13 @@ function cornerCard() {
   const sel = on => on ? 'border-bottom:3px solid var(--ink)' : '';
   const num = (k, label, v) => `<label class="field" style="flex:1"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="1" value="${v}" data-chg="cornerDim" data-k="${k}"></label>`;
   return `<article class="card card-pad stack" id="cn" style="max-width:420px">
-    <div class="row" style="gap:8px">${chip('H', BASE_H)}${chip('W', w)}${chip('D', CORNER.d)}${chip('Void', CORNER.v)}</div>
+    <div class="row" style="gap:8px">${chip('H', bh(CORNER))}${chip('W', w)}${chip('D', CORNER.d)}${chip('Void', CORNER.v)}</div>
     <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${cornerArt({ doors: true })}</div>
     <div class="row"><div><h3 style="margin:0">Corner Base Unit</h3><span class="mono">${cornerCode()}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="cornerMore">More Details ${ic('chevR', 14)}</button></div>
     <div class="muted">Width:</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${CORNER_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x === w)}" data-act="cornerW" data-w="${x}">${x}</button>`).join('')}</div>
     ${cornerPick(sel)}
-    <div class="row" style="gap:10px">${num('d', 'Depth (mm)', CORNER.d)}${num('v', 'Void (mm)', CORNER.v)}</div>
+    
     ${mtmBlock('corner')}
     ${golaBox('corner')}${bkRow('corner')}
   </article>`;
@@ -12162,7 +12164,7 @@ function cornerDetails() {
     <div class="stack">
       ${panel(cornerArt({ doors: false }), 320)}
       <h3 style="margin:8px 0 0;letter-spacing:.08em">SPECIFICATION</h3>
-      <div>${row('Cabinet code', cornerCode())}${row('Width', w + ' mm')}${row('Height (with legs)', (BASE_H + 150) + ' mm')}${row('Height (without legs)', BASE_H + ' mm')}${row('Depth', d + ' mm')}${row('Void', CORNER.v + ' mm')}${row('Leg height', '150 mm')}</div>
+      <div>${row('Cabinet code', cornerCode())}${row('Width', w + ' mm')}${row('Height (with legs)', (bh(CORNER) + 150) + ' mm')}${row('Height (without legs)', bh(CORNER) + ' mm')}${row('Depth', d + ' mm')}${row('Void', CORNER.v + ' mm')}${row('Leg height', '150 mm')}</div>
     </div>
     <div class="stack">
       <h1 style="margin:0">${w}MM CORNER BASE UNIT</h1>
@@ -12174,7 +12176,7 @@ function cornerDetails() {
       <div>${row('CABINET', 'Code: ' + cornerCode())}${row('BLANK', (CORNER.side === 'right' ? 'Right' : 'Left') + ' hand, ' + bl + ' mm (' + w + ' - ' + cornerDoor() + ' - 18.2)')}${row('DOOR SIZE', cornerDoor() + ' mm')}${row('HINGES', 'Quantity: 2 x blank corner hinges')}${row('LEGS', 'Quantity: ' + legQty(w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + clipQty(w) + ' x plinth clips')}${CORNER.carousel ? row('CORNER PULL-OUT', (swiftFor(cornerDoor(), CORNER.side) || {}).name || 'Proline Swift 2.0: not made for a ' + cornerDoor() + ' door (400, 450, 500 or 600)') : row('SHELF', 'Quantity: 1 x shelf')}${row('CABINET COMPONENT', 'Quantity: 1 x blank panel, ' + bl + ' mm wide, between the base and the top rail, carries the door hinges')}</div>
       ${cornerPick(sel)}
       ${ocDetail(null)}
-      <div class="row" style="gap:10px">${num('d', 'Depth (mm)', d)}${num('v', 'Void (mm)', CORNER.v)}</div>
+      
       ${mtmBlock('corner')}
     ${golaBox('corner')}${bkRow('corner')}
     </div>
@@ -12579,9 +12581,9 @@ function bkLine(key) {
   if (DRW_UNITS[key]) drwUSync(key);
   { const st = ({ base: BASE, sink: SINK, dl: DL, bin: BIN, spo: SPO, bel: BEL, wine: WINE, crv: CRV, oven: OVEN, ff: FF, ohl: OHL, lc: LC, pan: PAN, spt: SPT, lpl: LPL, tlr: TLR, ldy: LDY, bro: BRO, dlw: DLW, dlr: DLR, mtm: MTM, corner: CORNER, lsh: LSH, robe: ROBE, dresser: DRS, mwall: MW, blwall: BL, brg: BRG, cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, awall: AW, wall: WALLS.w, wallg: WALLS.g })[key] || (key.slice(0, 3) === 'dp:' ? DPK[key.slice(3)] : null); l.spec = { k: key, s: JSON.parse(JSON.stringify(st || {})) }; const ee = ocEdge(); l.edgeType = ocEdgeType(); l.edgeColour = ee ? ee.name + ' · ' + ee.code : 'As cabinet colour'; }
   if (GOLA_KEYS.includes(key) && (noState(key) || {}).gola) l.opt += ', Gola J profile cut-out ' + GOLA_CUT.d + ' x ' + GOLA_CUT.h + ' mm';
-  if (!l.h) { if (['base', 'sink', 'dl', 'bin', 'spo', 'wine', 'crv', 'oven', 'corner', 'lsh'].includes(key) || key.slice(0, 3) === 'dp:') l.h = BASE_H; else if (key === 'bel') l.h = BEL.h; }
+  if (!l.h) { if (['base', 'sink', 'dl', 'bin', 'spo', 'wine', 'crv', 'oven', 'corner', 'lsh'].includes(key) || key.slice(0, 3) === 'dp:') l.h = bh(noState(key)); else if (key === 'bel') l.h = BEL.h; }
   if (DRW_UNITS[key]) { try { const r = poUnit(l); if (r && r.drw && r.drw.length) { const g = {}; r.drw.forEach(x => { const n = dpDrawerName(x); g[n] = (g[n] || 0) + 1; }); l.opt += ', ' + Object.entries(g).map(([n, c]) => c + ' x ' + n).join(', '); } if (r && r.ct) l.opt += ', ' + ctText(r.ct); } catch (e) { } }   // the drawer boxes the customer picked
-  { const mk = key === 'robe' ? null : key, mc = mk && mtmCfg(mk); if (mc && mc.s.mtm) l.opt = 'MTM cabinet (made to measure), ' + l.w + ' wide x ' + l.d + ' deep, ' + l.opt; }
+  { const mk = key === 'robe' ? null : key, mc = mk && mtmCfg(mk); if (mc && mc.s.mtm) l.opt = 'MTM cabinet (made to measure), ' + l.w + ' wide x ' + (mtmFull(mc) ? bh(mc.s) + ' high x ' : '') + l.d + ' deep' + (mtmFull(mc) ? ', void ' + (l.v || 0) : '') + ', ' + l.opt; }
   { const dp = doorPick(UI.orderDoors); if (dp) l.doors = Object.assign(dp, { type: key === 'robe' ? 'Bedroom' : 'Kitchen' }); }   // OS: robes take the bedroom list, everything else the kitchen list                                      // the doors chosen go with every cabinet
   Object.assign(l, { colourId: col ? col.id : null, colour: col ? col.name + ' · ' + col.code : 'No colour', group: '', pgrp: col ? ocGroup(col) : 1, edging: ocEdgeText() });
   return l;
@@ -13120,7 +13122,7 @@ function poUnit(u) {
   }
   if (k.slice(0, 3) === 'dp:') {
     const t = dpType(k.slice(3)) || { fronts: [1] }, n = t.fronts.length;
-    const avail = BASE_H - 5 - (n - 1) * 3, hs = t.hs ? t.hs : t.fronts.map(x => poR(avail * x));
+    const avail = H - 5 - (n - 1) * 3, hs = t.hs ? (H === BASE_H ? t.hs : dpScaleHs(t.hs, H)) : t.fronts.map(x => poR(avail * x));   // an MTM height scales the fronts, keeping the gaps
     const fr = hs.map(x => [w - 4, x]), mg = t.id ? dpMerge(t, s) : -1; if (mg > 0) fr.splice(mg - 1, 2, [w - 4, hs[mg - 1] + 3 + hs[mg]]);   // internal front: the top front and the deep front become one front
     const r = C({ top: 'rail', back: true, shelves: 0, fronts: fr, legs: true });
     r.drw = t.id ? dpDrawers(t, s).map(x => Object.assign(x, { lw: w - 2 * T })) : null; if (s.ct) r.ct = ctFor(w, s.sys || 'Antaro', s.run || DP_RUN_STD);                                                         // each drawer: system, height, runner length, glass sides, internal
@@ -13398,7 +13400,8 @@ function robeBasePick(sel) {
   const b = (act, v, t, on) => robeBtn(sel, act, 'v', v, t, on);
   const pl = ROBE.base === 'plinth';
   return `<div class="muted">Base:</div>${robeGrid(3, b('robeBase', 'legs100', '100mm legs', ROBE.base === 'legs100') + b('robeBase', 'legs150', '150mm legs', ROBE.base === 'legs150' || !ROBE.base) + b('robeBase', 'plinth', 'Plinth', pl))}`
-    + (pl ? `<div class="muted">Plinth height:</div>${robeGrid(2, b('robePlH', '100', '100mm', robeBaseH() === 100) + b('robePlH', '150', '150mm', robeBaseH() === 150))}` : '');
+    + (pl ? `<div class="muted">Plinth height:</div>${robeGrid(2, b('robePlH', '100', '100mm', robeBaseH() === 100) + b('robePlH', '150', '150mm', robeBaseH() === 150))}
+` : '');
 }
 const robeH = () => ROBE.mtm ? ROBE.h : 2150;                     // 2150, or any height on an MTM robe (user, 27 Nov 2026: MTM robes carry no surcharge)
 const robeCodeNow = it => ROBE.mtm ? (ROBE.w > 600 ? 'DR' : 'SR') + ROBE.w + 'B' + MTM_SUFFIX : it.code;
@@ -13510,7 +13513,7 @@ const dpArt = (t, s, extra) => {
     const inSide = sd ? sd.splice(m - 1, 1)[0] : null;
     ex.drawers = Object.assign({}, d0, { fronts: fr, open: op, sides: sd, inSide, innerFront: true, internalPull: 1, innerAt: ex.noFronts ? m - 1 : null });
   }
-  return baseArt(s.w, s.d, BASE_H, 'left', s.v, Object.assign({ doors: false, gola: !!t.gola }, ex));
+  return baseArt(s.w, s.d, bh(s), 'left', s.v, Object.assign({ doors: false, gola: !!t.gola }, ex));
 };
 const dpLegs = w => [legQty(w), clipQty(w)];
 /* Antaro drawers (price list given 20 Nov 2026), per pair. Runner lengths 270 to 650, standard 450. Heights: M 84, N 68.5, K 116, D 203.
@@ -13696,7 +13699,7 @@ function dpCard(id) {
   const sel = on => on ? 'border-bottom:3px solid var(--ink)' : '';
   const num = (k, label, v) => `<label class="field" style="flex:1"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="1" value="${v}" data-chg="dpDim" data-id="${id}" data-k="${k}"></label>`;
   return `<article class="card card-pad stack" id="dp-${id}">
-    <div class="row" style="gap:8px">${chip('H', BASE_H)}${chip('W', w)}${chip('D', s.d)}${chip('Void', s.v)}</div>
+    <div class="row" style="gap:8px">${chip('H', bh(s))}${chip('W', w)}${chip('D', s.d)}${chip('Void', s.v)}</div>
     <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${dpArt(t, s)}</div>
     <div class="row"><div><h3 style="margin:0">${t.name}</h3><span class="mono">${dpCode(t, w)}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="dpMore" data-id="${id}">More Details ${ic('chevR', 14)}</button></div>
     <div class="muted">Width:</div>
@@ -13704,7 +13707,7 @@ function dpCard(id) {
     <div class="muted">Drawer type:</div>
     <div class="row" style="gap:6px">${DP_SYSTEMS.map(x => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;padding:0 4px;font-size:12px;white-space:nowrap;${sel(s.sys === x)}" data-act="dpSys" data-id="${id}" data-sys="${x}">${s.sys === x ? '&#9745;' : '&#9744;'} ${x}</button>`).join('')}</div>
     ${dpOpts(id)}
-    <div class="row" style="gap:10px">${num('d', 'Depth (mm)', s.d)}${num('v', 'Void (mm)', s.v)}</div>
+    
     ${mtmBlock('dp:' + id)}
     ${bkRow('dp:' + id)}
   </article>`;
@@ -13721,7 +13724,7 @@ function dpDetails() {
     <div class="stack">
       ${panel(dpArt(t, s, { noFronts: true, drawers: Object.assign({}, t, { open: [], internalPull: 1, innerAt: s.inner && !t.internal ? dpInnerHost(t) : null }) }), 320)}
       <h3 style="margin:8px 0 0;letter-spacing:.08em">SPECIFICATION</h3>
-      <div>${row('Cabinet code', dpCode(t, w))}${row('Width', w + ' mm')}${row('Height (with legs)', (BASE_H + 150) + ' mm')}${row('Height (without legs)', BASE_H + ' mm')}${row('Depth', s.d + ' mm')}${row('Void', s.v + ' mm')}${row('Leg height', '150 mm')}</div>
+      <div>${row('Cabinet code', dpCode(t, w))}${row('Width', w + ' mm')}${row('Height (with legs)', (bh(s) + 150) + ' mm')}${row('Height (without legs)', bh(s) + ' mm')}${row('Depth', s.d + ' mm')}${row('Void', s.v + ' mm')}${row('Leg height', '150 mm')}</div>
     </div>
     <div class="stack">
       <h1 style="margin:0">${w}MM ${t.name.toUpperCase()}</h1>
@@ -13734,13 +13737,13 @@ function dpDetails() {
       <div class="row" style="gap:8px">${DP_SYSTEMS.map(x => `<button class="btn btn-secondary" style="flex:1;${s.sys === x ? 'border-bottom:3px solid var(--ink)' : ''}" data-act="dpSys" data-id="${id}" data-sys="${x}">${s.sys === x ? '&#9745;' : '&#9744;'} ${x}</button>`).join('')}</div>
       ${dpOpts(id)}
       ${ocDetail(null)}
-      <div class="row" style="gap:10px">${num('d', 'Depth (mm)', s.d)}${num('v', 'Void (mm)', s.v)}</div>
+      
       ${mtmBlock('dp:' + id)}
     ${bkRow('dp:' + id)}
     </div>
   </div>
   <h3 style="margin:24px 0 8px;letter-spacing:.08em">TECHNICAL IMAGE</h3>
-  <div style="max-width:620px">${panel(baseArt(w, s.d, BASE_H, 'left', s.v, { doors: false, dims: true, drawers: { fronts: [] }, gola: !!t.gola, golaDrawers: t.gola ? t : null }), 380)}</div>`;      // bare carcass: no shelf, posts or drawers
+  <div style="max-width:620px">${panel(baseArt(w, s.d, bh(s), 'left', s.v, { doors: false, dims: true, drawers: { fronts: [] }, gola: !!t.gola, golaDrawers: t.gola ? t : null }), 380)}</div>`;      // bare carcass: no shelf, posts or drawers
 }
 /* MTM cabinet (made to measure): a tick box on each bespoke-friendly cabinet. Ticked, the customer types any width and any depth and the 3D picture
    follows. The height stays locked: 720 on the bases, 575 / 720 / 900 on the wall units, 1065 / 1210 / 1390 on the dresser. The cabinet code ends in -MTM. */
@@ -13763,10 +13766,15 @@ function mtmCfg(key) {
   return null;
 }
 const mtmTag = key => { const c = mtmCfg(key); return c && c.s.mtm ? MTM_SUFFIX : ''; };
+const mtmFull = c => !!c && c.heightNote === 'locked at 720';                  // the base family: MTM edits width, height, depth and void together
+const MTM_H_LIM = [300, 1000], MTM_V_LIM = [0, 200];
 function mtmBlock(key) {
   const c = mtmCfg(key); if (!c) return '';
   const s = c.s;
-  const inp = (f, label, lim) => `<label class="field" style="flex:1;min-width:110px"><span class="lbl">${label}</span><input class="input" type="number" min="${lim[0]}" max="${lim[1]}" step="1" value="${s[f]}" data-chg="mtmSize" data-k="${key}" data-f="${f}"></label>`;
+  const inp = (f, label, lim) => `<label class="field" style="flex:1;min-width:110px"><span class="lbl">${label}</span><input class="input" type="number" min="${lim[0]}" max="${lim[1]}" step="1" value="${f === 'h' ? bh(s) : s[f]}" data-chg="mtmSize" data-k="${key}" data-f="${f}"></label>`;
+  if (mtmFull(c)) return `<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="mtmTog" data-k="${key}" ${s.mtm ? 'checked' : ''}><span><b>MTM cabinet</b> (made to measure)</span></label>
+    ${s.mtm ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${inp('w', 'Width (mm)', c.wLim)}${inp('h', 'Height (mm)', MTM_H_LIM)}${inp('d', 'Depth (mm)', c.dLim)}${inp('v', 'Void (mm)', MTM_V_LIM)}</div>
+    <div class="muted" style="font-size:13px;line-height:1.5">Any width, height, depth and void. Doors and drawer fronts are sized to suit. The code ends in ${MTM_SUFFIX}.</div>` : ''}`;   // bases (user, 16 Dec 2026): all four sizes live here, not under the card
   return `<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="mtmTog" data-k="${key}" ${s.mtm ? 'checked' : ''}><span><b>MTM cabinet</b> (made to measure)</span></label>
     ${s.mtm ? `<div class="row" style="gap:10px;flex-wrap:wrap">${inp('w', 'Width (mm)', c.wLim)}${c.depth ? inp('d', 'Depth (mm)', c.dLim) : ''}</div>
     <div class="muted" style="font-size:13px;line-height:1.5">Any width${c.depth ? ' and any depth' : ', and the depth box below takes any depth'}. The height stays ${c.heightNote}. The code ends in ${MTM_SUFFIX}.</div>` : ''}`;
@@ -13775,10 +13783,12 @@ CH.mtmTog = t => {
   const c = mtmCfg(t.dataset.k); if (!c) return;
   if (c.pre) c.pre();
   c.s.mtm = !!t.checked;
+  if (c.s.mtm && mtmFull(c)) { if (!c.s.std) c.s.std = { d: c.s.d, v: c.s.v }; c.s.h = c.s.h || BASE_H; }   // remember the standard depth and void to go back to
   if (!c.s.mtm) {                                                      // back to a standard cabinet: nearest standard width, depth inside the standard range
     c.s.w = mtmNearest(c.widths(), c.s.w);
     if (c.afterW) c.afterW();
-    c.s.d = c.dStd.length === 2 && c.dStd[1] - c.dStd[0] > 40 ? Math.min(c.dStd[1], Math.max(c.dStd[0], c.s.d)) : mtmNearest(c.dStd, c.s.d);
+    if (mtmFull(c)) { if (c.s.std) { c.s.d = c.s.std.d; c.s.v = c.s.std.v; } c.s.h = BASE_H; delete c.s.std; }
+    else c.s.d = c.dStd.length === 2 && c.dStd[1] - c.dStd[0] > 40 ? Math.min(c.dStd[1], Math.max(c.dStd[0], c.s.d)) : mtmNearest(c.dStd, c.s.d);
   }
   if (c.after) c.after();
   c.ref();
@@ -13787,7 +13797,7 @@ CH.mtmSize = t => {
   const c = mtmCfg(t.dataset.k), f = t.dataset.f; if (!c) return;
   if (c.pre) c.pre();
   let v = Math.round(+t.value); if (!isFinite(v)) v = c.s[f];
-  const lim = f === 'w' ? c.wLim : c.dLim;
+  const lim = f === 'w' ? c.wLim : f === 'h' ? MTM_H_LIM : f === 'v' ? [MTM_V_LIM[0], Math.min(MTM_V_LIM[1], (c.s.d || 570) - 200)] : c.dLim;
   c.s[f] = Math.min(lim[1], Math.max(lim[0], v));
   if (f === 'w' && c.afterW) c.afterW();
   if (c.after) c.after();
