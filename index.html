@@ -10616,6 +10616,8 @@ CH.ffDim = t => { const k = t.dataset.k; let v = Math.round(+t.value); if (!isFi
 const SPT = { h: 1970, w: 600, sys: 'Antaro', doors: 'full', hinge: 'left', d: 570, v: 50, run: 450, top: true };   // top: false = just the 4 pan drawers, no top drawer
 const sptCount = s => { const n = +(s || SPT).n; return n >= 1 && n <= 5 ? n : ((s || SPT).top === false ? 4 : 5); };   // 1 to 5 drawers (user, 16 Dec 2026): 5 = an M drawer on top of 4 pans, fewer = that many pans
 const sptFms = s => { const n = sptCount(s); return n === 5 ? SPT_FM.slice() : SPT_FM.slice(1, 1 + n); };
+const SPT_SHELVES = { 1: 4, 2: 3, 3: 2, 4: 2, 5: 1 };                          // shelves above the drawers, by the number of drawers (user, 16 Dec 2026)
+const sptShelves = s => SPT_SHELVES[sptCount(s)] || 2;
 const sptFronts = () => sptCount() === 5 ? [160, 260, 260, 260, 260] : Array(sptCount()).fill(260);
 const sptZone = () => { const fr = sptFronts(); return fr.reduce((a, b) => a + b, 0) + 3 * (fr.length - 1) + 4; };   // the height the drawers take; the fixed top and shelves sit above
 const sptN = () => sptFms().length;
@@ -10629,7 +10631,7 @@ const sptDoorTxt = () => (sptPair() ? 'Pair of ' : 'Single ') + (sptSplit() ? 's
 const sptHinges = () => sptPair() ? 10 : 5;                                     // no blank: 5 hinges a side (full height, or 3 on the top door and 2 on the bottom)
 const sptArt = (extra, bare) => { drwUSync('spt'); const ah = (SPT.uh || []).map(h => drwAh(SPT.sys, h, !!SPT.uglass && drwGlassOk(SPT.sys, h, SPT.run)));
   return baseArt(SPT.w, SPT.d, SPT.h, hArt(SPT.hinge), SPT.v, Object.assign({ doors: !bare, pair: sptPair(), noPost: true, fullTop: true, noRail: true, splitDoors: sptSplit() ? { bot: SPT.h - 10 - 1245 } : null,
-    shelfN: 2, shelfFrom: 150 + sptZone() + 18, fixedShelfAt: 150 + sptZone() + 18,
+    shelfN: sptShelves(), shelfFrom: 150 + sptZone() + 18, fixedShelfAt: 150 + sptZone() + 18,
     drawers: { fronts: sptFronts(), open: bare ? [] : sptFronts().map((x, i) => i === (sptCount() === 5 ? 1 : 0) ? 170 : 0), h: sptZone() - 4, bottom: true, sides: ah, allInf: true, inFronts: true } }, extra)); };
 function sptPick(sel) {
   const btn = (act, v, text, on) => `<button class="btn btn-secondary btn-sm" style="width:100%;min-width:0;padding:0 6px;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${text}</button>`;
@@ -10674,7 +10676,7 @@ function sptDetails() {
       <span class="mono">${sptCode()}</span>
       <p class="muted" style="margin:0">${SPT.w} ${SPT.sys} Space Tower Larder ${SPT.h} High ${SPT.d} Deep.</p>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
-      <div>${row('CABINET', 'Code: ' + sptCode())}${row('DOORS', sptDoorTxt())}${row('INTERNAL DRAWERS', 'Quantity: ' + sptN() + ' x ' + SPT.sys + ' internal drawers, ' + SPT.run + ' mm runners<br>' + drs)}${row('FIXED TOP', 'Quantity: 1 x fixed internal top, on top of the drawers')}${row('SHELVES', 'Quantity: 2 x adjustable shelves above')}${row('HINGES', 'Quantity: ' + sptHinges() + ' x hinges')}${row('LEGS', 'Quantity: ' + tallLegs(SPT.w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + tallClips(SPT.w) + ' x plinth clips')}</div>
+      <div>${row('CABINET', 'Code: ' + sptCode())}${row('DOORS', sptDoorTxt())}${row('INTERNAL DRAWERS', 'Quantity: ' + sptN() + ' x ' + SPT.sys + ' internal drawers, ' + SPT.run + ' mm runners<br>' + drs)}${row('FIXED TOP', 'Quantity: 1 x fixed internal top, on top of the drawers')}${row('SHELVES', 'Quantity: ' + sptShelves() + ' x adjustable shel' + (sptShelves() > 1 ? 'ves' : 'f') + ' above')}${row('HINGES', 'Quantity: ' + sptHinges() + ' x 155&deg; hinges (wide opening, so the drawers pull out past the door)')}${row('LEGS', 'Quantity: ' + tallLegs(SPT.w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + tallClips(SPT.w) + ' x plinth clips')}</div>
       ${sptPick(sel)}
       ${ocDetail(null)}
       
@@ -12532,7 +12534,7 @@ function bkLine(key) {
   } else if (key === 'lpl') {
     const s = lplSet(LPL.w); l = { name: 'Pull-out Larder', code: lplCode(), w: LPL.w, h: LPL.h, d: LPL.d, v: LPL.v, opt: 'Full height door fixed to the pull-out, ' + (s ? s.name : '600mm larder pull-out (price to be confirmed)') + ', soft close, ' + tallLegs(LPL.w) + ' x legs' };
   } else if (key === 'spt') {
-    drwUSync('spt'); l = { name: 'Space Tower Larder', code: sptCode(), w: SPT.w, h: SPT.h, d: SPT.d, v: SPT.v, opt: sptDoorTxt() + ', ' + sptN() + ' x ' + SPT.sys + ' internal drawers with internal fronts' + (sptCount() === 5 ? ' (1 top drawer and 4 pan drawers)' : ' (' + sptCount() + ' pan drawer' + (sptCount() > 1 ? 's' : '') + ')') + ', 1 x fixed internal top, 2 x adjustable shelves above, ' + sptHinges() + ' x hinges, ' + tallLegs(SPT.w) + ' x legs' };
+    drwUSync('spt'); l = { name: 'Space Tower Larder', code: sptCode(), w: SPT.w, h: SPT.h, d: SPT.d, v: SPT.v, opt: sptDoorTxt() + ', ' + sptN() + ' x ' + SPT.sys + ' internal drawers with internal fronts' + (sptCount() === 5 ? ' (1 top drawer and 4 pan drawers)' : ' (' + sptCount() + ' pan drawer' + (sptCount() > 1 ? 's' : '') + ')') + ', 1 x fixed internal top, ' + sptShelves() + ' x adjustable shel' + (sptShelves() > 1 ? 'ves' : 'f') + ' above, ' + sptHinges() + ' x 155° hinges, ' + tallLegs(SPT.w) + ' x legs' };
   } else if (key === 'pan') {
     l = { name: 'Pantry Larder', code: panCode(), w: panW(), h: PAN.h, d: PAN.d, v: PAN.v, opt: panDoorTxt() + ', no centre post, ' + (PAN.chest ? 'internal chest of 3 x ' + PAN.sys + ' drawers with scalloped fronts and a ' + PAN_FILL + ' mm filler each side, 1 x fixed internal top on top of the drawers, 3 x equal adjustable shelves above' : 'no internal chest, 5 x equal adjustable shelves') + ', ' + panHinges() + ' x hinges' };
   } else if (key === 'dlr') {
@@ -13069,7 +13071,7 @@ function poUnit(u) {
   }
   if (k === 'spt') {                                                                                    // space tower: full top, back, fixed top over the 5 internal drawers, 2 shelves, tall doors
     const pair = w > 600, split = s.doors === 'split', dd = split ? (pair ? [[Math.floor((w - 7) / 2), 1245], [Math.floor((w - 7) / 2), 1245], [Math.floor((w - 7) / 2), H - 10 - 1245], [Math.floor((w - 7) / 2), H - 10 - 1245]] : [[w - 4, 1245], [w - 4, H - 10 - 1245]]) : doorSet(w, H, pair);
-    const r = C({ top: 'full', back: true, shelves: 2, fixed: 1, doors: dd, legs: true });
+    const r = C({ top: 'full', back: true, shelves: sptShelves(s), fixed: 1, doors: dd, legs: true });
     r.f.hinges = pair ? 10 : 5; r.f.legs = tallLegs(w); r.f.clips = tallClips(w);
     const fms = sptFms(s), uh = s.uh || fms.map((f, i) => i === 0 && sptCount(s) === 5 ? 'M' : 'D'); r.drw = [];
     fms.forEach((fm, i) => { const x = antDr(1, fm, { h: uh[i], run: s.run, glass: s.uglass, gtype: s.ugtype, hd: s.uhd })[0]; x.inDr = true; r.drw.push(x, { sys: x.sys, L: x.L, h: x.h, inner: true, fo: true }); });   // every drawer carries an internal front
@@ -13272,7 +13274,7 @@ function costUnit(l) {
   lines.push(['Board', (area / 1e6).toFixed(2) + ' m² (' + (colr ? colr.code + ' ' : '') + 'sheet ' + GBP(bp) + ', +' + c.waste + '% waste)', board], ['Edging', (e2 / 1000).toFixed(1) + ' m at ' + frontType + ' (' + GBP(pf) + ' per m) + ' + (e08 / 1000).toFixed(1) + ' m at 0.8mm (' + GBP(p08) + ' per m), +' + c.waste + '% waste', edge]);
   const f = r.f, hw = [];
   const hu = (price, name) => { if (price > 0) return price; miss.push(name + ' priced as a 107° hinge'); return c.hinge; };
-  const hingeEach = (COST_BLIND.includes(k) ? c.blindHinge : k === 'dlw' ? c.hinge95 : k === 'dlr' ? (c.hinge155 > 0 ? c.hinge155 : 4.53) : k === 'ff' ? hu(c.hingeAppl, 'Appliance hinge') : c.hinge) + c.hingePlate;   // walk-in larder: Blum 95 dual hinges; diagonal larder: Blum 155
+  const hingeEach = (COST_BLIND.includes(k) ? c.blindHinge : k === 'dlw' ? c.hinge95 : (k === 'dlr' || k === 'spt') ? (c.hinge155 > 0 ? c.hinge155 : 4.53) : k === 'ff' ? hu(c.hingeAppl, 'Appliance hinge') : c.hinge) + c.hingePlate;   // walk-in larder: Blum 95 dual hinges; diagonal larder: Blum 155
   const add = (name, qty, each) => { if (qty > 0) hw.push([name, qty, qty * each]); };
   add('Hinges with plates', f.hinges, hingeEach);
   add('Metal pins with cams', f.mp, c.mpin + c.cam);
