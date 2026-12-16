@@ -12142,14 +12142,14 @@ const cornerDoorMax = () => Math.min(DOOR_MAX, Math.floor(CORNER.w - CORNER_T - 
 /* MTM corner (user, 16 Dec 2026): the customer sets the blank (500 to 550) and the door is what is left; over 1300 wide they choose 1 door or a pair */
 const CORNER_BLANK_LIM = [500, 550];
 const cornerMtmBlank = s => Math.min(CORNER_BLANK_LIM[1], Math.max(CORNER_BLANK_LIM[0], Math.round(+(s || CORNER).blank || 500)));
-const cornerPairOf = s => !!s.mtm && s.w > 1300 && s.doors === 'pair';
+const cornerPairOf = s => !!s.mtm && s.w >= 1300 && s.doors === 'pair';
 const cornerPair = () => cornerPairOf(CORNER);
 /* over 1300 wide (user, 16 Dec 2026): no corner pull-out; 1 door or 2, and the customer types each door's width; the blank is what is left
    (width - doors - gaps - 18.2): one door takes 4 mm of gap, a pair 7 mm. The blank is usually 500 to 550. */
 function cornerWideOf(s) {
-  if (!s.mtm || !(s.w > 1300)) return null;
+  if (!s.mtm || !(s.w >= 1300)) return null;                                   // 1300 and over (user, 16 Dec 2026)
   const pair = s.doors === 'pair', gap = pair ? 7 : 4, open0 = s.w - 500 - CORNER_T, n = pair ? 2 : 1;
-  const def = pair ? [Math.floor((open0 - 7) / 2), Math.floor((open0 - 7) / 2)] : [Math.round(open0 - 4)];
+  const def = pair ? [Math.floor((open0 - 7) / 2), Math.floor((open0 - 7) / 2)] : [Math.floor(open0 - 4)];   // rounded down, so the starting blank is 500 or just over
   const dws = (Array.isArray(s.dws) && s.dws.length === n ? s.dws : def).map((v, i) => Math.min(1200, Math.max(150, Math.round(+v) || def[i])));
   const opening = dws.reduce((a, b) => a + b, 0) + gap, blank = Math.round((s.w - opening - CORNER_T) * 10) / 10;
   return { pair, dws, opening, blank };
@@ -12174,7 +12174,7 @@ function cornerPick(sel) {
     return `${sideBtns}<div class="muted">Doors:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${b2('cornerDoors', 'single', '1 door', !wd.pair)}${b2('cornerDoors', 'pair', '2 doors', wd.pair)}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${wd.dws.map((v, i) => `<label class="field" style="min-width:0"><span class="lbl">${wd.pair ? 'Door ' + (i + 1) + ' width (mm)' : 'Door width (mm)'}</span><input class="input" type="number" min="150" max="1200" step="1" value="${v}" data-chg="cornerDw" data-i="${i}"></label>`).join('')}</div>
       <div class="muted">Blank size: <b>${wd.blank} mm</b> (${CORNER.w} - ${wd.dws.join(' - ')} - ${wd.pair ? 7 : 4} gap - 18.2)${okB ? '' : ` <span style="color:var(--bad);font-weight:700">· usually ${CORNER_BLANK_LIM[0]} to ${CORNER_BLANK_LIM[1]}</span>`}</div>
-      <div class="muted" style="font-size:13px">Over 1300 wide, so there is no corner pull-out option.</div>`;
+      <div class="muted" style="font-size:13px">1300 or wider, so there is no corner pull-out option.</div>`;
   }
   const num = `<label class="field"><span class="lbl">Door size (mm)</span><input class="input" type="number" min="${CORNER_MIN_DOOR}" max="${cornerDoorMax()}" step="1" value="${cornerDoor()}" data-chg="cornerDoor"></label>`;
   return `${sideBtns}${num}
