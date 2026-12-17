@@ -9865,28 +9865,30 @@ const BIN_OPTS = {
         { label: '3 x 32L', name: 'Integra 600mm pull-out soft close waste bin 96L (3 x 32L)', p: 145.00, cols: [[32], [32], [32]] }]
 };
 Object.keys(BIN_OPTS).forEach(k => BIN_OPTS[k].push({ label: 'No bin', cols: null }));   // every width also comes with no bin fitted
-const binCode = w => (BIN.gola ? 'GBCHL' : 'BHL') + w + 'BS';                // BHL + width + BS, e.g. BHL600BS; Gola: GBCHL600BS (as the Gola base)
+const binCode = w => (BIN.gola ? 'GBCHL' : 'BHL') + w + 'BS' + mtmTag('bin');                // BHL + width + BS, e.g. BHL600BS; Gola: GBCHL600BS (as the Gola base)
 /* Gola on the bin, slim pull-out, built-under oven housing and corner base (user, 27 Nov 2026): the same J profile cut-out as the normal base */
 const GOLA_KEYS = ['bin', 'spo', 'oven', 'corner'];
 const golaBox = k => `<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="golaOn" data-k="${k}" ${(noState(k) || {}).gola ? 'checked' : ''}><span>Gola (J profile cut-out)</span></label>`;
 CH.golaOn = t => { const st = noState(t.dataset.k); if (!st) return; st.gola = !!t.checked; const y = window.scrollY; render(); window.scrollTo(0, y); };
 const BIN_PULL = 300;                                            // how far the door and bins slide out in the card picture
-const binOpt = () => { const l = BIN_OPTS[BIN.w]; return l[BIN.opt] || l[0]; };
-const binArt = (extra) => baseArt(BIN.w, BIN.d, BASE_H, 'left', BIN.v, Object.assign({ gola: !!BIN.gola, bins: binOpt().cols, noShelf: !binOpt().cols }, extra));   // no bin: an empty cabinet behind an ordinary hinged door
-const binPick = sel => `<div class="muted">Bin layout:</div><div class="row" style="gap:6px;flex-wrap:wrap">${BIN_OPTS[BIN.w].map((x, i) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 auto;min-width:max-content;padding:0 10px;font-size:12px;white-space:nowrap;${sel(binOpt() === x)}" data-act="binOpt" data-i="${i}">${binOpt() === x ? '&#9745;' : '&#9744;'} ${x.label}</button>`).join('')}</div>`;
+const binStdW = w => BIN_WIDTHS.filter(x => x <= w).pop() || BIN_WIDTHS[0];   // an MTM width takes the bin sets of the largest standard width that fits
+const binOpts = () => BIN_OPTS[BIN.w] || BIN_OPTS[binStdW(BIN.w)];
+const binOpt = () => { const l = binOpts(); return l[BIN.opt] || l[0]; };
+const binArt = (extra) => baseArt(BIN.w, BIN.d, bh(BIN), 'left', BIN.v, Object.assign({ gola: !!BIN.gola, bins: binOpt().cols, noShelf: !binOpt().cols }, extra));   // no bin: an empty cabinet behind an ordinary hinged door
+const binPick = sel => `<div class="muted">Bin layout:</div><div class="row" style="gap:6px;flex-wrap:wrap">${binOpts().map((x, i) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 auto;min-width:max-content;padding:0 10px;font-size:12px;white-space:nowrap;${sel(binOpt() === x)}" data-act="binOpt" data-i="${i}">${binOpt() === x ? '&#9745;' : '&#9744;'} ${x.label}</button>`).join('')}</div>`;
 function binCard() {
   const w = BIN.w;
   const chip = (k, v) => `<span style="flex:1;text-align:center;padding:10px 4px;border-radius:6px;background:var(--surface-2,#2a2f2d);font-weight:700">${k} ${v}</span>`;
   const sel = on => on ? 'border-bottom:3px solid var(--ink)' : '';
   const num = (k, label, v) => `<label class="field" style="flex:1"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="1" value="${v}" data-chg="binDim" data-k="${k}"></label>`;
   return `<article class="card card-pad stack" id="bn" style="max-width:420px">
-    <div class="row" style="gap:8px">${chip('H', BASE_H)}${chip('W', w)}${chip('D', BIN.d)}${chip('Void', BIN.v)}</div>
+    <div class="row" style="gap:8px">${chip('H', bh(BIN))}${chip('W', w)}${chip('D', BIN.d)}${chip('Void', BIN.v)}</div>
     <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${binArt({ doors: true })}</div>
     <div class="row"><div><h3 style="margin:0">Highline Bin Unit</h3><span class="mono">${binCode(w)}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="binMore">More Details ${ic('chevR', 14)}</button></div>
     <div class="muted">Width:</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${BIN_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x === w)}" data-act="binW" data-w="${x}">${x}</button>`).join('')}</div>
     ${binPick(sel)}
-    ${golaBox('bin')}${bkRow('bin')}
+    ${golaBox('bin')}${mtmBlock('bin')}${bkRow('bin')}
   </article>`;
 }
 function binDetails() {
@@ -9900,7 +9902,7 @@ function binDetails() {
     <div class="stack">
       ${panel(binArt({ doors: false }), 320)}
       <h3 style="margin:8px 0 0;letter-spacing:.08em">SPECIFICATION</h3>
-      <div>${row('Cabinet code', binCode(w))}${row('Width', w + ' mm')}${row('Height (with legs)', (BASE_H + 150) + ' mm')}${row('Height (without legs)', BASE_H + ' mm')}${row('Depth', d + ' mm')}${row('Void', BIN.v + ' mm')}${row('Leg height', '150 mm')}</div>
+      <div>${row('Cabinet code', binCode(w))}${row('Width', w + ' mm')}${row('Height (with legs)', (bh(BIN) + 150) + ' mm')}${row('Height (without legs)', bh(BIN) + ' mm')}${row('Depth', d + ' mm')}${row('Void', BIN.v + ' mm')}${row('Leg height', '150 mm')}</div>
     </div>
     <div class="stack">
       <h1 style="margin:0">${w}MM HIGHLINE BIN UNIT</h1>
@@ -9912,7 +9914,7 @@ function binDetails() {
       <div>${row('CABINET', 'Code: ' + binCode(w))}${row('BINS', binOpt().cols ? binOpt().name : 'No bin')}${row('LEGS', 'Quantity: ' + legQty(w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + clipQty(w) + ' x plinth clips')}${row('CABINET COMPONENT', 'None')}</div>
       ${binPick(sel)}
       ${ocDetail(null)}
-      ${golaBox('bin')}${bkRow('bin')}
+      ${golaBox('bin')}${mtmBlock('bin')}${bkRow('bin')}
     </div>
   </div>
   <h3 style="margin:24px 0 8px;letter-spacing:.08em">TECHNICAL IMAGE</h3>
@@ -9921,8 +9923,8 @@ function binDetails() {
 /* Slim pull-out unit: 150 or 300 wide, code BHL + width + SPO. */
 const SPO = { w: 300, d: 570, v: 50, pull: true };                  // pull: false = without the pull-out, a plain door cabinet priced as the cabinet
 const SPO_WIDTHS = [150, 300];
-const spoCode = w => (SPO.gola ? 'GBCHL' : 'BHL') + w + 'SPO';
-const spoArt = extra => baseArt(SPO.w, SPO.d, BASE_H, 'left', SPO.v, Object.assign({ gola: !!SPO.gola, trays: SPO.pull !== false, noShelf: SPO.pull === false }, extra));
+const spoCode = w => (SPO.gola ? 'GBCHL' : 'BHL') + w + 'SPO' + mtmTag('spo');
+const spoArt = extra => baseArt(SPO.w, SPO.d, bh(SPO), 'left', SPO.v, Object.assign({ gola: !!SPO.gola, trays: SPO.pull !== false, noShelf: SPO.pull === false }, extra));
 const spoPullPick = sel => `<div class="muted">Pull-out:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${[[true, 'With pull-out'], [false, 'Without pull-out']].map(([v, t]) => `<button class="btn btn-secondary btn-sm" style="width:100%;min-width:0;font-size:12px;white-space:nowrap;${sel((SPO.pull !== false) === v)}" data-act="spoPull" data-v="${v ? 'yes' : 'no'}">${(SPO.pull !== false) === v ? '&#9745;' : '&#9744;'} ${t}</button>`).join('')}</div>`;
 function spoCard() {
   const w = SPO.w;
@@ -9930,13 +9932,13 @@ function spoCard() {
   const sel = on => on ? 'border-bottom:3px solid var(--ink)' : '';
   const num = (k, label, v) => `<label class="field" style="flex:1"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="1" value="${v}" data-chg="spoDim" data-k="${k}"></label>`;
   return `<article class="card card-pad stack" id="sp" style="max-width:420px">
-    <div class="row" style="gap:8px">${chip('H', BASE_H)}${chip('W', w)}${chip('D', SPO.d)}${chip('Void', SPO.v)}</div>
+    <div class="row" style="gap:8px">${chip('H', bh(SPO))}${chip('W', w)}${chip('D', SPO.d)}${chip('Void', SPO.v)}</div>
     <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${spoArt({ doors: true })}</div>
     <div class="row"><div><h3 style="margin:0">Highline Slim Pull-out Unit</h3><span class="mono">${spoCode(w)}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="spoMore">More Details ${ic('chevR', 14)}</button></div>
     <div class="muted">Width:</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${SPO_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x === w)}" data-act="spoW" data-w="${x}">${x}</button>`).join('')}</div>
     ${spoPullPick(sel)}
-    ${golaBox('spo')}${bkRow('spo')}
+    ${golaBox('spo')}${mtmBlock('spo')}${bkRow('spo')}
   </article>`;
 }
 function spoDetails() {
@@ -9950,7 +9952,7 @@ function spoDetails() {
     <div class="stack">
       ${panel(spoArt({ doors: false }), 320)}
       <h3 style="margin:8px 0 0;letter-spacing:.08em">SPECIFICATION</h3>
-      <div>${row('Cabinet code', spoCode(w))}${row('Width', w + ' mm')}${row('Height (with legs)', (BASE_H + 150) + ' mm')}${row('Height (without legs)', BASE_H + ' mm')}${row('Depth', d + ' mm')}${row('Void', SPO.v + ' mm')}${row('Leg height', '150 mm')}</div>
+      <div>${row('Cabinet code', spoCode(w))}${row('Width', w + ' mm')}${row('Height (with legs)', (bh(SPO) + 150) + ' mm')}${row('Height (without legs)', bh(SPO) + ' mm')}${row('Depth', d + ' mm')}${row('Void', SPO.v + ' mm')}${row('Leg height', '150 mm')}</div>
     </div>
     <div class="stack">
       <h1 style="margin:0">${w}MM HIGHLINE SLIM PULL-OUT UNIT</h1>
@@ -9961,7 +9963,7 @@ function spoDetails() {
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
       <div>${row('CABINET', 'Code: ' + spoCode(w))}${row('PULL-OUT', SPO.pull !== false ? 'Slim pull-out with 3 trays' : 'None, a plain door cabinet')}${row('LEGS', 'Quantity: ' + legQty(w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + clipQty(w) + ' x plinth clips')}${row('CABINET COMPONENT', 'None')}</div>
       ${ocDetail(null)}
-      ${golaBox('spo')}${bkRow('spo')}
+      ${golaBox('spo')}${mtmBlock('spo')}${bkRow('spo')}
     </div>
   </div>
   <h3 style="margin:24px 0 8px;letter-spacing:.08em">TECHNICAL IMAGE</h3>
@@ -13034,9 +13036,9 @@ function poUnit(u) {
     const r = C({ top: 'rail', back: true, shelves: 1, fronts: fr, doors: doorSet(w, H - 145, pairBase), posts: w > 600 ? 2 : 0, postLen: H - T - 170, legs: true });
     r.drw = antDr(fr.length, 140, { h: (s.uh || [])[0], run: s.run, glass: s.uglass, gtype: s.ugtype, hd: s.uhd, lw: dbl ? (w - 3 * T) / 2 : w - 2 * T }); if (s.ct && !dbl) r.ct = ctFor(w, s.sys || 'Antaro', r.drw[0] && r.drw[0].L); r.f.runners[s.sys || 'Antaro'] = fr.length; return r;
   }
-  if (k === 'bin' && u.opt === 'No bin') return C({ top: 'rail', back: true, shelves: 0, doors: [[w - 4, H - 5]], legs: true });      // no bin: a plain door cabinet, priced as the cabinet
+  if (k === 'bin' && (u.opt === 'No bin' || /(^|, )No bin$/.test(u.opt || '') || ((BIN_OPTS[w] || BIN_OPTS[binStdW(w)] || [])[s.opt] || {}).cols === null)) return C({ top: 'rail', back: true, shelves: 0, doors: [[w - 4, H - 5]], legs: true });      // no bin: a plain door cabinet, priced as the cabinet
   if (k === 'bin') {                                                                                    // the bin set is bought in: priced from its own cost
-    const r = C({ top: 'rail', back: true, shelves: 0, doors: [[w - 4, H - 5]], hingesPerDoor: 0, legs: true }), o = (BIN_OPTS[w] || []).find(x => x.cols && ('Pull-out bins, ' + x.name === u.opt || 'Pull-out bins, ' + x.label === u.opt)) || (BIN_OPTS[w] || [])[s.opt];
+    const r = C({ top: 'rail', back: true, shelves: 0, doors: [[w - 4, H - 5]], hingesPerDoor: 0, legs: true }), o = (BIN_OPTS[w] || BIN_OPTS[binStdW(w)] || []).find(x => x.cols && ('Pull-out bins, ' + x.name === u.opt || 'Pull-out bins, ' + x.label === u.opt)) || (BIN_OPTS[w] || BIN_OPTS[binStdW(w)] || [])[s.opt];   // an MTM width uses the bin sets of the largest standard width that fits
     if (o && o.p) r.binSet = { name: o.name, p: o.p }; else r.f.other['Bin pull-out set (' + (u.opt || 'bins') + ')'] = 1;
     return r;
   }
@@ -13803,6 +13805,8 @@ function mtmCfg(key) {
   switch (key) {
     case 'base': return { s: BASE, ref: () => baseRefresh(), depth: false, wLim: [100, 1500], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => baseWidths().map(i => +i.w) };
     case 'sink': return { s: SINK, ref: () => sinkRefresh(), depth: false, wLim: [100, 1500], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => SINK_WIDTHS };
+    case 'bin': return { s: BIN, ref: () => binRefresh(), full: true, wLim: [150, 1200], dLim: [300, 800], dStd: [570], widths: () => BIN_WIDTHS };   // pull-outs MTM (user, 17 Dec 2026)
+    case 'spo': return { s: SPO, ref: () => spoRefresh(), full: true, wLim: [100, 600], dLim: [300, 800], dStd: [570], widths: () => SPO_WIDTHS };
     case 'dl': return { s: DL, ref: () => dlRefresh(), depth: false, wLim: [100, 1500], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => DL_WIDTHS };
     case 'corner': return { s: CORNER, ref: () => cornerRefresh(), depth: false, wLim: [500, 1800], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => CORNER_WIDTHS, afterW: () => { CORNER.dws = null; CORNER.door = cornerDoor(); } };
     case 'wall': case 'wallg': return { full: true, hLim: [200, 1300], hStd: h => mtmNearest(WALL_HEIGHTS, h), s: WALLS[wallKey], pre: () => { WK = wallKey; }, ref: () => { WK = wallKey; wallRefresh(); }, depth: false, wLim: [100, 1500], dLim: [200, 600], dStd: [300, 600], heightNote: 'one of the three wall heights (575, 720 or 900), picked above', widths: () => WALL_WIDTHS, after: () => { WK = wallKey; wallClamp(); } };
@@ -13860,6 +13864,21 @@ CH.mtmSize = t => {
   if (c.after) c.after();
   c.ref();
 };
+/* All Bases filter (user, 17 Dec 2026): buttons along the top show one group of base units at a time */
+const BASE_GROUPS = [
+  ['all', 'All bases', null],
+  ['base', 'Bases', () => baseCard() + mtmCard()],
+  ['sink', 'Sink bases', () => sinkCard() + belCard()],
+  ['dl', 'Drawerline', () => dlCard()],
+  ['dp', 'Drawer packs', () => DP_TYPES.map(t => dpCard(t.id)).join('')],
+  ['po', 'Pull-outs', () => binCard() + spoCard()],
+  ['corner', 'Corners', () => cornerCard() + lshCard()],
+  ['other', 'Oven, wine & end', () => ovenCard() + wineCard() + crvCard()]
+];
+const baseFilterNow = () => BASE_GROUPS.some(g => g[0] === UI.baseFilter) ? UI.baseFilter : 'all';
+const baseFilterBar = () => `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:16px" role="tablist" aria-label="Show base units">${BASE_GROUPS.map(([k, label]) => `<button class="btn ${baseFilterNow() === k ? 'btn-primary' : 'btn-secondary'} btn-sm" role="tab" aria-selected="${baseFilterNow() === k}" data-act="baseFilter" data-v="${k}">${label}</button>`).join('')}</div>`;
+const baseFilterCards = () => { const f = baseFilterNow(); return BASE_GROUPS.filter(g => g[2] && (f === 'all' || g[0] === f)).map(g => g[2]()).join(''); };
+A.baseFilter = t => { UI.baseFilter = t.dataset.v; const y = window.scrollY; render(); window.scrollTo(0, y); };
 function cOrders() {
   if (/details$/.test(UI.orderCat || '') && !cOrders.inner) { cOrders.inner = true; try { return withDoorsView(cOrders()); } finally { cOrders.inner = false; } }   // More Details: add the cabinet with its doors closed, in the doors chosen
   if (UI.orderCat === 'drawerdetails') return dpDetails();
@@ -13908,7 +13927,8 @@ function cOrders() {
   if (UI.orderCat === 'bases') return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Kitchen</button>
   <div class="page-head"><div><h1>All Bases</h1><p>Choose a width, then the door hand or drawer type.</p></div></div>
   <div style="margin-bottom:16px">${ocSelect()}</div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start">${baseCard()}${sinkCard()}${dlCard()}${binCard()}${spoCard()}${mtmCard()}${belCard()}${wineCard()}${crvCard()}${ovenCard()}${DP_TYPES.map(t => dpCard(t.id)).join('')}${cornerCard()}${lshCard()}</div>`;
+  ${baseFilterBar()}
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start">${baseFilterCards()}</div>`;
   if (UI.orderCat === 'walls') return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Kitchen</button>
   <div class="page-head"><div><h1>All Wall Units</h1><p>Choose a width, then the door hand and options.</p></div></div>
   <div style="margin-bottom:16px">${ocSelect()}</div>

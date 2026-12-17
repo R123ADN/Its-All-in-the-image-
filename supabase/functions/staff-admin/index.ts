@@ -21,8 +21,11 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'Use POST' }, 405);
   try {
     // the private key Supabase gives every function: the classic service_role key, or on newer projects the secret key
-    let serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
-    if (!serviceKey) { const raw = Deno.env.get('SUPABASE_SECRET_KEYS') || Deno.env.get('SUPABASE_SECRET_KEY') || ''; try { const j = JSON.parse(raw); serviceKey = typeof j === 'string' ? j : (j.default || Object.values(j)[0] || '') as string; } catch { serviceKey = raw; } }
+    // newer projects: prefer the new secret key (the legacy service_role key may be switched off)
+    let serviceKey = '';
+    const raw = Deno.env.get('SUPABASE_SECRET_KEYS') || Deno.env.get('SUPABASE_SECRET_KEY') || '';
+    if (raw) { try { const j = JSON.parse(raw); serviceKey = typeof j === 'string' ? j : (j.default || Object.values(j)[0] || '') as string; } catch { serviceKey = raw; } }
+    if (!serviceKey) serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
     if (!serviceKey) return json({ error: 'The function has no service key. Check Edge Functions > Secrets in Supabase.' }, 500);
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
@@ -30,8 +33,10 @@ Deno.serve(async (req) => {
     const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
     const { data: who, error: whoErr } = await admin.auth.getUser(token);
     if (whoErr || !who?.user) return json({ error: 'Please sign in again.' }, 401);
-    const { data: me } = await admin.from('staff').select('id, role, active').eq('auth_uid', who.user.id).maybeSingle();
-    if (!me || !me.active || me.role !== 'Super Admin') return json({ error: 'Only a Super Admin can manage staff logins.' }, 403);
+    const { data: me, error: meErr } = await admin.from('staff').select('id, role, active').eq('auth_uid', who.user.id).maybeSingle();
+    if (meErr) return json({ error: 'The function could not read the staff list (' + meErr.message + '). Check its service key in Supabase.' }, 500);
+    if (!me) return json({ error: 'Your login (' + (who.user.email || '') + ') is not in the staff list.' }, 403);
+    if (!me.active || String(me.role).trim() !== 'Super Admin') return json({ error: 'Only a Super Admin can manage staff logins (your role: ' + me.role + (me.active ? '' : ', access turned off') + ').' }, 403);
 
     const b = await req.json().catch(() => ({}));
 

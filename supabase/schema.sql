@@ -253,6 +253,12 @@ grant execute on function public.is_staff(), public.my_customer_id(), public.my_
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on public.customers, public.quotes, public.orders, public.notifications, public.shared, public.staff_only to authenticated;
 grant select, update on public.staff to authenticated;
+-- the server functions (staff-admin) use the service role: give it full access to these tables too
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
 revoke all on public.customers, public.quotes, public.orders, public.notifications, public.shared, public.staff_only, public.staff from anon;
 
 -- ---------- Row Level Security ----------
