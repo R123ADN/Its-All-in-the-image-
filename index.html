@@ -9664,10 +9664,12 @@ function baseArt(w, d, h, hinge, vd, opts) {
     });
   }
   if (o.lightGroove) {                                     /* LED lighting groove (user, 17 Dec 2026): under the base panel of a wall unit, or inside under the top of a glass wall unit */
-    const top = o.lightGroove === 'top', gy = top ? y1 - T - 1 : y0 - 1, gz = d / 2, gl = '#f6c445';
-    const dn = top ? -Math.min(260, (y1 - y0) * 0.45) : -120;
-    out.push(`<polygon points="${[P(T + 20, gy, gz), P(w - T - 20, gy, gz), P(w - T - 50, gy + dn, gz), P(T + 50, gy + dn, gz)].map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ')}" fill="${gl}" opacity="0.18"/>`);
-    ln(P(T + 10, gy, gz), P(w - T - 10, gy, gz), gl, 5);
+    (o.lightGroove === 'both' ? ['top', 'base'] : [o.lightGroove]).forEach(pos => {   /* 'both' = glass wall unit: inside the top and under the base */
+      const top = pos === 'top', gy = top ? y1 - T - 1 : y0 - 1, gz = d / 2, gl = '#f6c445';
+      const dn = top ? -Math.min(260, (y1 - y0) * 0.45) : -120;
+      out.push(`<polygon points="${[P(T + 20, gy, gz), P(w - T - 20, gy, gz), P(w - T - 50, gy + dn, gz), P(T + 50, gy + dn, gz)].map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ')}" fill="${gl}" opacity="0.18"/>`);
+      ln(P(T + 10, gy, gz), P(w - T - 10, gy, gz), gl, 5);
+    });
   }
   if (o.dims) {                                            // technical drawing: overall width, height and depth
     const ink = '#3b4a52', fs = 34, off = 70;
@@ -11431,9 +11433,17 @@ const wallShelves = () => WALL.shelves != null ? WALL.shelves : WALL_SHELVES[WAL
 const wallCode = () => (WK === 'g' ? WALL_GPREFIX : WALL_PREFIX)[WALL.h] + WALL.w + (WALL.d >= 330 ? Math.round(WALL.d / 10) + 'D' : '') + mtmTag(WK === 'g' ? 'wallg' : 'wall');
 const wallPair = () => WALL.w > 600 || hingeSide(WALL.hinge, WALL.w) === 'both', wallPost = () => WALL.w > 700;
 const wallHangers = () => WALL.v >= 20;                       // a void under 20 leaves no room for wall hangers
-const wallArt = extra => { wallClamp(); return baseArt(WALL.w, WALL.d, WALL.h, hArt(hingeSide(WALL.hinge, WALL.w)), WALL.v, Object.assign({ noLegs: true, fullTop: true, pair: wallPair(), shelfN: wallShelves(), flatPost: true, golaWall: WALL.gola, glass: WK === 'g', lightGroove: WALL.light ? (WK === 'g' ? 'top' : 'base') : null }, extra)); };
+const wallArt = extra => { wallClamp(); return baseArt(WALL.w, WALL.d, WALL.h, hArt(hingeSide(WALL.hinge, WALL.w)), WALL.v, Object.assign({ noLegs: true, fullTop: true, pair: wallPair(), shelfN: wallShelves(), flatPost: true, golaWall: WALL.gola, glass: WK === 'g', lightGroove: WALL.light ? (WK === 'g' ? 'both' : 'base') : null }, extra)); };
 const WALL_GROOVE = { w: 4, d: 10 };
-const wallLightTxt = () => WK === 'g' ? 'Lighting groove in the top panel (inside, on the underside) so the lights shine down on the glass shelves, ' + WALL_GROOVE.w + ' mm wide x ' + WALL_GROOVE.d + ' mm deep, in the middle of the depth' : 'Lighting groove on the underside of the base panel (outside), ' + WALL_GROOVE.w + ' mm wide x ' + WALL_GROOVE.d + ' mm deep, in the middle of the depth';
+const GROOVE_BASE_TXT = 'Lighting groove on the underside of the base panel (outside), ' + WALL_GROOVE.w + ' mm wide x ' + WALL_GROOVE.d + ' mm deep, in the middle of the depth';
+const wallLightTxt = () => WK === 'g' ? '2 x lighting grooves, ' + WALL_GROOVE.w + ' mm wide x ' + WALL_GROOVE.d + ' mm deep, in the middle of the depth: one in the top panel (inside) so the lights shine down on the glass shelves, and one on the underside of the base panel (outside)' : GROOVE_BASE_TXT;
+/* lighting groove on every other wall unit except the angle wall (user, 17 Dec 2026): base panel, underneath. The flag is saved on each unit's own state as .light */
+const GROOVE_ST = () => ({ cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, mwall: MW, blwall: BL, dresser: DRS, brg: BRG });
+const grooveOk = k => { const s = GROOVE_ST()[k]; return !!s && !(k === 'dresser' && s.base === false); };   /* a dresser without a base panel has nowhere for the groove */
+const grooveOn = k => grooveOk(k) && !!GROOVE_ST()[k].light;
+const grooveArt = k => grooveOn(k) ? 'base' : null;
+const grooveBox = k => !grooveOk(k) ? '' : `<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="grooveTog" data-k="${k}" ${grooveOn(k) ? 'checked' : ''}><span>Lighting groove (base panel, underneath)</span></label>${grooveOn(k) ? `<div class="muted" style="font-size:13px;line-height:1.5">${GROOVE_BASE_TXT}.</div>` : ''}`;
+CH.grooveTog = t => { const s = GROOVE_ST()[t.dataset.k]; if (!s) return; s.light = !!t.checked; const y = window.scrollY; render(); window.scrollTo(0, y); };
 const wallVoidNote = () => !wallHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : '';
 function wallPick(sel) {
   const opt = (act, v, text, on) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${text}</button>`;
@@ -11447,7 +11457,7 @@ function wallPick(sel) {
     ${WK === 'g' ? `<div class="row" style="gap:10px;flex-wrap:wrap"><label class="field" style="flex:1;min-width:110px"><span class="lbl">Glass shelves (usual for ${WALL.h}: ${WALL_SHELVES[WALL.h]})</span><input class="input" type="number" min="0" max="8" step="1" value="${wallShelves()}" data-chg="${WP()}Dim" data-k="shelves"></label></div>` : ''}
     ${wallVoidNote()}
     <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="${WP()}Gola"${WALL.gola ? 'checked' : ''}><span>Gola (base set back ${GOLA_WALL_SB}mm)</span></label>
-    <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="wallLight" data-g="${WK === 'g' ? 1 : 0}" ${WALL.light ? 'checked' : ''}><span>Lighting groove ${WK === 'g' ? '(top panel, inside)' : '(base panel, underneath)'}</span></label>
+    <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="wallLight" data-g="${WK === 'g' ? 1 : 0}" ${WALL.light ? 'checked' : ''}><span>Lighting groove ${WK === 'g' ? '(top panel inside + base panel underneath)' : '(base panel, underneath)'}</span></label>
     ${WALL.light ? `<div class="muted" style="font-size:13px;line-height:1.5">${wallLightTxt()}.</div>` : ''}`;
 }
 function wallCard(g) {
@@ -11524,7 +11534,7 @@ const cwBlank = () => Math.round((CW.w - cwDoor() - CORNER_T) * 10) / 10;
 const cwBlankH = () => Math.round((CW.h - 2 * CORNER_T) * 10) / 10;                     // the blank stands between the top and bottom panels
 const cwCode = () => WALL_PREFIX[CW.h] + CW.w + (CW.side === 'right' ? 'RB' : 'LB') + mtmTag('cwall');
 const cwClamp = () => { CW.d = Math.min(600, Math.max(CW.mtm ? 200 : 300, CW.d)); CW.v = Math.min(Math.min(100, CW.d - 150), Math.max(0, CW.v)); CW.door = cwDoor(); };
-const cwArt = extra => { cwClamp(); return baseArt(CW.w, CW.d, CW.h, 'left', CW.v, Object.assign({ noLegs: true, fullTop: true, shelfN: WALL_SHELVES[CW.h], blank: { side: CW.side, w: cwBlank(), inside: true, door: cwDoor() } }, extra)); };
+const cwArt = extra => { cwClamp(); return baseArt(CW.w, CW.d, CW.h, 'left', CW.v, Object.assign({ noLegs: true, fullTop: true, shelfN: WALL_SHELVES[CW.h], blank: { side: CW.side, w: cwBlank(), inside: true, door: cwDoor() }, lightGroove: grooveArt('cwall') }, extra)); };
 function cwPick(sel) {
   const btn = (act, v, text, on) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${text}</button>`;
   const num = (k, label, v) => `<label class="field" style="flex:1;min-width:110px"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="1" value="${v}" data-chg="cwDim" data-k="${k}"></label>`;
@@ -11534,7 +11544,7 @@ function cwPick(sel) {
     <label class="field"><span class="lbl">Door size (mm)</span><input class="input" type="number" min="${CW_MIN_DOOR}" max="${cwDoorMax()}" step="1" value="${cwDoor()}" data-chg="cwDoor"></label>
     <div class="muted">Blank size: <b>${cwBlank()} x ${cwBlankH()} mm</b> (${CW.w} - ${cwDoor()} - 18.2 wide, ${CW.h} - 36.4 high)</div>
     
-    ${CW.v < 20 ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}`;
+    ${CW.v < 20 ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('cwall')}`;
 }
 function cwCard() {
   cwClamp();
@@ -11608,7 +11618,7 @@ function lwPick(sel) {
     <div class="muted" style="font-size:13px;line-height:1.5">Door sizes: right hand door <b>${dr.rh} x ${dr.h} mm</b>, left hand door <b>${dr.lh} x ${dr.h} mm</b>.</div>
     <div class="muted">Hinges:</div><div class="row" style="gap:6px">${btn('lwHinge', '155', '155 hinges', LW.hinge === '155')}${btn('lwHinge', 'bifold', 'Bifold hinges', LW.hinge === 'bifold')}</div>
     ${LW.hinge === 'bifold' ? `<div class="muted">Hand:</div><div class="row" style="gap:6px">${btn('lwHand', 'left', 'Left hand', LW.hand === 'left')}${btn('lwHand', 'right', 'Right hand', LW.hand === 'right')}</div>` : ''}
-    ${!lwHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}`;
+    ${!lwHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('lwall')}`;
 }
 function lwCard() {
   lwClamp();
@@ -11719,7 +11729,7 @@ function dwPick(sel) {
     <div class="muted">Hinge:</div><div class="row" style="gap:6px;flex-wrap:wrap">${btn('dwHand', 'left', 'Left hinge', DW.hand === 'left')}${btn('dwHand', 'right', 'Right hinge', DW.hand === 'right')}</div>
     <label class="field"><span class="lbl">Void (mm)</span><input class="input" type="number" min="0" max="100" step="1" value="${DW.v}" data-chg="dwVoid"></label>
     <div class="muted" style="font-size:13px;line-height:1.5">Door size: <b>${dd.h} x ${dd.w} mm</b> (diagonal ${Math.round(dwDiag())} less 28.3 wide, height less 5).</div>
-    ${!dwHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}`;
+    ${!dwHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('dwall')}`;
 }
 function dwCard() {
   dwClamp();
@@ -11778,14 +11788,14 @@ const wwRows = () => wwX() ? Math.max(1, Math.round((WWINE.h - 36) / 342)) : Mat
 const wwCode = () => WALL_PREFIX[WWINE.h] + (wwX() ? 'WRX' : 'WR') + WWINE.w;
 const wwHangers = () => WWINE.v >= 20;
 const wwRackTxt = () => wwX() ? wwRows() * wwCols() + ' X cell' + (wwRows() * wwCols() > 1 ? 's' : '') + ' (' + wwRows() + ' high x ' + wwCols() + ' across)' : wwRows() + ' rows x ' + wwCols() + ' column' + (wwCols() > 1 ? 's' : '') + ' of bottle slots';
-const wwArt = extra => { wwClamp(); return baseArt(WWINE.w, WWINE.d, WWINE.h, 'left', WWINE.v, Object.assign({ noLegs: true, doors: false, fullTop: true, wine: { cols: wwCols(), x: wwX(), rows: wwRows() } }, extra)); };
+const wwArt = extra => { wwClamp(); return baseArt(WWINE.w, WWINE.d, WWINE.h, 'left', WWINE.v, Object.assign({ noLegs: true, doors: false, fullTop: true, wine: { cols: wwCols(), x: wwX(), rows: wwRows() }, lightGroove: grooveArt('wwine') }, extra)); };
 function wwPick(sel) {
   const btn = (act, v, text, on) => `<button class="btn btn-secondary btn-sm" style="width:100%;min-width:0;padding:0 6px;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${text}</button>`;
   return `<div class="muted">Type:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('wwType', 'slot', 'Bottle slots', !wwX())}${btn('wwType', 'x', 'X wine rack', wwX())}</div>
     <div class="muted">Height:</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${WALL_HEIGHTS.map(h => btn('wwH', h, h + ' high', WWINE.h === h)).join('')}</div>
     <div class="row" style="gap:10px"><label class="field" style="flex:1"><span class="lbl">Width (mm)</span><input class="input" type="number" min="${WWINE_LIM.w[0]}" max="${WWINE_LIM.w[1]}" step="1" value="${WWINE.w}" data-chg="wwDim" data-k="w"></label><label class="field" style="flex:1"><span class="lbl">Void (mm)</span><input class="input" type="number" min="0" max="100" step="1" value="${WWINE.v}" data-chg="wwDim" data-k="v"></label></div>
     <div class="muted" style="font-size:13px;line-height:1.5">Rack: <b>${wwRackTxt()}</b>. Depth ${WWINE.d}.</div>
-    ${!wwHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}`;
+    ${!wwHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('wwine')}`;
 }
 function wwCard() {
   wwClamp();
@@ -11900,7 +11910,7 @@ const mwFrontSize = () => (600 - 4) + ' x ' + mwFrontH() + ' mm';
 const mwCode = () => WALL_PREFIX[MW.h] + '600MICRO' + (MW.d === 330 ? '33' : '');
 const mwHangers = () => MW.v >= 20;
 const mwAbove = () => Math.round((MW.h - 3 * MW_PANEL - MW.open) * 10) / 10;                 // clear space above the shelf, up to the top panel
-const mwArt = extra => { mwClamp(); return baseArt(600, MW.d, MW.h, 'left', MW.v, Object.assign({ noLegs: true, fullTop: true, doors: false, shelfAt: 18 + MW.open + 18, backFrom: 18 + MW.open + 18, mwFront: { kind: mwKind(), yb: MW.h - 5 - mwFrontH(), side: MW.hand } }, extra)); };       // no back below the shelf: the microwave stands in the open
+const mwArt = extra => { mwClamp(); return baseArt(600, MW.d, MW.h, 'left', MW.v, Object.assign({ noLegs: true, fullTop: true, doors: false, shelfAt: 18 + MW.open + 18, backFrom: 18 + MW.open + 18, mwFront: { kind: mwKind(), yb: MW.h - 5 - mwFrontH(), side: MW.hand }, lightGroove: grooveArt('mwall') }, extra)); };       // no back below the shelf: the microwave stands in the open
 function mwPick(sel) {
   const btn = (act, val, text, on) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 auto;min-width:max-content;padding:0 10px;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${val}">${on ? '&#9745;' : '&#9744;'} ${text}</button>`;
   const num = (k, label, lo, hi) => `<label class="field" style="flex:1;min-width:110px"><span class="lbl">${label}</span><input class="input" type="number" min="${lo}" max="${hi}" step="1" value="${MW[k]}" data-chg="mwDim" data-k="${k}"></label>`;
@@ -11909,7 +11919,7 @@ function mwPick(sel) {
     <div class="row" style="gap:10px;flex-wrap:wrap">${num('v', 'Void (mm)', 0, 100)}</div>
     ${MW.h === 900 ? `<div class="muted">Door hinge:</div><div class="row" style="gap:6px;flex-wrap:wrap">${btn('mwHand', 'left', 'Left hinge', MW.hand === 'left')}${btn('mwHand', 'right', 'Right hinge', MW.hand === 'right')}</div>` : ''}
     <div class="muted" style="font-size:13px;line-height:1.5">Microwave opening (internal gap) <b>${MW.open} mm</b>, no back behind it. Above the shelf: <b>${mwFrontText().toLowerCase()} ${mwFrontSize()}</b>${mwKind() === 'tophung' ? ', with a gas stay' : ''}.</div>
-    ${!mwHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}`;
+    ${!mwHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('mwall')}`;
 }
 function mwCard() {
   mwClamp();
@@ -11961,12 +11971,12 @@ const BL = { hinge: 'left', d: 400 };
 const BL_W = 600, BL_H = 900, BL_D_MIN = 400, BL_D_MAX = 600;                           // 600 wide and 900 high are fixed; the depth starts at 400 and can be made deeper
 const blClamp = () => { BL.d = Math.min(BL_D_MAX, Math.max(BL_D_MIN, BL.d)); };
 const blCode = () => 'WT600BOILER' + (BL.d > BL_D_MIN ? Math.round(BL.d / 10) + 'D' : '');   // 400 deep is WT600BOILER; deeper gets the depth in cm and D, like the other wall units
-const blArt = extra => (blClamp(), baseArt(BL_W, BL.d, BL_H, hArt(hingeSide(BL.hinge, BL_W)), 0, Object.assign({ noLegs: true, fullTop: true, noBack: true, noShelf: true, doors: false }, extra)));
+const blArt = extra => (blClamp(), baseArt(BL_W, BL.d, BL_H, hArt(hingeSide(BL.hinge, BL_W)), 0, Object.assign({ noLegs: true, fullTop: true, noBack: true, noShelf: true, doors: false, lightGroove: grooveArt('blwall') }, extra)));
 const blFittings = () => '8 x MP, 8 x WD';
 function blPick(sel) {
   const btn = (act, val, text, on) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 auto;min-width:max-content;padding:0 10px;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${val}">${on ? '&#9745;' : '&#9744;'} ${text}</button>`;
   return `<label class="field"><span class="lbl">Depth (mm, from ${BL_D_MIN})</span><input class="input" type="number" min="${BL_D_MIN}" max="${BL_D_MAX}" step="1" value="${BL.d}" data-chg="blDepth"></label>
-    <div class="muted" style="font-size:13px;line-height:1.5">No back. Supplied flat pack with <b>${blFittings()}</b>, 2 x wall hangers and 2 x wall plates.</div>`;
+    <div class="muted" style="font-size:13px;line-height:1.5">No back. Supplied flat pack with <b>${blFittings()}</b>, 2 x wall hangers and 2 x wall plates.</div>${grooveBox('blwall')}`;
 }
 function blCard() {
   const chip = (k, v) => `<span style="flex:1;text-align:center;padding:10px 4px;border-radius:6px;background:var(--surface-2,#2a2f2d);font-weight:700">${k} ${v}</span>`;
@@ -12050,7 +12060,7 @@ const drsArt = extra => {
   drsClamp();
   const z = drsRows() ? drsZone() + 2.5 : null;                                              // the top of the drawer fronts: the door starts 3 above it, the first shelf 18 above it
   return baseArt(DRS.w, DRS.d, DRS.h, hArt(DRS.hinge), DRS.v, Object.assign({ noLegs: true, fullTop: true, noFloor: DRS.base === false, pair: drsPair(), noPost: true, shelfN: drsShelves(), glassShelves: DRS.glass,
-    bottomDrawers: drsRows() ? { rows: drsRows(), cols: drsCols(), fh: DRS.fh, ah: drwAh('Antaro', DRS.dh, false) } : null, doorFrom: z, fixedShelfAt: z != null ? z + 5 + 18 : null, shelfFrom: z != null ? z + 5 + 18 : null }, extra));
+    bottomDrawers: drsRows() ? { rows: drsRows(), cols: drsCols(), fh: DRS.fh, ah: drwAh('Antaro', DRS.dh, false) } : null, doorFrom: z, fixedShelfAt: z != null ? z + 5 + 18 : null, shelfFrom: z != null ? z + 5 + 18 : null, lightGroove: grooveArt('dresser') }, extra));
 };
 function drsPick(sel) {
   drsSync();
@@ -12067,7 +12077,7 @@ function drsPick(sel) {
     ${drsPair() ? `<p class="muted" style="margin:0">Over 600mm wide, so it takes a pair of full height doors (no centre post).</p>`
       : `<div class="muted">Hinge:</div><div class="row" style="gap:6px;flex-wrap:wrap">${btn('drsHinge', 'left', 'Left hinge', DRS.hinge === 'left')}${btn('drsHinge', 'right', 'Right hinge', DRS.hinge === 'right')}</div>`}
     <label class="field"><span class="lbl">Void (mm)</span><input class="input" type="number" min="0" max="100" step="1" value="${DRS.v}" data-chg="drsDim" data-k="v"></label>
-    ${!drsHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}`;
+    ${!drsHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('dresser')}`;
 }
 function drsCard() {
   drsClamp(); drsSync();
@@ -12138,14 +12148,14 @@ const brgClamp = () => { BRG.v = Math.min(100, Math.max(0, BRG.v)); if (BRG.d !=
 const brgCode = () => 'BUS' + BRG.w + (brgGas() ? '33D' : 'HKT');
 const brgHangers = () => BRG.v >= 20;
 const brgDoor = () => ({ w: BRG.w - 4, h: BRG_H - 5 });
-const brgArt = extra => { brgClamp(); return baseArt(BRG.w, BRG.d, BRG_H, 'left', BRG.v, Object.assign({ noLegs: true, fullTop: true, doors: false, noShelf: true, pair: BRG.w > 600, noPost: true, mwFront: { kind: 'tophung', yb: 0 } }, extra)); };
+const brgArt = extra => { brgClamp(); return baseArt(BRG.w, BRG.d, BRG_H, 'left', BRG.v, Object.assign({ noLegs: true, fullTop: true, doors: false, noShelf: true, pair: BRG.w > 600, noPost: true, mwFront: { kind: 'tophung', yb: 0 }, lightGroove: grooveArt('brg') }, extra)); };
 function brgPick(sel) {
   const btn = (act, val, text, on) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 auto;min-width:max-content;padding:0 10px;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${val}">${on ? '&#9745;' : '&#9744;'} ${text}</button>`;
   return `<div class="muted">Width:</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${BRG_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x === BRG.w)}" data-act="brgW" data-w="${x}">${x}</button>`).join('')}</div>
     <div class="muted">Lift up:</div><div class="row" style="gap:6px;flex-wrap:wrap">${BRG_TYPES.map(t => btn('brgType', t.d, t.label + ', ' + t.sub, BRG.d === t.d)).join('')}</div>
     <label class="field"><span class="lbl">Void (mm)</span><input class="input" type="number" min="0" max="100" step="1" value="${BRG.v}" data-chg="brgVoid"></label>
     <div class="muted" style="font-size:13px;line-height:1.5">Flap door <b>${brgDoor().w} x ${brgDoor().h} mm</b>, ${brgGas() ? 'on 2 gas stays' : 'on an HK Top lift-up fitting'}.</div>
-    ${!brgHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}`;
+    ${!brgHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('brg')}`;
 }
 function brgCard() {
   brgClamp();
@@ -12716,6 +12726,7 @@ function bkLine(key) {
   if (DRW_UNITS[key]) drwUSync(key);
   { const st = ({ base: BASE, sink: SINK, dl: DL, bin: BIN, spo: SPO, bel: BEL, wine: WINE, crv: CRV, oven: OVEN, ff: FF, ohl: OHL, lc: LC, pan: PAN, spt: SPT, lpl: LPL, tlr: TLR, ldy: LDY, bro: BRO, dlw: DLW, dlr: DLR, mtm: MTM, corner: CORNER, lsh: LSH, robe: ROBE, dresser: DRS, mwall: MW, blwall: BL, brg: BRG, cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, awall: AW, wall: WALLS.w, wallg: WALLS.g })[key] || (key.slice(0, 3) === 'dp:' ? DPK[key.slice(3)] : null); l.spec = { k: key, s: JSON.parse(JSON.stringify(st || {})) }; const ee = ocEdge(); l.edgeType = ocEdgeType(); l.edgeColour = ee ? ee.name + ' · ' + ee.code : 'As cabinet colour'; }
   if (GOLA_KEYS.includes(key) && (noState(key) || {}).gola) l.opt += ', Gola J profile cut-out ' + GOLA_CUT.d + ' x ' + GOLA_CUT.h + ' mm';
+  if (grooveOn(key)) l.opt += ', ' + GROOVE_BASE_TXT;
   if (!l.h) { if (['base', 'sink', 'dl', 'bin', 'spo', 'wine', 'crv', 'oven', 'corner', 'lsh'].includes(key) || key.slice(0, 3) === 'dp:') l.h = bh(noState(key)); else if (key === 'bel') l.h = BEL.h; }
   if (DRW_UNITS[key]) { try { const r = poUnit(l); if (r && r.drw && r.drw.length) { const g = {}; r.drw.forEach(x => { const n = dpDrawerName(x); g[n] = (g[n] || 0) + 1; }); l.opt += ', ' + Object.entries(g).map(([n, c]) => c + ' x ' + n).join(', '); } if (r && r.ct) l.opt += ', ' + ctText(r.ct); } catch (e) { } }   // the drawer boxes the customer picked
   { const mk = key === 'robe' ? null : key, mc = mk && mtmCfg(mk); if (mc && mc.s.mtm) l.opt = 'MTM cabinet (made to measure), ' + l.w + ' wide x ' + (mtmFull(mc) ? bh(mc.s) + ' high x ' : '') + l.d + ' deep' + (mtmFull(mc) ? ', void ' + (l.v || 0) : '') + ', ' + l.opt; }
@@ -13101,7 +13112,12 @@ function poCarcase(o) {
   return { parts, f, glass, faces, approx: !!o.approx, note: o.note || '' };
 }
 function poWith(obj, snap, fn) { return fn(); }                                   // (the snapshot is read directly; no global state is touched)
-function poUnit(u) {
+function poUnit(u) {                                            /* the lighting groove on the other wall units is marked on every base panel piece */
+  const r = poUnit0(u), sp = u && u.spec;
+  if (r && sp && sp.s && sp.s.light && GROOVE_ST()[sp.k] && !(sp.k === 'dresser' && sp.s.base === false)) (r.parts || []).forEach(x => { if (/^Base panel/i.test(x.name)) x.name += ' (lighting groove 4 x 10, underneath, centred on depth)'; });
+  return r;
+}
+function poUnit0(u) {
   const sp = u.spec; if (!sp || !sp.k) return null;
   const T = PO_T, fe = u.edgeType === '0.8mm' ? 0.8 : 2, s = sp.s || {}, k = sp.k, w = u.w, d = u.d, v = u.v == null ? 0 : u.v, H = u.h || BASE_H;
   const doorSet = (dw, dh, pair) => pair ? [[Math.floor((dw - 7) / 2), dh - 5], [Math.floor((dw - 7) / 2), dh - 5]] : [[dw - 4, dh - 5]];
@@ -13280,7 +13296,7 @@ function poUnit(u) {
     const g = k === 'wallg', sh = s.shelves != null ? s.shelves : WALL_SHELVES[s.h || H], pair = w > 600 || hingeSide(s.hinge, w) === 'both';
     const dd = doorSet(w, H, pair);
     const r = wallBase({ shelves: sh, glassShelves: g, doors: g ? [] : dd, glassDoors: g ? dd : [], posts: w > 700 ? 1 : 0, postLen: H - 2 * T });
-    if (s.light) { const pn = g ? /^Top/i : /^Base panel/i, pt = r.parts.find(x => pn.test(x.name)); if (pt) pt.name += g ? ' (lighting groove 4 x 10, inside, centred on depth)' : ' (lighting groove 4 x 10, underneath, centred on depth)'; }
+    if (s.light) { const bp = r.parts.find(x => /^Base panel/i.test(x.name)), tp = g && r.parts.find(x => /^Top/i.test(x.name)); if (bp) bp.name += ' (lighting groove 4 x 10, underneath, centred on depth)'; if (tp) tp.name += ' (lighting groove 4 x 10, inside, centred on depth)'; }
     return r;
   }
   if (k === 'cwall') {
