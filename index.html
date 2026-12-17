@@ -9231,8 +9231,8 @@ const CAB_ROOMS = [
 ];
 /* Kitchen > All Bases: one card per base-unit family, with a 3D picture that
    follows the chosen width and door hand. */
-const BASE = { w: 600, hinge: 'left', d: 570, v: 50, gola: false, mtm: false };
-const baseCode = w => (BASE.gola ? 'GBCHL' : 'BHL') + w + mtmTag('base');                // a Gola normal base takes the GBCHL prefix
+const BASE = { w: 600, hinge: 'left', d: 570, v: 50, gola: false, mtm: false, open: false };   /* open: an Open Base, no door and no hinges (user, 17 Dec 2026) */
+const baseCode = w => (BASE.gola && !BASE.open ? 'GBCHL' : 'BHL') + w + (BASE.open ? 'OB' : '') + mtmTag('base');                // a Gola normal base takes the GBCHL prefix
 const GOLA_WALL_SB = 22;                              // Gola wall unit: the base panel is set back 22 from the front
 const GOLA_C = { d: 27, h: 73 };                      // Gola C profile notch between two drawers of a drawer pack, mm
 const golaRows = (hs, yb, yt) => { const g = hs.length > 1 ? (yt - yb - hs.reduce((a, b) => a + b, 0)) / (hs.length - 1) : 0; let top = yt; return hs.map(h => { const r = { ytop: top, ybot: top - h }; top -= h + g; return r; }); };   // Gola drawer pack: fronts at their real heights, the left-over height shared between the gaps
@@ -9666,13 +9666,14 @@ function baseCard() {
   const num = (k, label, v) => `<label class="field" style="flex:1"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="1" value="${v}" data-chg="baseDim" data-k="${k}"></label>`;
   return `<article class="card card-pad stack" id="bc" style="max-width:420px">
     <div class="row" style="gap:8px">${chip('H', bh(BASE))}${chip('W', w)}${chip('D', BASE.d)}${chip('Void', BASE.v)}</div>
-    <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${baseArt(w, BASE.d, bh(BASE), hArt(hinge), BASE.v, Object.assign({ gola: BASE.gola }, hOpts(hinge)))}</div>
-    <div class="row"><div><h3 style="margin:0">Highline Base Unit</h3><span class="mono">${baseCode(w)}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="baseMore">More Details ${ic('chevR', 14)}</button></div>
+    <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${baseArt(w, BASE.d, bh(BASE), hArt(hinge), BASE.v, BASE.open ? { doors: false, noPost: true } : Object.assign({ gola: BASE.gola }, hOpts(hinge)))}</div>
+    <div class="row"><div><h3 style="margin:0">${BASE.open ? 'Open Base Unit' : 'Highline Base Unit'}</h3><span class="mono">${baseCode(w)}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="baseMore">More Details ${ic('chevR', 14)}</button></div>
     <div class="muted">Width:</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${list.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x.w === w)}" data-act="baseW" data-w="${x.w}">${x.w}</button>`).join('')}</div>
-    ${single ? `<div class="row" style="gap:8px">${hingeButtons('baseHinge', hinge, w, sel)}</div>` : '<p class="muted" style="margin:0">Over 600mm wide, so it takes a pair of doors and two centre posts (70 x 18mm).</p>'}
+    ${baseFrontPick(sel)}
+    ${BASE.open ? '<p class="muted" style="margin:0">Open base: no door, no hinges.</p>' : single ? `<div class="row" style="gap:8px">${hingeButtons('baseHinge', hinge, w, sel)}</div>` : '<p class="muted" style="margin:0">Over 600mm wide, so it takes a pair of doors and two centre posts (70 x 18mm).</p>'}
     
-    <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="baseGola" ${BASE.gola ? 'checked' : ''}><span>Gola (J profile cut-out)</span></label>
+    ${BASE.open ? '' : `<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="baseGola" ${BASE.gola ? 'checked' : ''}><span>Gola (J profile cut-out)</span></label>`}
     ${mtmBlock('base')}
     ${bkRow('base')}
   </article>`;
@@ -9683,34 +9684,35 @@ function baseCard() {
 function baseDetails() {
   const list = baseWidths(), it = list.find(i => i.w === BASE.w) || list.find(i => i.w === 600) || list[0];
   if (!it) return '';
-  const w = BASE.mtm ? BASE.w : +it.w, posts = w > 600, d = BASE.d;
+  const w = BASE.mtm ? BASE.w : +it.w, posts = w > 600 && !BASE.open, d = BASE.d;
   const row = (k, v) => `<div class="row" style="padding:12px 0;border-bottom:1px solid var(--line,#ffffff14)"><b style="flex:0 0 210px">${k}</b><span class="muted">${v}</span></div>`;
   const num = (k, label, v) => `<label class="field" style="flex:1"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="1" value="${v}" data-chg="baseDim" data-k="${k}"></label>`;
   const panel = (svg, hgt) => `<div style="height:${hgt}px;border-radius:12px;padding:10px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${svg}</div>`;
   return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} All Bases</button>
   <div class="two-col" style="align-items:start">
     <div class="stack">
-      ${panel(baseArt(w, d, bh(BASE), 'left', BASE.v, { doors: false, gola: BASE.gola }), 320)}
+      ${panel(baseArt(w, d, bh(BASE), 'left', BASE.v, { doors: false, noPost: BASE.open, gola: BASE.gola && !BASE.open }), 320)}
       <h3 style="margin:8px 0 0;letter-spacing:.08em">SPECIFICATION</h3>
       <div>${row('Cabinet code', baseCode(w))}${row('Width', w + ' mm')}${row('Height (with legs)', (bh(BASE) + 150) + ' mm')}${row('Height (without legs)', bh(BASE) + ' mm')}${row('Depth', d + ' mm')}${row('Void', BASE.v + ' mm')}${row('Leg height', '150 mm')}</div>
     </div>
     <div class="stack">
-      <h1 style="margin:0">${w}MM HIGHLINE BASE UNIT</h1>
+      <h1 style="margin:0">${w}MM ${BASE.open ? 'OPEN' : 'HIGHLINE'} BASE UNIT</h1>
       <span class="mono">${baseCode(w)}</span>
-      <p class="muted" style="margin:0">${w}mm wide Highline base unit.</p>
+      <p class="muted" style="margin:0">${w}mm wide ${BASE.open ? 'open base unit, no door' : 'Highline base unit'}.</p>
+      ${baseFrontPick(on => on ? 'border-bottom:3px solid var(--ink)' : '')}
       <div class="muted">Available widths:</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px">${list.map(x => `<button class="btn btn-secondary btn-sm" style="${x.w === w ? 'border-bottom:3px solid var(--ink)' : ''}" data-act="baseW" data-w="${x.w}">${x.w}</button>`).join('')}</div>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
-      <div>${row('CABINET', 'Code: ' + baseCode(w))}${row('HINGES', 'Quantity: ' + (posts || hingeSide(BASE.hinge, w) === 'both' ? 4 : 2) + ' x hinges')}${row('LEGS', 'Quantity: ' + legQty(w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + clipQty(w) + ' x plinth clips')}${row('CABINET COMPONENT', posts ?'Quantity: 2 x centre support post (70 x 18 mm)' : 'None')}${BASE.gola ? row('GOLA', 'J profile cut-out on the front of each side panel, ' + GOLA_CUT.d + ' mm deep x ' + GOLA_CUT.h + ' mm high') : ''}</div>
+      <div>${row('CABINET', 'Code: ' + baseCode(w))}${row('HINGES', BASE.open ? 'None, open base (no door)' : 'Quantity: ' + (posts || hingeSide(BASE.hinge, w) === 'both' ? 4 : 2) + ' x hinges')}${row('LEGS', 'Quantity: ' + legQty(w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + clipQty(w) + ' x plinth clips')}${row('CABINET COMPONENT', posts ?'Quantity: 2 x centre support post (70 x 18 mm)' : 'None')}${BASE.gola ? row('GOLA', 'J profile cut-out on the front of each side panel, ' + GOLA_CUT.d + ' mm deep x ' + GOLA_CUT.h + ' mm high') : ''}</div>
       ${ocDetail(it)}
       
-      <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="baseGola" ${BASE.gola ? 'checked' : ''}><span>Gola (J profile cut-out)</span></label>
+      ${BASE.open ? '' : `<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="baseGola" ${BASE.gola ? 'checked' : ''}><span>Gola (J profile cut-out)</span></label>`}
       ${mtmBlock('base')}
     ${bkRow('base')}
     </div>
   </div>
   <h3 style="margin:24px 0 8px;letter-spacing:.08em">TECHNICAL IMAGE</h3>
-  <div style="max-width:620px">${panel(baseArt(w, d, bh(BASE), 'left', BASE.v, { doors: false, dims: true, gola: BASE.gola }), 380)}</div>`;
+  <div style="max-width:620px">${panel(baseArt(w, d, bh(BASE), 'left', BASE.v, { doors: false, noPost: BASE.open, dims: true, gola: BASE.gola && !BASE.open }), 380)}</div>`;
 }
 /* Kitchen > All Bases: Single Sink Base Unit, 500 to 1200 wide, same card as the bases. */
 const SINK = { w: 600, hinge: 'left', d: 560, v: 50, rail: 'horizontal', liner: false, backOff: false, gola: false, mtm: false };
@@ -12560,7 +12562,7 @@ function bkLine(key) {
   if (key === 'base') {
     const it = baseWidths().find(i => i.w === BASE.w) || baseWidths()[0]; if (!it) return;
     const bw = BASE.mtm ? BASE.w : +it.w;
-    l = { name: 'Highline Base Unit', code: baseCode(bw), w: bw, d: BASE.d, v: BASE.v, opt: (bw <= 600 ? hingeText(BASE.hinge, bw) : 'Pair of doors') + (BASE.gola ? ', Gola J profile cut-out ' + GOLA_CUT.d + ' x ' + GOLA_CUT.h + ' mm' : '') };
+    l = { name: BASE.open ? 'Open Base Unit' : 'Highline Base Unit', code: baseCode(bw), w: bw, d: BASE.d, v: BASE.v, opt: BASE.open ? 'Open base, no door, no hinges, 1 shelf' : (bw <= 600 ? hingeText(BASE.hinge, bw) : 'Pair of doors') + (BASE.gola ? ', Gola J profile cut-out ' + GOLA_CUT.d + ' x ' + GOLA_CUT.h + ' mm' : '') };
   } else if (key === 'wall' || key === 'wallg') {
     WK = key === 'wallg' ? 'g' : 'w';
     wallClamp();
@@ -13047,6 +13049,7 @@ function poUnit(u) {
     r.parts.push({ name: 'Gable (Gola side, set back 20)', l: g.l, w: gw, q: n, ef: g.ef, er: g.l + 2 * gw }); return r;
   };
   const sup = (r, key, label) => { r.f.other[label] = (r.f.other[label] || 0) + 1; return r; };
+  if (k === 'base' && s.open) return C({ top: 'rail', back: true, shelves: 1, legs: true });   // open base: no door, no hinges, no centre posts
   if (k === 'base') return C({ top: 'rail', back: true, shelves: 1, doors: doorSet(w, H, pairBase), posts: w > 600 ? 2 : 0, postLen: H - T - 160, legs: true });
   if (k === 'sink') return C({ top: 'rail', rail: s.rail === 'vertical' ? 70 : 160, back: true, shelves: 1,      // a sink base always comes with a shelf
     doors: doorSet(w, H, pairBase), posts: w > 600 ? 2 : 0, postLen: H - T - 160, legs: true });
@@ -13902,9 +13905,28 @@ const BASE_GROUPS = [
   ['corner', 'Corners', () => cornerCard() + lshCard()],
   ['other', 'Oven, wine & end', () => ovenCard() + wineCard() + crvCard()]
 ];
-const baseFilterNow = () => BASE_GROUPS.some(g => g[0] === UI.baseFilter) ? UI.baseFilter : 'all';
-const baseFilterBar = () => `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:16px" role="tablist" aria-label="Show base units">${BASE_GROUPS.map(([k, label]) => `<button class="btn ${baseFilterNow() === k ? 'btn-primary' : 'btn-secondary'} btn-sm" role="tab" aria-selected="${baseFilterNow() === k}" data-act="baseFilter" data-v="${k}">${label}</button>`).join('')}</div>`;
-const baseFilterCards = () => { const f = baseFilterNow(); return BASE_GROUPS.filter(g => g[2] && (f === 'all' || g[0] === f)).map(g => g[2]()).join(''); };
+/* the same filter on All Wall Units and All Larders (user, 17 Dec 2026) */
+const WALL_GROUPS = [
+  ['all', 'All wall units', null],
+  ['wall', 'Wall units', () => wallCard(false) + wallCard(true)],
+  ['corner', 'Corners', () => cwCard() + lwCard() + dwCard()],
+  ['end', 'Angle & wine', () => awCard() + wwCard()],
+  ['appl', 'Microwave & boiler', () => mwCard() + blCard()],
+  ['other', 'Dresser & bridging', () => drsCard() + brgCard()]
+];
+const LARDER_GROUPS = [
+  ['all', 'All larders', null],
+  ['larder', 'Larders', () => tlrCard() + broCard() + ldyCard()],
+  ['appl', 'Fridge & oven', () => ffCard() + ohlCard()],
+  ['drawer', 'Pantry & pull-outs', () => panCard() + sptCard() + lplCard()],
+  ['corner', 'Corners', () => lcCard() + dlrCard() + dlwCard()]
+];
+const CAT_FILTERS = { base: BASE_GROUPS, wall: WALL_GROUPS, larder: LARDER_GROUPS };
+const catFilterNow = p => { const v = p === 'base' ? UI.baseFilter : (UI.catFilter || {})[p]; return CAT_FILTERS[p].some(g => g[0] === v) ? v : 'all'; };
+const catFilterBar = p => `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:16px" role="tablist" aria-label="Show cabinets">${CAT_FILTERS[p].map(([k, label]) => `<button class="btn ${catFilterNow(p) === k ? 'btn-primary' : 'btn-secondary'} btn-sm" role="tab" aria-selected="${catFilterNow(p) === k}" data-act="catFilter" data-p="${p}" data-v="${k}">${label}</button>`).join('')}</div>`;
+const catFilterCards = p => { const f = catFilterNow(p); return CAT_FILTERS[p].filter(g => g[2] && (f === 'all' || g[0] === f)).map(g => g[2]()).join(''); };
+const baseFilterBar = () => catFilterBar('base'), baseFilterCards = () => catFilterCards('base');
+A.catFilter = t => { if (t.dataset.p === 'base') UI.baseFilter = t.dataset.v; else (UI.catFilter = UI.catFilter || {})[t.dataset.p] = t.dataset.v; const y = window.scrollY; render(); window.scrollTo(0, y); };
 A.baseFilter = t => { UI.baseFilter = t.dataset.v; const y = window.scrollY; render(); window.scrollTo(0, y); };
 function cOrders() {
   if (/details$/.test(UI.orderCat || '') && !cOrders.inner) { cOrders.inner = true; try { return withDoorsView(cOrders()); } finally { cOrders.inner = false; } }   // More Details: add the cabinet with its doors closed, in the doors chosen
@@ -13959,11 +13981,13 @@ function cOrders() {
   if (UI.orderCat === 'walls') return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Kitchen</button>
   <div class="page-head"><div><h1>All Wall Units</h1><p>Choose a width, then the door hand and options.</p></div></div>
   <div style="margin-bottom:16px">${ocSelect()}</div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start">${wallCards() || `<div class="empty">${ic('layout', 22)}<p>Wall units will be added here.</p></div>`}</div>`;
+  ${catFilterBar('wall')}
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start">${catFilterCards('wall') || `<div class="empty">${ic('layout', 22)}<p>Wall units will be added here.</p></div>`}</div>`;
   if (UI.orderCat === 'larders') return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Kitchen</button>
   <div class="page-head"><div><h1>All Larders</h1><p>Choose a width, then the height and door hand.</p></div></div>
   <div style="margin-bottom:16px">${ocSelect()}</div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start">${tlrCard()}${broCard()}${ldyCard()}${ffCard()}${ohlCard()}${lcCard()}${panCard()}${sptCard()}${lplCard()}${dlrCard()}${dlwCard()}</div>`;
+  ${catFilterBar('larder')}
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start">${catFilterCards('larder')}</div>`;
   if (UI.orderCat === 'kitchen') return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Cabinets</button>
   <div class="page-head"><div><h1>Kitchen</h1><p>Choose a type of cabinet.</p></div></div>
   <div style="margin-bottom:16px">${ocSelect()}</div>
@@ -14004,6 +14028,8 @@ CH.dpHd = t => { DPK[t.dataset.id].hd = !!t.checked; dpRefresh(t.dataset.id); };
 CH.dpDim = t => { const s = DPK[t.dataset.id], k = t.dataset.k; let v = Math.round(+t.value); if (!isFinite(v)) v = s[k]; if (k === 'd') v = Math.min(800, Math.max(s.mtm ? 200 : 300, v)); else v = Math.min(Math.max(0, v), s.d - 200); s[k] = v; dpRefresh(t.dataset.id); };
 A.baseMore = () => { UI.orderCat = 'basedetails'; render(); window.scrollTo(0, 0); };
 A.baseW = t => { BASE.w = +t.dataset.w; baseRefresh(); };
+const baseFrontPick = sel => `<div class="muted">Front:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${[['door', 'With door', !BASE.open], ['open', 'Open base (no door)', BASE.open]].map(([v, txt, on]) => `<button class="btn btn-secondary btn-sm" style="width:100%;min-width:0;padding:0 6px;font-size:12px;white-space:nowrap;${sel(on)}" data-act="baseOpen" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${txt}</button>`).join('')}</div>`;
+A.baseOpen = t => { BASE.open = t.dataset.v === 'open'; baseRefresh(); };
 A.baseHinge = t => { BASE.hinge = t.dataset.h; baseRefresh(); };
 CH.baseGola = t => { BASE.gola = !!t.checked; baseRefresh(); };
 CH.baseDim = t => { const k = t.dataset.k; let v = Math.round(+t.value); if (!isFinite(v)) v = BASE[k]; if (k === 'd') v = Math.min(800, Math.max(BASE.mtm ? 200 : 300, v)); else v = Math.min(Math.max(0, v), BASE.d - 200); BASE[k] = v; baseRefresh(); };
