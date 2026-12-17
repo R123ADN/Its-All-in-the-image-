@@ -8132,7 +8132,7 @@ function seed() {
   const sampleQuote = quotes.find(q => q.number === 'CB-2026-00124');
   return {
     v: 3, sample: sampleQuote ? { cabColour: sampleQuote.cabColour, doorStyle: sampleQuote.doorStyle, doorColour: sampleQuote.doorColour, lines: sampleQuote.lines.map(l => ({ ...l, comment: '' })) } : null,
-    settings: { company: 'Its All In The Image Limited', phone: '0161 223 7159', email: 'hello@easycabbuilder.co.uk', address: 'Unit 7 A, B and C, Trans Pennine Trading Estate, Gorrells Way', city: 'Rochdale, Lancashire', postcode: 'OL11 2PX', vat: 20, delivery: 75, prefix: 'CB-2026-', nextNo: 1, leadWeeks: 3, orderPrefix: 'OR-2026-', nextOrderNo: 1 },
+    settings: { company: 'Its All In The Image Limited', phone: '0161 223 7159', email: 'queries@itsonlineportal.co.uk', address: 'Unit 7 A, B and C, Trans Pennine Trading Estate, Gorrells Way', city: 'Rochdale, Lancashire', postcode: 'OL11 2PX', vat: 20, delivery: 75, prefix: 'CB-2026-', nextNo: 1, leadWeeks: 3, orderPrefix: 'OR-2026-', nextOrderNo: 1 },
     rooms, categories, items, cabColours, doorColours, doorStyles, edgingColours: seedEdgings(), drawerTypes: seedDrawerTypes(), worktopColours: seedWorktops(), legTypes: seedLegs(), customers: [], users, roles, quotes: [], orders: [], notifications: [], discountHistory: []
   };
 }
@@ -9653,7 +9653,7 @@ function baseArt(w, d, h, hinge, vd, opts) {
     });
   }
   if (o.lightGroove) {                                     /* LED lighting groove (user, 17 Dec 2026): under the base panel of a wall unit, or inside under the top of a glass wall unit */
-    const top = o.lightGroove === 'top', gy = top ? y1 - T - 1 : y0 - 1, gz = d - 40, gl = '#f6c445';
+    const top = o.lightGroove === 'top', gy = top ? y1 - T - 1 : y0 - 1, gz = d / 2, gl = '#f6c445';
     const dn = top ? -Math.min(260, (y1 - y0) * 0.45) : -120;
     out.push(`<polygon points="${[P(T + 20, gy, gz), P(w - T - 20, gy, gz), P(w - T - 50, gy + dn, gz), P(T + 50, gy + dn, gz)].map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ')}" fill="${gl}" opacity="0.18"/>`);
     ln(P(T + 10, gy, gz), P(w - T - 10, gy, gz), gl, 5);
@@ -11422,7 +11422,7 @@ const wallPair = () => WALL.w > 600 || hingeSide(WALL.hinge, WALL.w) === 'both',
 const wallHangers = () => WALL.v >= 20;                       // a void under 20 leaves no room for wall hangers
 const wallArt = extra => { wallClamp(); return baseArt(WALL.w, WALL.d, WALL.h, hArt(hingeSide(WALL.hinge, WALL.w)), WALL.v, Object.assign({ noLegs: true, fullTop: true, pair: wallPair(), shelfN: wallShelves(), flatPost: true, golaWall: WALL.gola, glass: WK === 'g', lightGroove: WALL.light ? (WK === 'g' ? 'top' : 'base') : null }, extra)); };
 const WALL_GROOVE = { w: 4, d: 10 };
-const wallLightTxt = () => WK === 'g' ? 'Lighting groove in the top panel (inside, on the underside) so the lights shine down on the glass shelves, ' + WALL_GROOVE.w + ' mm wide x ' + WALL_GROOVE.d + ' mm deep' : 'Lighting groove on the underside of the base panel (outside), ' + WALL_GROOVE.w + ' mm wide x ' + WALL_GROOVE.d + ' mm deep';
+const wallLightTxt = () => WK === 'g' ? 'Lighting groove in the top panel (inside, on the underside) so the lights shine down on the glass shelves, ' + WALL_GROOVE.w + ' mm wide x ' + WALL_GROOVE.d + ' mm deep, in the middle of the depth' : 'Lighting groove on the underside of the base panel (outside), ' + WALL_GROOVE.w + ' mm wide x ' + WALL_GROOVE.d + ' mm deep, in the middle of the depth';
 const wallVoidNote = () => !wallHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : '';
 function wallPick(sel) {
   const opt = (act, v, text, on) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${text}</button>`;
@@ -13269,7 +13269,7 @@ function poUnit(u) {
     const g = k === 'wallg', sh = s.shelves != null ? s.shelves : WALL_SHELVES[s.h || H], pair = w > 600 || hingeSide(s.hinge, w) === 'both';
     const dd = doorSet(w, H, pair);
     const r = wallBase({ shelves: sh, glassShelves: g, doors: g ? [] : dd, glassDoors: g ? dd : [], posts: w > 700 ? 1 : 0, postLen: H - 2 * T });
-    if (s.light) { const pn = g ? /^Top/i : /^Base panel/i, pt = r.parts.find(x => pn.test(x.name)); if (pt) pt.name += g ? ' (lighting groove 4 x 10, inside)' : ' (lighting groove 4 x 10, underneath)'; }
+    if (s.light) { const pn = g ? /^Top/i : /^Base panel/i, pt = r.parts.find(x => pn.test(x.name)); if (pt) pt.name += g ? ' (lighting groove 4 x 10, inside, centred on depth)' : ' (lighting groove 4 x 10, underneath, centred on depth)'; }
     return r;
   }
   if (k === 'cwall') {
