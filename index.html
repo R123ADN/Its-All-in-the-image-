@@ -10061,22 +10061,25 @@ const WINE_OPTS = [
   { code: 'BWRX600', w: 600, cols: 1, x: true, label: '600 X Wine Rack' }
 ];
 const wineOpt = () => WINE_OPTS[WINE.opt] || WINE_OPTS[0];
-const wineArt = extra => { const o = wineOpt(); return baseArt(o.w, WINE.d, BASE_H, 'left', WINE.v, Object.assign({ doors: false, fullTop: true, wine: { cols: o.cols, x: o.x } }, extra)); };
+const wineW = () => WINE.mtm && +WINE.w > 0 ? +WINE.w : wineOpt().w;   /* MTM wine rack (user, 17 Dec 2026): the customer's own width, else the option's */
+const wineCode = () => { const o = wineOpt(); return WINE.mtm ? (o.x ? 'BWRX' : 'BWR') + wineW() + mtmTag('wine') : o.code; };
+const wineArt = extra => { const o = wineOpt(); return baseArt(wineW(), WINE.d, bh(WINE), 'left', WINE.v, Object.assign({ doors: false, fullTop: true, wine: { cols: o.cols, x: o.x } }, extra)); };
 const winePick = sel => `<div class="muted">Options:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${WINE_OPTS.map((x, i) => `<button class="btn btn-secondary btn-sm" style="min-width:0;font-size:12px;white-space:nowrap;${sel(WINE.opt === i)}" data-act="wineOpt" data-i="${i}">${WINE.opt === i ? '&#9745;' : '&#9744;'} ${x.label}</button>`).join('')}</div>`;
 function wineCard() {
   const o = wineOpt();
   const chip = (k, v) => `<span style="flex:1;text-align:center;padding:10px 4px;border-radius:6px;background:var(--surface-2,#2a2f2d);font-weight:700">${k} ${v}</span>`;
   const sel = on => on ? 'border-bottom:3px solid var(--ink)' : '';
   return `<article class="card card-pad stack" id="wn" style="max-width:420px">
-    <div class="row" style="gap:8px">${chip('H', BASE_H)}${chip('W', o.w)}${chip('D', WINE.d)}${chip('Void', WINE.v)}</div>
+    <div class="row" style="gap:8px">${chip('H', bh(WINE))}${chip('W', wineW())}${chip('D', WINE.d)}${chip('Void', WINE.v)}</div>
     <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${wineArt()}</div>
-    <div class="row"><div><h3 style="margin:0">Base Wine Rack</h3><span class="mono">${o.code}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="wineMore">More Details ${ic('chevR', 14)}</button></div>
+    <div class="row"><div><h3 style="margin:0">Base Wine Rack</h3><span class="mono">${wineCode()}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="wineMore">More Details ${ic('chevR', 14)}</button></div>
     ${winePick(sel)}
+    ${mtmBlock('wine')}
     ${bkRow('wine')}
   </article>`;
 }
 function wineDetails() {
-  const o = wineOpt(), w = o.w, d = WINE.d;
+  const o = wineOpt(), w = wineW(), d = WINE.d, H = bh(WINE), code = wineCode();
   const row = (k, v) => `<div class="row" style="padding:12px 0;border-bottom:1px solid var(--line,#ffffff14)"><b style="flex:0 0 210px">${k}</b><span class="muted">${v}</span></div>`;
   const panel = (svg, hgt) => `<div style="height:${hgt}px;border-radius:12px;padding:10px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${svg}</div>`;
   const sel = on => on ? 'border-bottom:3px solid var(--ink)' : '';
@@ -10085,15 +10088,16 @@ function wineDetails() {
     <div class="stack">
       ${panel(wineArt(), 320)}
       <h3 style="margin:8px 0 0;letter-spacing:.08em">SPECIFICATION</h3>
-      <div>${row('Cabinet code', o.code)}${row('Width', w + ' mm')}${row('Height (with legs)', (BASE_H + 150) + ' mm')}${row('Height (without legs)', BASE_H + ' mm')}${row('Depth', d + ' mm')}${row('Void', WINE.v + ' mm')}${row('Leg height', '150 mm')}</div>
+      <div>${row('Cabinet code', code)}${row('Width', w + ' mm')}${row('Height (with legs)', (H + 150) + ' mm')}${row('Height (without legs)', H + ' mm')}${row('Depth', d + ' mm')}${row('Void', WINE.v + ' mm')}${row('Leg height', '150 mm')}</div>
     </div>
     <div class="stack">
       <h1 style="margin:0">${w}MM BASE ${o.x ? 'X ' : ''}WINE RACK</h1>
-      <span class="mono">${o.code}</span>
-      <p class="muted" style="margin:0">${w} Base ${o.x ? 'X ' : ''}Wine Rack ${BASE_H} High ${d} Deep.</p>
+      <span class="mono">${code}</span>
+      <p class="muted" style="margin:0">${w} Base ${o.x ? 'X ' : ''}Wine Rack ${H} High ${d} Deep.</p>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
-      <div>${row('CABINET', 'Code: ' + o.code)}${row('RACK', o.x ? 'Two X cells' : '5 rows x ' + o.cols + ' column' + (o.cols > 1 ? 's' : ''))}${row('TOP', 'Full top')}${row('LEGS', 'Quantity: ' + legQty(w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + clipQty(w) + ' x plinth clips')}${row('CABINET COMPONENT', 'None')}</div>
+      <div>${row('CABINET', 'Code: ' + code)}${row('RACK', o.x ? 'Two X cells' : '5 rows x ' + o.cols + ' column' + (o.cols > 1 ? 's' : ''))}${row('TOP', 'Full top')}${row('LEGS', 'Quantity: ' + legQty(w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + clipQty(w) + ' x plinth clips')}${row('CABINET COMPONENT', 'None')}</div>
       ${winePick(sel)}
+      ${mtmBlock('wine')}
       ${ocDetail(null)}
       ${bkRow('wine')}
     </div>
@@ -10103,7 +10107,7 @@ function wineDetails() {
 }
 const wineRefresh = () => { if (UI.orderCat === 'winedetails') { const y = window.scrollY; render(); window.scrollTo(0, y); return; } const el = $('#wn'); if (el) el.outerHTML = wineCard(); else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
 A.wineMore = () => { UI.orderCat = 'winedetails'; render(); window.scrollTo(0, 0); };
-A.wineOpt = t => { WINE.opt = +t.dataset.i; wineRefresh(); };
+A.wineOpt = t => { WINE.opt = +t.dataset.i; WINE.w = wineOpt().w; wineRefresh(); };
 /* Kitchen > All Bases: Curved End Base (user, 25 Nov 2026). 300 wide, 300 or 560 deep, 720 high.
    One straight gable, a back, a quarter-round front (radius 300) from the front of the gable round to the open side; on the 560 deep
    unit a short straight end panel (260) runs from the curve to the wall. Curved base, curved top and 1 curved shelf.
@@ -12612,7 +12616,7 @@ function bkLine(key) {
     crvClamp(); l = { name: (CRV.shape === 'angle' ? 'Angle' : 'Curved') + ' End Base', code: crvCode(), w: CRV_W, d: CRV.shape === 'angle' ? Math.max(CRV.dl, CRV.dr) : CRV.d, v: 0, opt: crvText() };
   } else if (key === 'wine') {
     const o = wineOpt();
-    l = { name: 'Base ' + (o.x ? 'X ' : '') + 'Wine Rack', code: o.code, w: o.w, d: WINE.d, v: WINE.v, opt: o.label };
+    l = { name: 'Base ' + (o.x ? 'X ' : '') + 'Wine Rack', code: wineCode(), w: wineW(), h: bh(WINE), d: WINE.d, v: WINE.v, opt: o.label };
   } else if (key === 'bel') {
     l = { name: 'Belfast Sink Base Unit', code: belCode(BEL.w, BEL.h), w: BEL.w, d: BEL.d, v: BEL.v, opt: (belPair() ? 'Double doors' : BEL.hinge.toUpperCase() + ' door hinge') + ', full top, 1 shelf' };
   } else if (key === 'spo') {
@@ -13814,6 +13818,7 @@ function mtmCfg(key) {
     case 'base': return { s: BASE, ref: () => baseRefresh(), depth: false, wLim: [100, 1500], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => baseWidths().map(i => +i.w) };
     case 'sink': return { s: SINK, ref: () => sinkRefresh(), depth: false, wLim: [100, 1500], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => SINK_WIDTHS };
     case 'bin': return { s: BIN, ref: () => binRefresh(), full: true, wLim: [150, 1200], dLim: [300, 800], dStd: [570], widths: () => BIN_WIDTHS };   // pull-outs MTM (user, 17 Dec 2026)
+    case 'wine': return { s: WINE, ref: () => wineRefresh(), full: true, pre: () => { if (!WINE.mtm) WINE.w = wineOpt().w; }, wLim: [150, 1200], dLim: [300, 800], dStd: [570], widths: () => [wineOpt().w] };
     case 'spo': return { s: SPO, ref: () => spoRefresh(), full: true, wLim: [100, 600], dLim: [300, 800], dStd: [570], widths: () => SPO_WIDTHS };
     case 'dl': return { s: DL, ref: () => dlRefresh(), depth: false, wLim: [100, 1500], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => DL_WIDTHS };
     case 'corner': return { s: CORNER, ref: () => cornerRefresh(), depth: false, wLim: [500, 1800], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => CORNER_WIDTHS, afterW: () => { CORNER.dws = null; CORNER.door = cornerDoor(); } };
