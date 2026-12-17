@@ -10564,23 +10564,31 @@ CH.lcDoor = t => { let v = Math.round(+t.value); if (!isFinite(v)) v = LC.door; 
 CH.lcDim = t => { const k = t.dataset.k; let v = Math.round(+t.value); if (!isFinite(v)) v = LC[k]; if (k === 'd') v = Math.min(800, Math.max(LC.mtm ? 200 : 300, v)); else v = Math.min(Math.max(0, v), LC.d - 200); LC[k] = v; lcRefresh(); };
 /* Kitchen > All Larders: Pantry Larder, 1000 wide, 1970 (LMP) or 2150 (LTP) high, 570 deep. A pair of full height doors over 2 shelves and
    3 internal drawers with scalloped fronts. Codes: LMP / LTP + A, L or M (Antaro, Legrabox, Merivo) + 1000, e.g. LMPA1000. */
-const PAN = { h: 1970, w: 1000, sys: 'Antaro', chest: true, doors: 'split', d: 570, v: 50, gola: 'none' };
+const PAN = { h: 1970, w: 1000, sys: 'Antaro', chest: true, chestType: '3', front: 'scallop', doors: 'split', d: 570, v: 50, gola: 'none' };
 /* Doors: a pair of full height doors, or split doors (each side a top door of 1245 and a bottom door: 715 on the 1970, 895 on the 2150). No centre post. */
 const panSplit = () => PAN.doors === 'split';
 const panDoorSizes = () => panSplit() ? { w: 496, top: 1245, bot: PAN.h - 10 - 1245 } : { w: 496, full: PAN.h - 5 };
 const panDoorTxt = () => panSplit() ? 'Split doors, 4 doors: top 1245 and bottom ' + panDoorSizes().bot + ' on each side' : 'Pair of full height doors';
 const panW = () => PAN.w || PAN_W;                                             // 1000, or any width on an MTM pantry (user, 16 Dec 2026)
-const PAN_W = 1000, PAN_DR = 160, PAN_ZONE = 3 * 160 + 2 * 3 + 4, PAN_FILL = 32;   // three internal drawers of 160 (a guess), with their gaps; a 32 filler each side of the chest
+const PAN_W = 1000, PAN_DR = 160, PAN_PAN = 283, PAN_FILL = 32;
+/* internal chest (user, 17 Dec 2026): 3 standard drawers, or 1 pan drawer (bottom, 283 front, D height) under 2 standard drawers. Fronts listed top to bottom. */
+const panPanType = s => (s || PAN).chestType === '1p2';
+const panSlab = s => (s || PAN).front === 'slab';                                  /* internal fronts: scalloped (standard) or slab (user, 17 Dec 2026) */
+const panFrontTxt = () => panSlab() ? 'slab fronts' : 'scalloped fronts';
+const panFronts = s => panPanType(s) ? [PAN_DR, PAN_DR, PAN_PAN] : [PAN_DR, PAN_DR, PAN_DR];
+const panZoneOf = s => panFronts(s).reduce((a, b) => a + b, 0) + 2 * 3 + 4;
+const panChestTxt = () => panPanType() ? '1 x pan drawer and 2 x standard ' + PAN.sys + ' internal drawers' : '3 x ' + PAN.sys + ' internal drawers';   // three internal drawers of 160 (a guess), with their gaps; a 32 filler each side of the chest
 const panCode = () => (PAN.h >= 2060 ? 'LTP' : 'LMP') + (PAN.chest ? ({ Antaro: 'A', Legrabox: 'L', Merivo: 'M' })[PAN.sys] : '') + panW() + mtmTag('pan');
 const panHinges = () => 10;                                                   // no blank: 10 hinges, full height or split doors
 const panArt = (extra, bare) => baseArt(panW(), PAN.d, PAN.h, 'left', PAN.v, Object.assign({ doors: !bare, noPost: true, fullTop: true, noRail: true, splitDoors: panSplit() ? { bot: panDoorSizes().bot } : null },
-  PAN.chest ? { shelfN: 3, shelfFrom: 150 + PAN_ZONE + 18, fixedShelfAt: 150 + PAN_ZONE + 18, fillers: { w: PAN_FILL, h: PAN_ZONE },
-    drawers: { fronts: [1, 1, 1], open: [170, 0, 0], h: PAN_ZONE - 4, bottom: true, inset: PAN_FILL, scallop: true } } : { shelfN: 5 }, extra));      // with the chest: a fixed shelf on top of the drawers and 2 shelves above; without: 5 equal adjustable shelves
+  PAN.chest ? { shelfN: 3, shelfFrom: 150 + panZoneOf() + 18, fixedShelfAt: 150 + panZoneOf() + 18, fillers: { w: PAN_FILL, h: panZoneOf() },
+    drawers: { fronts: panFronts(), open: [170, 0, 0], h: panZoneOf() - 4, bottom: true, inset: PAN_FILL, scallop: !panSlab() } } : { shelfN: 5 }, extra));      // with the chest: a fixed shelf on top of the drawers and 2 shelves above; without: 5 equal adjustable shelves
 function panPick(sel) {
   const btn = (act, v, text, on) => `<button class="btn btn-secondary btn-sm" style="width:100%;min-width:0;padding:0 6px;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${text}</button>`;
   return `<div class="muted">Height:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${[1970, 2150].map(h => btn('panH', h, h + ' high', PAN.h === h)).join('')}</div>
     <div class="muted">Doors:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('panDoors', 'split', 'Split doors', panSplit())}${btn('panDoors', 'full', 'Full height doors', !panSplit())}</div>
     <div class="muted">Internal chest:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('panChest', 'yes', 'With internal chest', PAN.chest)}${btn('panChest', 'no', 'Without chest', !PAN.chest)}</div>
+    ${PAN.chest ? `<div class="muted">Chest drawers:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('panType', '3', '3 drawers', !panPanType())}${btn('panType', '1p2', '1 pan + 2 standard', panPanType())}</div><div class="muted">Drawer fronts:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('panFront', 'scallop', 'Scalloped', !panSlab())}${btn('panFront', 'slab', 'Slab', panSlab())}</div>` : ''}
     ${PAN.chest ? `<div class="muted">Drawer type:</div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">${DP_SYSTEMS.map(s => btn('panSys', s, s, PAN.sys === s)).join('')}</div>${drwPick('pan')}` : ''}
 `;
 }
@@ -10612,9 +10620,9 @@ function panDetails() {
     <div class="stack">
       <h1 style="margin:0">${panW()}MM PANTRY LARDER ${PAN.h}</h1>
       <span class="mono">${panCode()}</span>
-      <p class="muted" style="margin:0">${panW()} Pantry Larder ${PAN.chest ? 'with 2 shelves and 3 ' + PAN.sys + ' internal scalloped fronts' : 'without an internal chest, with 5 equal adjustable shelves'}, ${PAN.h} High ${PAN.d} Deep.</p>
+      <p class="muted" style="margin:0">${panW()} Pantry Larder ${PAN.chest ? 'with 3 shelves and an internal chest of ' + panChestTxt() + ' with ' + panFrontTxt() : 'without an internal chest, with 5 equal adjustable shelves'}, ${PAN.h} High ${PAN.d} Deep.</p>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
-      <div>${row('CABINET', 'Code: ' + panCode())}${row('DOORS', panSplit() ? 'Split doors, a top and a bottom door on each side' : 'Pair of full height doors')}${PAN.chest ? row('INTERNAL CHEST', 'Quantity: 3 x ' + PAN.sys + ' internal drawers, scalloped fronts') + row('FILLERS', 'Quantity: 2 x ' + PAN_FILL + ' mm fillers, one on each side of the chest') + row('FIXED TOP FOR CHEST', 'Quantity: 1 x fixed internal top, on top of the internal drawers') + row('SHELVES', 'Quantity: 3 x equal adjustable shelves above the chest') : row('SHELVES', 'Quantity: 5 x equal adjustable shelves')}${row('HINGES', 'Quantity: ' + panHinges() + ' x hinges')}${row('LEGS', 'Quantity: ' + tallLegs(panW()) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + tallClips(panW()) + ' x plinth clips')}${row('CABINET COMPONENT', 'None')}</div>
+      <div>${row('CABINET', 'Code: ' + panCode())}${row('DOORS', panSplit() ? 'Split doors, a top and a bottom door on each side' : 'Pair of full height doors')}${PAN.chest ? row('INTERNAL CHEST', 'Quantity: ' + panChestTxt() + ', ' + panFrontTxt() + (panPanType() ? ' (pan ' + PAN_PAN + ', standard ' + PAN_DR + ')' : '')) + row('FILLERS', 'Quantity: 2 x ' + PAN_FILL + ' mm fillers, one on each side of the chest') + row('FIXED TOP FOR CHEST', 'Quantity: 1 x fixed internal top, on top of the internal drawers') + row('SHELVES', 'Quantity: 3 x equal adjustable shelves above the chest') : row('SHELVES', 'Quantity: 5 x equal adjustable shelves')}${row('HINGES', 'Quantity: ' + panHinges() + ' x hinges')}${row('LEGS', 'Quantity: ' + tallLegs(panW()) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + tallClips(panW()) + ' x plinth clips')}${row('CABINET COMPONENT', 'None')}</div>
       ${panPick(sel)}
       ${ocDetail(null)}
       
@@ -10629,6 +10637,8 @@ A.panMore = () => { UI.orderCat = 'pandetails'; render(); window.scrollTo(0, 0);
 A.panH = t => { PAN.h = +t.dataset.v; panRefresh(); };
 A.panDoors = t => { PAN.doors = t.dataset.v; panRefresh(); };
 A.panChest = t => { PAN.chest = t.dataset.v === 'yes'; panRefresh(); };
+A.panType = t => { PAN.chestType = t.dataset.v; panRefresh(); };
+A.panFront = t => { PAN.front = t.dataset.v; panRefresh(); };
 A.panSys = t => { PAN.sys = t.dataset.v; panRefresh(); };
 A.panGola = t => { PAN.gola = t.dataset.v; panRefresh(); };
 CH.panDim = t => { const k = t.dataset.k; let v = Math.round(+t.value); if (!isFinite(v)) v = PAN[k]; if (k === 'd') v = Math.min(800, Math.max(300, v)); else v = Math.min(Math.max(0, v), PAN.d - 200); PAN[k] = v; panRefresh(); };
@@ -12620,7 +12630,7 @@ function bkLine(key) {
   } else if (key === 'spt') {
     drwUSync('spt'); l = { name: 'Space Tower Larder', code: sptCode(), w: SPT.w, h: SPT.h, d: SPT.d, v: SPT.v, opt: sptDoorTxt() + ', ' + sptN() + ' x ' + SPT.sys + ' internal drawers with internal fronts' + (sptCount() === 5 ? ' (1 top drawer and 4 pan drawers)' : ' (' + sptCount() + ' pan drawer' + (sptCount() > 1 ? 's' : '') + ')') + ', 1 x fixed internal top, ' + sptShelves() + ' x adjustable shel' + (sptShelves() > 1 ? 'ves' : 'f') + ' above, ' + sptHinges() + ' x 155° hinges, ' + tallLegs(SPT.w) + ' x legs' };
   } else if (key === 'pan') {
-    l = { name: 'Pantry Larder', code: panCode(), w: panW(), h: PAN.h, d: PAN.d, v: PAN.v, opt: panDoorTxt() + ', no centre post, ' + (PAN.chest ? 'internal chest of 3 x ' + PAN.sys + ' drawers with scalloped fronts and a ' + PAN_FILL + ' mm filler each side, 1 x fixed internal top on top of the drawers, 3 x equal adjustable shelves above' : 'no internal chest, 5 x equal adjustable shelves') + ', ' + panHinges() + ' x hinges' };
+    l = { name: 'Pantry Larder', code: panCode(), w: panW(), h: PAN.h, d: PAN.d, v: PAN.v, opt: panDoorTxt() + ', no centre post, ' + (PAN.chest ? 'Internal chest with 2 x ' + PAN_FILL + 'mm fillers: ' + panChestTxt() + ' with ' + panFrontTxt() + ', 1 x fixed internal top on top of the drawers, 3 x equal adjustable shelves above' : 'no internal chest, 5 x equal adjustable shelves') + ', ' + panHinges() + ' x hinges' };
   } else if (key === 'dlr') {
     dlrClamp();
     l = { name: 'Diagonal Larder', code: dlrCode(), w: DLR.rh, h: DLR.h, d: DLR.d, v: DLR.v, opt: 'Right hand width ' + DLR.rh + ' mm, left hand width ' + DLR.lh + ' mm, diagonal ' + Math.round(dlrDiag()) + ' mm, diagonal top and base, ' + DLR_SHELVES + ' x diagonal shelves, ' + (dlrPair() ? '' : DLR.hand + ' hinge, ') + dlrDoorTxt() + ', ' + dlrHinges() + ' x 155 degree hinges, ' + tallLegs(Math.max(DLR.rh, DLR.lh)) + ' x legs' };
@@ -13173,11 +13183,11 @@ function poUnit(u) {
     r.f.runners[s.sys || 'Antaro'] = fms.length; return r;
   }
   if (k === 'pan') {                                                                                    // pair of full height doors, 2 shelves, 3 internal drawers, centre posts, full top and back
-    const chest = s.chest !== false, z = 3 * 160 + 2 * 3 + 4;
+    const chest = s.chest !== false, z = panZoneOf(s), pf = panFronts(s);
     const r = lgPo(C({ top: 'full', back: true, shelves: chest ? 3 : 5, fixed: chest ? 1 : 0, doors: s.doors === 'full' ? doorSet(w, H, true) : [[Math.floor((w - 7) / 2), 1245], [Math.floor((w - 7) / 2), 1245], [Math.floor((w - 7) / 2), H - 10 - 1245], [Math.floor((w - 7) / 2), H - 10 - 1245]], hingesPerDoor: 4, legs: true,
-      extra: chest ? [{ name: 'Chest filler', l: z, w: 32, q: 2, ef: z, er: 0 }, { name: 'Scalloped internal drawer panel (cabinet board)', l: poR(w - 2 * T - 4), w: 160, q: 3, ef: 2 * (poR(w - 2 * T - 4) + 160), er: 0 }] : [] }), s);   // the 3 internal drawer fronts are cut from the cabinet board, scallop on top, edged all round
+      extra: chest ? [{ name: 'Chest filler', l: z, w: 32, q: 2, ef: z, er: 0 }, ...[...new Set(pf)].map(fh => ({ name: (panSlab(s) ? 'Slab' : 'Scalloped') + ' internal drawer panel (cabinet board)' + (fh === PAN_PAN ? ', pan drawer' : ''), l: poR(w - 2 * T - 4), w: fh, q: pf.filter(x => x === fh).length, ef: 2 * (poR(w - 2 * T - 4) + fh), er: 0 }))] : [] }), s);   // the 3 internal drawer fronts are cut from the cabinet board, scallop on top, edged all round
     r.f.hinges = 10; r.f.legs = tallLegs(w); r.f.clips = tallClips(w);                                                       // no centre post; split doors: 4 on each top door, 2 on each bottom door
-    if (chest) { r.drw = antDr(3, 160, { h: (s.uh || [])[0] || 'M', run: s.run, hd: s.uhd, inner: true }).map(x => Object.assign(x, { board: true })); r.f.runners[s.sys || 'Antaro'] = 3; } return r;       // 3 internal drawers with scalloped internal fronts
+    if (chest) { const ns = pf.filter(x => x === PAN_DR).length; r.drw = antDr(ns, PAN_DR, { h: (s.uh || [])[0] || 'M', run: s.run, hd: s.uhd, inner: true }).concat(panPanType(s) ? antDr(1, PAN_PAN, { h: 'D', run: s.run, hd: s.uhd, inner: true }) : []).map(x => Object.assign(x, { board: true, slab: panSlab(s) })); r.f.runners[s.sys || 'Antaro'] = 3; } return r;       // 3 internal drawers with scalloped internal fronts
   }
   if (k === 'dlr') {                                                                                    // diagonal larder: 2 gables, diagonal top, base and 5 diagonal shelves, one door on the diagonal
     const RH = s.rh || w, LH = s.lh || w, dg = Math.hypot(RH - d, LH - d), door = dlrDoorOf(RH, LH, d, H).w, Dp = d - v - T - fe, ds = Math.round(dg * 10) / 10;
@@ -13729,7 +13739,7 @@ const dpDrawerName = x => {
   const mm = drwMm(x), hh = x.h ? ' ' + x.h + ' (' + mm + ' mm)' : '';
   if (x.fo) return x.sys + ' internal front' + hh + (x.sys === 'Antaro' ? ' with internal front clips' : '');
   const extra = x.sys === 'Antaro' && x.h === 'D' ? (x.glass ? ', glass sides' : ', gallery rail') : x.glass ? ', ' + x.gtype + ' glass sides' : '';
-  return x.sys + (x.inner ? ' internal' : '') + ' drawer' + hh + ', ' + (x.L ? x.L + ' mm' + (drwRun70(x) ? ' 70 kg' : '') + ' runners' : 'NO RUNNER FITS') + extra + (x.inDr ? ', internal drawer (takes the internal front)' : '') + (x.board ? ', scalloped front cut from the cabinet board' : '');
+  return x.sys + (x.inner ? ' internal' : '') + ' drawer' + hh + ', ' + (x.L ? x.L + ' mm' + (drwRun70(x) ? ' 70 kg' : '') + ' runners' : 'NO RUNNER FITS') + extra + (x.inDr ? ', internal drawer (takes the internal front)' : '') + (x.board ? (x.slab ? ', slab front' : ', scalloped front') + ' cut from the cabinet board' : '');
 };
 function antDrawerCost(x) {                                                             // Antaro and Legrabox; Merivo is not priced yet
   const S = drwS(x.sys), H = S && S.h[x.h], L = x.L; if (!H) return null;
@@ -13750,7 +13760,7 @@ const drwAh = (sys, h, glass) => { const S = drwS(sys), H = S && S.h[h]; if (!H)
    70 kg runners and glass sides. s.uh holds one height per entry of fms (the front heights the drawers sit behind). */
 const DRW_UNITS = {
   dl: { s: () => DL, fms: () => [140], labels: () => ['Drawer'], ref: () => dlRefresh() },
-  pan: { s: () => PAN, fms: () => [160], labels: () => ['Internal drawers (x3)'], ref: () => panRefresh(), noGlass: true },
+  pan: { s: () => PAN, fms: () => [160], labels: () => [panPanType() ? 'Standard drawers (x2)' : 'Internal drawers (x3)'], ref: () => panRefresh(), noGlass: true },
   ldy: { s: () => LDY, fms: () => [], labels: () => [], ref: () => ldyRefresh(), noGlass: true },      // the laundry unit has no drawers now (a pull-out shelf instead)
   spt: { s: () => SPT, fms: () => sptFms(), labels: () => (sptCount() === 5 ? ['Top'] : []).concat(['Pan 1', 'Pan 2', 'Pan 3', 'Pan 4']), ref: () => sptRefresh(), innerOnly: true, get top() { return sptCount() === 5 ? 'M' : null; } },   // space tower: every drawer takes an internal front
   ohl: { s: () => OHL, fms: () => (ohlP().dr || []).slice(), labels: () => (ohlP().dr || []).map((f, i, a) => a.length === 1 ? 'Drawer' : i === 0 ? 'Top' : 'Drawer ' + (i + 1)), ref: () => ohlRefresh() }
