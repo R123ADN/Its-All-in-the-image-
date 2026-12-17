@@ -9652,6 +9652,12 @@ function baseArt(w, d, h, hinge, vd, opts) {
       const hy = k === 'b' ? yz - 160 : ya + 40; ln(P(xb - 40, hy, z), P(xb - 40, hy + 120, z), '#3a3631', 4);                          // handle on the opening edge, near the gap between the doors
     });
   }
+  if (o.lightGroove) {                                     /* LED lighting groove (user, 17 Dec 2026): under the base panel of a wall unit, or inside under the top of a glass wall unit */
+    const top = o.lightGroove === 'top', gy = top ? y1 - T - 1 : y0 - 1, gz = d - 40, gl = '#f6c445';
+    const dn = top ? -Math.min(260, (y1 - y0) * 0.45) : -120;
+    out.push(`<polygon points="${[P(T + 20, gy, gz), P(w - T - 20, gy, gz), P(w - T - 50, gy + dn, gz), P(T + 50, gy + dn, gz)].map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ')}" fill="${gl}" opacity="0.18"/>`);
+    ln(P(T + 10, gy, gz), P(w - T - 10, gy, gz), gl, 5);
+  }
   if (o.dims) {                                            // technical drawing: overall width, height and depth
     const ink = '#3b4a52', fs = 34, off = 70;
     const dim = (a, b, dx, dy, label) => {
@@ -11414,7 +11420,9 @@ const wallShelves = () => WALL.shelves != null ? WALL.shelves : WALL_SHELVES[WAL
 const wallCode = () => (WK === 'g' ? WALL_GPREFIX : WALL_PREFIX)[WALL.h] + WALL.w + (WALL.d >= 330 ? Math.round(WALL.d / 10) + 'D' : '') + mtmTag(WK === 'g' ? 'wallg' : 'wall');
 const wallPair = () => WALL.w > 600 || hingeSide(WALL.hinge, WALL.w) === 'both', wallPost = () => WALL.w > 700;
 const wallHangers = () => WALL.v >= 20;                       // a void under 20 leaves no room for wall hangers
-const wallArt = extra => { wallClamp(); return baseArt(WALL.w, WALL.d, WALL.h, hArt(hingeSide(WALL.hinge, WALL.w)), WALL.v, Object.assign({ noLegs: true, fullTop: true, pair: wallPair(), shelfN: wallShelves(), flatPost: true, golaWall: WALL.gola, glass: WK === 'g' }, extra)); };
+const wallArt = extra => { wallClamp(); return baseArt(WALL.w, WALL.d, WALL.h, hArt(hingeSide(WALL.hinge, WALL.w)), WALL.v, Object.assign({ noLegs: true, fullTop: true, pair: wallPair(), shelfN: wallShelves(), flatPost: true, golaWall: WALL.gola, glass: WK === 'g', lightGroove: WALL.light ? (WK === 'g' ? 'top' : 'base') : null }, extra)); };
+const WALL_GROOVE = { w: 4, d: 10 };
+const wallLightTxt = () => WK === 'g' ? 'Lighting groove in the top panel (inside, on the underside) so the lights shine down on the glass shelves, ' + WALL_GROOVE.w + ' mm wide x ' + WALL_GROOVE.d + ' mm deep' : 'Lighting groove on the underside of the base panel (outside), ' + WALL_GROOVE.w + ' mm wide x ' + WALL_GROOVE.d + ' mm deep';
 const wallVoidNote = () => !wallHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : '';
 function wallPick(sel) {
   const opt = (act, v, text, on) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${text}</button>`;
@@ -11427,7 +11435,9 @@ function wallPick(sel) {
     ${WK === 'g' && wallShelves() > 0 ? `<div class="muted" style="font-size:13px;line-height:1.5">Glass shelf size: <b>${glassShelfSize().w} x ${glassShelfSize().d} mm</b> (width - 43, depth - (void + 18.2) - 20)</div>` : ''}
     ${WK === 'g' ? `<div class="row" style="gap:10px;flex-wrap:wrap"><label class="field" style="flex:1;min-width:110px"><span class="lbl">Glass shelves (usual for ${WALL.h}: ${WALL_SHELVES[WALL.h]})</span><input class="input" type="number" min="0" max="8" step="1" value="${wallShelves()}" data-chg="${WP()}Dim" data-k="shelves"></label></div>` : ''}
     ${wallVoidNote()}
-    <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="${WP()}Gola"${WALL.gola ? 'checked' : ''}><span>Gola (base set back ${GOLA_WALL_SB}mm)</span></label>`;
+    <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="${WP()}Gola"${WALL.gola ? 'checked' : ''}><span>Gola (base set back ${GOLA_WALL_SB}mm)</span></label>
+    <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="wallLight" data-g="${WK === 'g' ? 1 : 0}" ${WALL.light ? 'checked' : ''}><span>Lighting groove ${WK === 'g' ? '(top panel, inside)' : '(base panel, underneath)'}</span></label>
+    ${WALL.light ? `<div class="muted" style="font-size:13px;line-height:1.5">${wallLightTxt()}.</div>` : ''}`;
 }
 function wallCard(g) {
   WK = g ? 'g' : 'w';
@@ -11465,7 +11475,7 @@ function wallDetails() {
       <p class="muted" style="margin:0">${w}mm wide, ${WALL.h}mm high, ${WALL.d}mm deep ${g ? 'glass wall unit' + (n > 0 ? ' with glass shelves' : '') : 'wall unit'}.</p>
       ${wallVoidNote()}
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
-      <div>${row('CABINET', 'Code: ' + wallCode())}${(g ? '' : row('DOORS', pair ? (WALL.w > 600 ? 'Pair of doors' : 'Pair of doors, hinged both sides') : 'Single door, ' + hingeSide(WALL.hinge, WALL.w) + ' hinge'))}${row('HINGES', 'Quantity: ' + (pair ? 4 : 2) + ' x hinges')}${row(g ? 'GLASS SHELVES' : 'SHELVES', 'Quantity: ' + (g ? glassShelfText() : n + ' x shelf' + (n === 1 ? '' : 's')))}${row('WALL HANGERS', wallHangers() ? 'Quantity: 2 x hangers, 2 x wall plates, 2 x cover caps' : 'None, the void is under 20')}${WALL.gola ? row('GOLA', wallGolaText()) : ''}${row('CABINET COMPONENT', post ? 'Quantity: 1 x centre post, flat (70 x 18 mm)' : 'None')}</div>
+      <div>${row('CABINET', 'Code: ' + wallCode())}${(g ? '' : row('DOORS', pair ? (WALL.w > 600 ? 'Pair of doors' : 'Pair of doors, hinged both sides') : 'Single door, ' + hingeSide(WALL.hinge, WALL.w) + ' hinge'))}${row('HINGES', 'Quantity: ' + (pair ? 4 : 2) + ' x hinges')}${row(g ? 'GLASS SHELVES' : 'SHELVES', 'Quantity: ' + (g ? glassShelfText() : n + ' x shelf' + (n === 1 ? '' : 's')))}${row('WALL HANGERS', wallHangers() ? 'Quantity: 2 x hangers, 2 x wall plates, 2 x cover caps' : 'None, the void is under 20')}${WALL.gola ? row('GOLA', wallGolaText()) : ''}${WALL.light ? row('LIGHTING GROOVE', wallLightTxt()) : ''}${row('CABINET COMPONENT', post ? 'Quantity: 1 x centre post, flat (70 x 18 mm)' : 'None')}</div>
       ${wallPick(sel)}
       ${ocDetail(null)}
       ${mtmBlock(g ? 'wallg' : 'wall')}
@@ -11476,6 +11486,7 @@ function wallDetails() {
   <div style="max-width:620px">${panel(wallArt({ doors: false, dims: true }), 380)}</div>`;
 }
 const wallRefresh = () => { const g = WK === 'g'; wallClamp(); if (UI.orderCat === 'walldetails') { const y = window.scrollY; render(); window.scrollTo(0, y); return; } const el = $(g ? '#wlg' : '#wl'); if (el) el.outerHTML = wallCard(g); else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
+CH.wallLight = t => { WK = t.dataset.g === '1' ? 'g' : 'w'; WALL.light = !!t.checked; wallRefresh(); };
 A.wallMore = () => { UI.wallG = false; UI.orderCat = 'walldetails'; render(); window.scrollTo(0, 0); };
 /* the plain and glass ranges run the same handlers: each name selects its own range first (WK is left on whichever card was drawn last) */
 const wallOps = {
@@ -12608,7 +12619,7 @@ function bkLine(key) {
   } else if (key === 'wall' || key === 'wallg') {
     WK = key === 'wallg' ? 'g' : 'w';
     wallClamp();
-    l = { name: WK === 'g' ? 'Glass Wall Unit' : 'Wall Unit', code: wallCode(), w: WALL.w, h: WALL.h, d: WALL.d, v: WALL.v, opt: (WALL.w > 600 ? 'Pair of doors' : hingeText(WALL.hinge, WALL.w)) + (WK === 'g' ? ', glass door, ' + glassShelfText().toLowerCase() + (wallShelves() > 0 ? ', ' + glassPegs() + ' x glass shelf pegs' : '') : '') + (wallPost() ? ', flat centre post' : '') + (wallHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 20)') + (WALL.gola ? ', ' + wallGolaText() : '') };
+    l = { name: WK === 'g' ? 'Glass Wall Unit' : 'Wall Unit', code: wallCode(), w: WALL.w, h: WALL.h, d: WALL.d, v: WALL.v, opt: (WALL.w > 600 ? 'Pair of doors' : hingeText(WALL.hinge, WALL.w)) + (WK === 'g' ? ', glass door, ' + glassShelfText().toLowerCase() + (wallShelves() > 0 ? ', ' + glassPegs() + ' x glass shelf pegs' : '') : '') + (wallPost() ? ', flat centre post' : '') + (wallHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 20)') + (WALL.gola ? ', ' + wallGolaText() : '') + (WALL.light ? ', ' + wallLightTxt() : '') };
   } else if (key === 'lsh') {
     lshClamp();
     l = { name: 'L Shape Corner Base Unit', code: lshCode(), w: LSH.rh, d: LSH.d, v: LSH.v, opt: 'Right hand ' + LSH.rh + ' mm, left hand ' + LSH.lh + ' mm, full top, void ' + LSH.v + ' mm, doors ' + lshDoors().rh + ' and ' + lshDoors().lh + ' x ' + lshDoors().h + ' mm, ' + lshHingeText() + ', 8 legs' + (LSH.gola ? ', Gola ' + lshGolaText() : '') };
@@ -13257,7 +13268,9 @@ function poUnit(u) {
   if (k === 'wall' || k === 'wallg') {
     const g = k === 'wallg', sh = s.shelves != null ? s.shelves : WALL_SHELVES[s.h || H], pair = w > 600 || hingeSide(s.hinge, w) === 'both';
     const dd = doorSet(w, H, pair);
-    return wallBase({ shelves: sh, glassShelves: g, doors: g ? [] : dd, glassDoors: g ? dd : [], posts: w > 700 ? 1 : 0, postLen: H - 2 * T });
+    const r = wallBase({ shelves: sh, glassShelves: g, doors: g ? [] : dd, glassDoors: g ? dd : [], posts: w > 700 ? 1 : 0, postLen: H - 2 * T });
+    if (s.light) { const pn = g ? /^Top/i : /^Base panel/i, pt = r.parts.find(x => pn.test(x.name)); if (pt) pt.name += g ? ' (lighting groove 4 x 10, inside)' : ' (lighting groove 4 x 10, underneath)'; }
+    return r;
   }
   if (k === 'cwall') {
     const door = Math.min(Math.max(s.door || 300, 250), Math.floor(w - T - 50), DOOR_MAX), blank = poR(w - door - T);
