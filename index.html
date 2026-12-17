@@ -12509,9 +12509,12 @@ function ocSelect() {
   const opt = (c, sel) => `<option value="${c.id}" ${sel && c.id === sel.id ? 'selected' : ''}>${esc(c.name)} · ${esc(c.code)}</option>`;
   const groups = sel => l.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => opt(c, sel)).join('');      // one list, A to Z: every colour has its own board price
   const tick = t => `<button type="button" class="btn btn-secondary btn-sm" style="flex:none;white-space:nowrap;${et === t ? 'border-bottom:3px solid var(--ink)' : ''}" data-act="orderEdgeType" data-v="${t}">${et === t ? '&#9745;' : '&#9744;'} ${t}</button>`;
-  return `<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end">
-    <label class="field" style="flex:1 1 260px;max-width:420px"><span class="lbl">Cabinet colour</span><select class="select" data-chg="orderColour" aria-label="Cabinet colour">${groups(cur)}</select></label>
-    <div class="field" style="flex:1 1 320px;max-width:520px"><span class="lbl">Edging</span><div class="row" style="gap:8px;flex-wrap:nowrap">${tick('2mm')}${tick('0.8mm')}<select class="select" style="flex:1;min-width:0" data-chg="orderEdge" aria-label="Edging colour"><option value="match" ${ed ? '' : 'selected'}>Match cabinet colour</option>${groups(ed)}</select></div></div></div>
+  /* type to search (user, 17 Dec 2026): the colour boxes take any part of a code or name, e.g. "U963" or "oak", and list the matches */
+  const lbl = c => c.name + ' · ' + c.code;
+  const dl = `<datalist id="oc-colours">${l.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${esc(lbl(c))}"></option>`).join('')}</datalist><datalist id="oc-edges"><option value="Match cabinet colour"></option>${l.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${esc(lbl(c))}"></option>`).join('')}</datalist>`;
+  return `${dl}<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end">
+    <label class="field" style="flex:1 1 260px;max-width:420px"><span class="lbl">Cabinet colour <span class="opt">type a code or name to search</span></span><div class="input-wrap">${ic('search', 16)}<input class="input" list="oc-colours" data-chg="orderColourType" aria-label="Cabinet colour" placeholder="Type a code or name, e.g. U963" value="${cur ? esc(lbl(cur)) : ''}" onfocus="this.select()" autocomplete="off"></div></label>
+    <div class="field" style="flex:1 1 320px;max-width:520px"><span class="lbl">Edging</span><div class="row" style="gap:8px;flex-wrap:nowrap">${tick('2mm')}${tick('0.8mm')}<input class="input" style="flex:1;min-width:0" list="oc-edges" data-chg="orderEdgeType2" aria-label="Edging colour" placeholder="Match cabinet colour" value="${ed ? esc(lbl(ed)) : 'Match cabinet colour'}" onfocus="this.select()" autocomplete="off"></div></div></div>
     <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;margin-top:10px">${doorPickers(UI.orderDoors || {}, 'ordDoor')}</div>`;
 }
 function ocDetail(it) {
@@ -13429,6 +13432,11 @@ function cBasket() {
   return `<div class="page-head"><div><h1>Basket</h1><p>The cabinets you have added from New Orders.</p></div></div>${body}`;
 }
 CH.orderColour = t => { UI.orderColour = t.value; save(); const y = window.scrollY; render(); window.scrollTo(0, y); };
+/* the typed colour: an exact "Name · Code" from the list, or the first colour whose code or name contains what was typed */
+const ocFind = v => { const q = String(v || '').trim().toLowerCase(), l = ocList(); if (!q) return null; const nz = s => s.toLowerCase().replace(/\s+/g, '');
+  return l.find(c => (c.name + ' · ' + c.code).toLowerCase() === q) || l.find(c => nz(c.code) === nz(q)) || l.find(c => nz(c.code).includes(nz(q))) || l.find(c => c.name.toLowerCase().includes(q)) || null; };
+CH.orderColourType = t => { const c = ocFind(t.value); if (!c) { toast('No board colour matches “' + t.value + '”', { err: 1 }); } else { UI.orderColour = c.id; save(); } const y = window.scrollY; render(); window.scrollTo(0, y); };
+CH.orderEdgeType2 = t => { const v = String(t.value || '').trim(); if (!v || /^match/i.test(v)) UI.orderEdge = 'match'; else { const c = ocFind(v); if (!c) toast('No edging colour matches “' + v + '”', { err: 1 }); else UI.orderEdge = c.id; } save(); const y = window.scrollY; render(); window.scrollTo(0, y); };
 CH.orderEdge = t => { UI.orderEdge = t.value; save(); const y = window.scrollY; render(); window.scrollTo(0, y); };
 A.orderEdgeType = t => { UI.orderEdgeType = t.dataset.v; save(); const y = window.scrollY; render(); window.scrollTo(0, y); };
 /* Bedroom > Single Hanging Robe: same card as the bases, 300 to 1200 wide,
