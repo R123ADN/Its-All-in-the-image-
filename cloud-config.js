@@ -8,3 +8,9 @@ window.ECB_CLOUD = {
   url: 'https://ttfzfjubgliiszcchhue.supabase.co',
   anonKey: 'sb_publishable_QfbUnjkC2uGP4oBvgC5myA_7_LyDtjx'
 };
+
+/* Contact form email (Web3Forms, free). Paste the Access Key that web3forms.com emails to queries@itsonlineportal.co.uk.
+   This key is meant to be public: it can only send messages to that one mailbox. Leave empty to only save messages in the portal. */
+window.ECB_MAIL = {
+  web3formsKey: ''
+};

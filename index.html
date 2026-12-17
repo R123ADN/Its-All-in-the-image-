@@ -8710,6 +8710,16 @@ A.contactAgain = () => { UI.contactSent = null; render(); setTimeout(() => A.scr
 /* contact form (user, 6 Dec 2026): every message is saved for the team and shows in the staff notification bell, addressed to the
    enquiry email in Admin > Settings (queries@itsonlineportal.co.uk). Emailing it out comes once that mailbox exists. */
 const ENQUIRY_EMAIL = 'queries@itsonlineportal.co.uk';
+/* email a copy of each enquiry to the mailbox through Web3Forms (key in cloud-config.js); the message is already saved, so a failed email never blocks the customer */
+const mailEnquiry = async row => {
+  const key = ((window.ECB_MAIL || {}).web3formsKey || '').trim();
+  if (!key) return;
+  try {
+    await fetch('https://api.web3forms.com/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({
+      access_key: key, subject: 'Website enquiry from ' + row.name + (row.company ? ' (' + row.company + ')' : ''), from_name: 'ITS Online Portal',
+      replyto: row.email, name: row.name, company: row.company || '-', email: row.email, phone: row.phone || '-', message: row.message, botcheck: '' }) });
+  } catch (e) { console.error('Enquiry email failed', e); }
+};
 SUB.contact = async f => {
   const d = Object.fromEntries(new FormData(f));
   const miss = !d.name.trim() || !/^\S+@\S+\.\S+$/.test(d.email) || !d.msg.trim();
@@ -8722,6 +8732,7 @@ SUB.contact = async f => {
   } else {
     notify('admin', 'Website enquiry from ' + row.name + (row.company ? ' (' + row.company + ')' : '') + ', ' + row.email + (row.phone ? ', ' + row.phone : '') + ': ' + row.message.slice(0, 400), null); save();
   }
+  await mailEnquiry(row);
   UI.contactSent = d.name.trim().split(' ')[0]; render(); setTimeout(() => A.scroll({ dataset: { to: 'contact' } }), 20);
 };
 
@@ -15424,7 +15435,7 @@ function aSettings() {
   const f = (k, l, type = 'text') => `<div class="field"><label class="lbl" for="st-${k}">${l}</label><input class="input" id="st-${k}" name="${k}" type="${type}" value="${esc(s[k])}"></div>`;
   return `<div class="page-head"><div><h1>Settings</h1><p>Company details shown on the website and quote documents.</p></div></div>
   <div class="two-col"><form class="card" data-submit="settings" novalidate><div class="card-head"><h3>Company</h3></div><div class="card-body stack"><div class="form-grid">${f('company', 'Company name')}${f('phone', 'Telephone')}${f('email', 'Email')}${f('address', 'Address')}${f('city', 'City')}${f('postcode', 'Postcode')}</div>
-    <div class="divider"></div><div class="form-grid">${f('enquiryEmail', 'Contact form messages go to', 'email')}</div><p class="hint">Messages from the website’s “Talk to the team” form are saved and shown in the notification bell, addressed to this email.</p>
+    <div class="divider"></div><div class="form-grid">${f('enquiryEmail', 'Contact form messages go to', 'email')}</div><p class="hint">Messages from the website’s “Talk to the team” form are saved and shown in the notification bell. ${((window.ECB_MAIL || {}).web3formsKey || '').trim() ? 'A copy is also emailed to the mailbox set up in Web3Forms.' : 'To email them as well, add the Web3Forms key in cloud-config.js.'}</p>
     <div class="divider"></div><div class="form-grid">${f('prefix', 'Quote number prefix')}${f('nextNo', 'Next quote number', 'number')}</div><p class="hint">Next quote will be <span class="mono">${esc(s.prefix)}${pad5(s.nextNo)}</span>.</p><div><button class="btn btn-primary">Save settings</button></div></div></form>
   <div class="stack"><section class="card card-pad stack"><div class="row"><span class="av" style="width:44px;height:44px">${initials(u.name)}</span><div><b>${esc(u.name)}</b><div class="muted" style="font-size:12.5px">${esc(u.role)} · ${esc(u.email)}</div></div></div></section>
   ${CLOUD.on ? `<section class="card card-pad stack"><h3 style="font-size:15px">Shared database</h3><p class="prose-sm">Connected to Supabase. Customers, quotes, orders, the catalogue and settings are saved on the server and shared by every login. Showing ${DB.customers.length} customers, ${DB.quotes.length} quotes and ${DB.orders.length} orders.</p><p class="prose-sm">Moving over from the browser version? Open this page in the browser that has your saved data and upload it once.</p><div><button class="btn btn-secondary" data-act="cloudImport">${ic('download', 16)} Upload this browser’s data</button></div><p class="hint">New staff logins are added in Supabase (Authentication, then the staff table). See SUPABASE-SETUP.md.</p></section>`
