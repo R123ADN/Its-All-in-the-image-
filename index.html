@@ -997,6 +997,9 @@ body.rp-open .demo-bar{display:none!important}
 .rp-fixcard{width:214px;text-align:left;background:#fff;border:1px solid #e4e1da;border-radius:12px;padding:0;cursor:pointer;overflow:hidden;transition:border-color .15s,box-shadow .15s,transform .15s;font:inherit;color:inherit}
 .rp-fixcard:hover{border-color:#7a6a52;box-shadow:0 10px 24px rgba(30,26,18,.14);transform:translateY(-2px)}
 .rp-fixcard:focus-visible{outline:2px solid #1e9bd7;outline-offset:2px}
+/* Sales User: quotes and orders are read-only (user, 17 Dec 2026) */
+.sales-ro [data-act="aSet"],.sales-ro [data-act="aNoteAsk"],.sales-ro [data-act="aDelLine"],.sales-ro [data-act="delLine"],.sales-ro [data-act="dupLine"],.sales-ro [data-act="editLine"],.sales-ro [data-act="aLineDoors"],.sales-ro [data-act="viewCust"],.sales-ro .addline,.sales-ro form[data-submit="aNote"],.sales-ro .hardware-controls{display:none!important}
+.sales-ro [data-chg]{pointer-events:none;opacity:.7}
 .rp-fixart{height:132px;background:#f1efea;overflow:hidden;display:block}
 .rp-fixart svg{display:block;width:100%;height:100%}
 .rp-fixmeta{padding:11px 13px 13px;border-top:1px solid #edeae3}
@@ -8460,6 +8463,13 @@ function notify(to, text, quoteId) { DB.notifications.unshift({ id: uid('n'), to
 function tlog(q, text, by) { q.timeline.push({ at: now(), text, by }); q.updated = now(); }
 const me = () => cust(UI.session.customerId);
 const admin = () => byId('users', UI.session.adminId);
+/* Sales User (user, 17 Dec 2026): places orders and quotes for customers who can't use the portal, and nothing else.
+   No catalogue, prices, discounts, delivery charges, cost breakdowns, settings or staff; quotes and orders are read-only once made. */
+const salesOnly = () => { const u = UI.session.adminId ? admin() : null; return !!u && u.role === 'Sales User'; };
+const SALES_ROUTES = ['a-dash', 'a-orders', 'a-basket', 'a-orderlist', 'a-order', 'a-quotes', 'a-quote'];
+const SALES_RO = ['a-quote', 'a-order'];
+const SALES_BLOCK = ['aAddLine', 'aDelLine', 'aNoteAsk', 'aSet', 'delLine', 'dupLine', 'editLine', 'ordStatus', 'aLineDoors', 'viewCust', 'orderPo', 'perm'];
+const salesBlocked = (kind, name) => { if (!salesOnly()) return false; if (kind === 'act') return SALES_BLOCK.includes(name) && SALES_RO.includes(UI.route); return SALES_RO.includes(UI.route) || ['ordDisc', 'ordDel', 'perm'].includes(name); };
 
 /* =========================================================
    UI infrastructure: routing, events, modal, toast
@@ -8474,11 +8484,12 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-act]');
   if (!t) { if (UI.open && !e.target.closest('.dd-wrap')) { UI.open = null; renderTopbarOnly(); } return; }
   const fn = A[t.dataset.act];
+  if (fn && salesBlocked('act', t.dataset.act)) { e.preventDefault(); toast('Sales users can view this but not change it'); return; }
   if (fn) { if (t.tagName === 'A' || t.tagName === 'BUTTON') e.preventDefault(); fn(t, e); }
 });
 document.addEventListener('input', e => { const t = e.target.closest('[data-in]'); if (t && IN[t.dataset.in]) IN[t.dataset.in](t, e); });
-document.addEventListener('change', e => { const t = e.target.closest('[data-chg]'); if (t && CH[t.dataset.chg]) CH[t.dataset.chg](t, e); });
-document.addEventListener('submit', e => { const f = e.target.closest('form[data-submit]'); if (f) { e.preventDefault(); SUB[f.dataset.submit] && SUB[f.dataset.submit](f, e); } });
+document.addEventListener('change', e => { const t = e.target.closest('[data-chg]'); if (t && CH[t.dataset.chg]) { if (salesBlocked('chg', t.dataset.chg)) { toast('Sales users can view this but not change it'); render(); return; } CH[t.dataset.chg](t, e); } });
+document.addEventListener('submit', e => { const f = e.target.closest('form[data-submit]'); if (f) { e.preventDefault(); if (salesOnly() && SALES_RO.includes(UI.route)) { toast('Sales users can view this but not change it'); return; } SUB[f.dataset.submit] && SUB[f.dataset.submit](f, e); } });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (DZ.open) { return; } if ($('#modal-root').innerHTML) closeModal(); else if (UI.open) { UI.open = null; renderTopbarOnly(); } }
 });
@@ -12522,6 +12533,27 @@ function doorPickers(st, chg) {
 const doorChoose = (st, f, v) => { if (f === 'drill') { st.drill = v !== 'no'; return; } st[f] = v || null; if (f === 'co') { st.style = null; st.colour = null; } if (f === 'style') st.colour = null; };
 CH.qDoor = t => { const d = UI.draft; if (!d) return; d.doors = d.doors || {}; doorChoose(d.doors, t.dataset.f, t.value); finishChanged('Doors updated'); };
 CH.ordDoor = t => { UI.orderDoors = UI.orderDoors || {}; doorChoose(UI.orderDoors, t.dataset.f, t.value); save(); const y = window.scrollY; render(); window.scrollTo(0, y); };
+/* Two-tone kitchens (user, 17 Dec 2026): the customer says how many colours (1 to 3). Each accent keeps its own cabinet colour,
+   edging and doors; pick Accent 1, add its cabinets, then switch to Accent 2. Every basket line carries its accent onto the order. */
+const OC_KEYS = ['orderColour', 'orderEdge', 'orderEdgeType', 'orderDoors'];
+const ocN = () => Math.max(1, Math.min(3, +UI.ocN || 1));
+const ocCur = () => Math.min(ocN() - 1, Math.max(0, +UI.ocCur || 0));
+const ocSlotName = i => i === 0 ? 'Main' : 'Accent ' + i;                       /* like the ITS quotation: Main colour (Kitchen Units), then Accent 1 and Accent 2 */
+const accentLabel = () => ocN() > 1 ? ocSlotName(ocCur()) : '';
+const ocSaveSlot = () => { UI.ocSlots = UI.ocSlots || []; const s = {}; OC_KEYS.forEach(k => { if (UI[k] !== undefined) s[k] = JSON.parse(JSON.stringify(UI[k])); }); UI.ocSlots[ocCur()] = s; };
+const ocLoadSlot = i => { const s = (UI.ocSlots || [])[i]; if (s) OC_KEYS.forEach(k => { UI[k] = s[k] === undefined ? undefined : JSON.parse(JSON.stringify(s[k])); }); };
+const ocRe = () => { save(); const y = window.scrollY; render(); window.scrollTo(0, y); };
+A.ocCount = t => { ocSaveSlot(); UI.ocN = +t.dataset.v; if (ocCur() !== (+UI.ocCur || 0)) { UI.ocCur = ocCur(); ocLoadSlot(UI.ocCur); } ocRe(); };
+A.ocSlot = t => { const i = +t.dataset.v; if (i === ocCur()) return; ocSaveSlot(); UI.ocCur = i; ocLoadSlot(i); ocRe(); };
+function ocAccentBar() {
+  const n = ocN(), cur = ocCur(), sel = on => on ? 'border-bottom:3px solid var(--ink)' : '';
+  const b = (act, v, txt, on) => `<button type="button" class="btn btn-secondary btn-sm" style="width:100%;min-width:0;padding:0 6px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${sel(on)}" data-act="${act}" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${txt}</button>`;
+  const name = i => { if (i === cur) { const c = orderColour(); return c ? c.code : ''; } const s = (UI.ocSlots || [])[i], c = s && ocList().find(x => x.id === s.orderColour); return c ? c.code : 'choose colour'; };
+  return `<div class="stack" style="gap:8px;margin-bottom:12px;max-width:640px">
+    <div><div class="muted" style="font-size:13px;margin-bottom:6px">How many colours in this kitchen?</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${[1, 2, 3].map(k => b('ocCount', k, k + (k === 1 ? ' colour' : ' colours'), n === k)).join('')}</div></div>
+    ${n > 1 ? `<div><div class="muted" style="font-size:13px;margin-bottom:6px">Now choosing for (pick its colour, add its cabinets, then switch):</div><div style="display:grid;grid-template-columns:repeat(${n},1fr);gap:8px">${Array.from({ length: n }, (_, i) => b('ocSlot', i, ocSlotName(i) + ' · ' + name(i), cur === i)).join('')}</div></div>` : ''}
+  </div>`;
+}
 function ocSelect() {
   const cur = orderColour(), l = ocList(), ed = ocEdge(), et = ocEdgeType();
   const opt = (c, sel) => `<option value="${c.id}" ${sel && c.id === sel.id ? 'selected' : ''}>${esc(c.name)} · ${esc(c.code)}</option>`;
@@ -12530,8 +12562,8 @@ function ocSelect() {
   /* type to search (user, 17 Dec 2026): the colour boxes take any part of a code or name, e.g. "U963" or "oak", and list the matches */
   const lbl = c => c.name + ' · ' + c.code;
   const dl = `<datalist id="oc-colours">${l.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${esc(lbl(c))}"></option>`).join('')}</datalist><datalist id="oc-edges"><option value="Match cabinet colour"></option>${l.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${esc(lbl(c))}"></option>`).join('')}</datalist>`;
-  return `${dl}<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end">
-    <label class="field" style="flex:1 1 260px;max-width:420px"><span class="lbl">Cabinet colour <span class="opt">type a code or name to search</span></span><div class="input-wrap">${ic('search', 16)}<input class="input" list="oc-colours" data-chg="orderColourType" aria-label="Cabinet colour" placeholder="Type a code or name, e.g. U963" value="${cur ? esc(lbl(cur)) : ''}" onfocus="this.select()" autocomplete="off"></div></label>
+  return `${dl}${ocAccentBar()}<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end">
+    <label class="field" style="flex:1 1 260px;max-width:420px"><span class="lbl">${accentLabel() ? accentLabel() + ' · ' : ''}Cabinet colour <span class="opt">type a code or name to search</span></span><div class="input-wrap">${ic('search', 16)}<input class="input" list="oc-colours" data-chg="orderColourType" aria-label="Cabinet colour" placeholder="Type a code or name, e.g. U963" value="${cur ? esc(lbl(cur)) : ''}" onfocus="this.select()" autocomplete="off"></div></label>
     <div class="field" style="flex:1 1 320px;max-width:520px"><span class="lbl">Edging</span><div class="row" style="gap:8px;flex-wrap:nowrap">${tick('2mm')}${tick('0.8mm')}<input class="input" style="flex:1;min-width:0" list="oc-edges" data-chg="orderEdgeType2" aria-label="Edging colour" placeholder="Match cabinet colour" value="${ed ? esc(lbl(ed)) : 'Match cabinet colour'}" onfocus="this.select()" autocomplete="off"></div></div></div>
     <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;margin-top:10px">${doorPickers(UI.orderDoors || {}, 'ordDoor')}</div>`;
 }
@@ -12656,7 +12688,7 @@ function bkLine(key) {
   if (DRW_UNITS[key]) { try { const r = poUnit(l); if (r && r.drw && r.drw.length) { const g = {}; r.drw.forEach(x => { const n = dpDrawerName(x); g[n] = (g[n] || 0) + 1; }); l.opt += ', ' + Object.entries(g).map(([n, c]) => c + ' x ' + n).join(', '); } if (r && r.ct) l.opt += ', ' + ctText(r.ct); } catch (e) { } }   // the drawer boxes the customer picked
   { const mk = key === 'robe' ? null : key, mc = mk && mtmCfg(mk); if (mc && mc.s.mtm) l.opt = 'MTM cabinet (made to measure), ' + l.w + ' wide x ' + (mtmFull(mc) ? bh(mc.s) + ' high x ' : '') + l.d + ' deep' + (mtmFull(mc) ? ', void ' + (l.v || 0) : '') + ', ' + l.opt; }
   { const dp = doorPick(UI.orderDoors); if (dp) l.doors = Object.assign(dp, { type: key === 'robe' ? 'Bedroom' : 'Kitchen' }); }   // OS: robes take the bedroom list, everything else the kitchen list                                      // the doors chosen go with every cabinet
-  Object.assign(l, { colourId: col ? col.id : null, colour: col ? col.name + ' · ' + col.code : 'No colour', group: '', pgrp: col ? ocGroup(col) : 1, edging: ocEdgeText() });
+  Object.assign(l, { colourId: col ? col.id : null, colour: col ? col.name + ' · ' + col.code : 'No colour', group: accentLabel(), pgrp: col ? ocGroup(col) : 1, edging: ocEdgeText() });
   return l;
 }
 A.bkAdd = t => {
@@ -12741,11 +12773,12 @@ CH.ordDel = t => { const o = ordFindEdit(t.dataset.id); if (o) { ordSetDelivery(
 function orderReview() {
   const units = ordUnits(UI.basket), adm = UI.route.startsWith('a-'), d = UI.orderDraft;
   const u = adm ? admin() : null, cu = adm ? cust(d.customerId) : me();
-  const o = { customerId: adm ? d.customerId : (cu && cu.id), reference: d.reference, notes: d.notes, placedByName: adm ? (u && u.name) : (cu && cu.contact), discountPct: adm ? (+d.discount || 0) : 0 };
-  if (adm) ordSetDelivery(o, d.delivery || '');
+  const so = salesOnly();
+  const o = { customerId: adm ? d.customerId : (cu && cu.id), reference: d.reference, notes: d.notes, placedByName: adm ? (u && u.name) : (cu && cu.contact), discountPct: so ? ((cu && +cu.discount) || 0) : adm ? (+d.discount || 0) : 0 };
+  if (adm && !so) ordSetDelivery(o, d.delivery || '');
   const form = `<div class="stack" style="gap:12px">
-    ${adm ? ordAdminFields(o, 'draft') : ''}
-    ${adm ? `<label class="field"><span class="lbl">Order for customer</span><select class="input" data-chg="ordCust"><option value="">Internal order (no customer)</option>${DB.customers.map(c => `<option value="${c.id}" ${d.customerId === c.id ? 'selected' : ''}>${esc(c.company)}</option>`).join('')}</select></label>` : ''}
+    ${adm && !so ? ordAdminFields(o, 'draft') : ''}
+    ${adm ? `<label class="field"><span class="lbl">Order for customer</span><select class="input" data-chg="ordCust"><option value="">${so ? 'Choose the customer' : 'Internal order (no customer)'}</option>${DB.customers.map(c => `<option value="${c.id}" ${d.customerId === c.id ? 'selected' : ''}>${esc(c.company)}</option>`).join('')}</select></label>` : ''}
     <label class="field"><span class="lbl">Your reference (optional)</span><input class="input" data-chg="ordRef" value="${esc(d.reference)}" placeholder="Job name or customer reference"></label>
     <label class="field"><span class="lbl">Notes for the factory (optional)</span><textarea class="input" rows="3" data-chg="ordNotes" placeholder="Anything we should know">${esc(d.notes)}</textarea></label>
     <div class="row" style="gap:10px;flex-wrap:wrap"><button class="btn btn-secondary" data-act="orderBackToBasket">${ic('arrowL', 16)} Back to basket</button><button class="btn btn-secondary" data-act="orderPdf" data-id="draft">${ic('download', 15)} PDF</button><span class="spacer"></span><button class="btn btn-primary" data-act="orderSubmit" style="min-width:200px">${ic('check', 16)} Submit order</button></div>
@@ -12765,6 +12798,7 @@ CH.ordNotes = t => { UI.orderDraft.notes = t.value.trim(); };
 A.orderSubmit = async () => {
   const lines = UI.basket || []; if (!lines.length) { toast('The basket is empty'); return; }
   const adm = UI.route.startsWith('a-'), d = UI.orderDraft, u = adm ? admin() : null, cu = adm ? cust(d.customerId) : me();
+  if (salesOnly()) { if (!cu) { toast('Choose the customer this order is for', { err: 1 }); return; } d.discount = +cu.discount || 0; d.delivery = ''; }   /* sales: always for a customer, at that customer's own discount */
   // the reference and notes boxes only report on change; read them straight from the page too, so a click straight after typing keeps them
   const rf = $('[data-chg="ordRef"]'), nt = $('[data-chg="ordNotes"]'); if (rf) d.reference = rf.value.trim(); if (nt) d.notes = nt.value.trim();
   DB.orders = DB.orders || [];
@@ -12808,7 +12842,8 @@ function aOrder(id) {
   const o = (DB.orders || []).find(x => x.id === id);
   if (!o) return `<div class="empty"><h4>Order not found</h4><button class="btn btn-secondary btn-sm" data-act="go" data-to="a-orderlist">Back to orders</button></div>`;
   const steps = ORD_FLOW.map(s => `<button class="btn ${o.status === s ? 'btn-primary' : 'btn-secondary'} btn-sm" data-act="ordStatus" data-id="${o.id}" data-s="${s}">${s}</button>`).join('') + `<button class="btn ${o.status === 'Rejected' ? 'btn-danger' : 'btn-secondary'} btn-sm" data-act="ordStatus" data-id="${o.id}" data-s="Rejected">Rejected</button>`;
-  const actions = `<div class="stack" style="gap:10px"><h4 style="margin:0">Discount and delivery</h4>${ordAdminFields(o, o.id)}<h4 style="margin:6px 0 0">Status</h4><div class="row" style="gap:6px;flex-wrap:wrap">${steps}</div><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-act="orderPdf" data-id="${o.id}">${ic('download', 15)} Download PDF</button><button class="btn btn-secondary btn-sm" data-act="orderPo" data-id="${o.id}">${ic('download', 15)} Purchase Order (PDF)</button><button class="btn btn-secondary btn-sm" data-act="ordCsv" data-id="${o.id}">${ic('download', 15)} Download cabinets (CSV)</button></div></div>
+  const so = salesOnly();
+  const actions = `<div class="stack" style="gap:10px">${so ? `<p class="muted" style="margin:0">Status: <b>${esc(o.status)}</b>. Discount and delivery are set by the office.</p>` : `<h4 style="margin:0">Discount and delivery</h4>${ordAdminFields(o, o.id)}<h4 style="margin:6px 0 0">Status</h4><div class="row" style="gap:6px;flex-wrap:wrap">${steps}</div>`}<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-act="orderPdf" data-id="${o.id}">${ic('download', 15)} Download PDF</button>${so ? '' : `<button class="btn btn-secondary btn-sm" data-act="orderPo" data-id="${o.id}">${ic('download', 15)} Purchase Order (PDF)</button>`}<button class="btn btn-secondary btn-sm" data-act="ordCsv" data-id="${o.id}">${ic('download', 15)} Download cabinets (CSV)</button></div></div>
     <div><h4 style="margin:0 0 6px">Timeline</h4>${o.timeline.slice().reverse().map(t => `<div class="muted" style="font-size:13px">${esc(fmtDT(t.at))} · ${esc(t.text)}${t.by ? ' · ' + esc(t.by) : ''}</div>`).join('')}</div>`;
   return `<button class="btn btn-ghost btn-sm" data-act="go" data-to="a-orderlist" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Orders</button>
   <div class="page-head"><div><h1>Order ${esc(o.number)}</h1><p>${esc(ordCustomer(o).company)} · ${o.units.length} cabinet${o.units.length === 1 ? '' : 's'}</p></div></div>
@@ -12875,7 +12910,7 @@ A.ordStatus = t => {
 A.ordCsv = t => {
   const o = (DB.orders || []).find(x => x.id === t.dataset.id); if (!o) return;
   const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-  const rows = [['Order', 'Unit', 'Code', 'Name', 'Width', 'Height', 'Depth', 'Void', 'Details', 'Colour', 'Edging']].concat([].concat(...o.units.map(u => [[o.number, u.n, u.code, u.name, u.w, u.h || '', u.d, u.v, u.opt, u.colour, u.edging]].concat((u.doorRows || []).map((r, i) => [o.number, u.n + '.' + (i + 1), '', r.kind + ' x ' + r.q, r.w, r.h, '', '', doorText(u.doors, r.kind), '', ''])))));
+  const rows = [['Order', 'Unit', 'Code', 'Name', 'Width', 'Height', 'Depth', 'Void', 'Details', 'Colour', 'Edging']].concat([].concat(...o.units.map(u => [[o.number, u.n, u.code, u.name, u.w, u.h || '', u.d, u.v, u.opt, (u.group ? u.group + ': ' : '') + u.colour, u.edging]].concat((u.doorRows || []).map((r, i) => [o.number, u.n + '.' + (i + 1), '', r.kind + ' x ' + r.q, r.w, r.h, '', '', doorText(u.doors, r.kind), '', ''])))));
   const blob = new Blob([rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = o.number + '.csv'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 };
@@ -12923,27 +12958,33 @@ function pdfLogo(doc, cx, y) {
   doc.setDrawColor(...line); doc.setLineWidth(.3); doc.line(M, y - 2, W - M, y - 2); y += 4;
   const spec = (k, v) => { T(k, M, y, { b: 1, s: 9 }); const ls = doc.splitTextToSize(pdfTxt(v || '-'), CW - 44); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...ink); doc.text(ls, M + 42, y); y += Math.max(1, ls.length) * 4.4 + 1.6; };
   spec('Cabinets', s.total + ' cabinet' + (s.total === 1 ? '' : 's') + ', ' + s.types.length + ' different type' + (s.types.length === 1 ? '' : 's') + (s.mtm ? ', ' + s.mtm + ' made to measure' : ''));
-  spec('Carcase Colour', s.colours.map(([k, n]) => k + (s.colours.length > 1 ? ' (x' + n + ')' : '')).join('\n'));
-  spec('Edging Colour', s.edgings.map(([k, n]) => k + (s.edgings.length > 1 ? ' (x' + n + ')' : '')).join('\n'));
+  /* two-tone (user, 17 Dec 2026): the main colour, then a finish block for each accent, like the ITS quotation */
+  const SECT = ['', 'Main', 'Accent 1', 'Accent 2'], secOf = u => u.group || '', secs = [...new Set(units.map(secOf))].sort((a, b) => SECT.indexOf(a) - SECT.indexOf(b));
+  const finish = list => { const cnt = f => { const m = {}; list.forEach(u => { const k = f(u); if (k) m[k] = (m[k] || 0) + 1; }); return Object.entries(m); }, j = a => a.map(([k, n]) => k + (a.length > 1 ? ' (x' + n + ')' : '')).join('\n');
+    spec('Carcase Colour', j(cnt(u => u.colour || 'No colour'))); spec('Edging Colour', j(cnt(u => u.edging))); const dr = cnt(u => u.doors ? doorText(u.doors) : ''); if (dr.length) spec('Doors', j(dr)); };
+  if (secs.length > 1 || (secs[0] && secs[0] !== 'Main')) { secs.forEach(g => { if (g && g !== 'Main') { y += 2; T(g, M, y, { b: 1, s: 10 }); y += 5.5; } finish(units.filter(u => secOf(u) === g)); }); }
+  else { spec('Carcase Colour', s.colours.map(([k, n]) => k + (s.colours.length > 1 ? ' (x' + n + ')' : '')).join('\n'));
+  spec('Edging Colour', s.edgings.map(([k, n]) => k + (s.edgings.length > 1 ? ' (x' + n + ')' : '')).join('\n')); }
   const tt = ordTotals(o, units);
   spec('Prices', s.sum ? GBP(tt.total) + ' inc VAT (' + GBP(tt.net) + ' ex VAT)' + (s.unpriced ? ', ' + s.unpriced + ' cabinet' + (s.unpriced === 1 ? '' : 's') + ' not fully priced' : '') : 'To be confirmed');
   if (o.notes) spec('Other', o.notes);
   y += 3;
   // every cabinet on its own row
   // every cabinet on its own row, laid out like the KBB order sheet: Pos, Qty, Code, L/R, Description, W, H, D, Notes, Price
-  T('Kitchen Units', M, y + 2, { b: 1, s: 11.5 }); y += 6;
   const desc = u => { const m = String(u.opt || '').match(/right hand(?: width)? (\d+) mm, left hand(?: width)? (\d+) mm/i); return (m ? u.name + ' - Right Hand Width ' + m[1] + ', Left Hand Width ' + m[2] : u.w + ' ' + u.name) + ' - ' + (u.h ? u.h + ' High ' : '') + u.d + ' Deep'; };
   const lr = u => { const o = u.opt || ''; if (/drawers/i.test(o) && !/hinge/i.test(o)) return 'Drawers'; const m = o.match(/^(left|right)\b/i) || o.match(/\b(left|right)\s+(?:door\s+)?hinge/i); return m ? m[1][0].toUpperCase() : ''; };
+  const unitTable = (title, list) => { if (y > 250) { doc.addPage(); y = 20; } T(title, M, y + 2, { b: 1, s: 11.5 }); y += 6;
   doc.autoTable({
     startY: y, margin: { left: M, right: M, bottom: 22 }, theme: 'plain',
     head: [['Pos', 'Qty', 'Code', 'L/R', 'Description', 'W', 'H', 'D', 'Notes', 'Price']],
-    body: [].concat(...units.map(u => [[String(u.n), '1', u.code, lr(u), desc(u), String(u.w), u.h ? String(u.h) : '', String(u.d), (/^(left|right)\b/i.test(u.opt || '') || /drawers/i.test(u.opt || '')) && lr(u) ? '' : (u.opt || ''), u.price != null ? GBP(u.price) : 'TBC'].map(pdfTxt)].concat((u.doorRows || []).map((r, i) => [u.n + '.' + (i + 1), String(r.q), '', '', r.kind + ': ' + doorText(u.doors, r.kind), String(r.w), String(r.h), '', 'Door size, height x width ' + r.h + ' x ' + r.w + (doorNoteC(r.cost) ? '. ' + doorNoteC(r.cost) : ''), r.cost && r.cost.txt ? r.cost.txt : 'TBC'].map(pdfTxt))))),
+    body: [].concat(...list.map(u => [[String(u.n), '1', u.code, lr(u), desc(u), String(u.w), u.h ? String(u.h) : '', String(u.d), (/^(left|right)\b/i.test(u.opt || '') || /drawers/i.test(u.opt || '')) && lr(u) ? '' : (u.opt || ''), u.price != null ? GBP(u.price) : 'TBC'].map(pdfTxt)].concat((u.doorRows || []).map((r, i) => [u.n + '.' + (i + 1), String(r.q), '', '', r.kind + ': ' + doorText(u.doors, r.kind), String(r.w), String(r.h), '', 'Door size, height x width ' + r.h + ' x ' + r.w + (doorNoteC(r.cost) ? '. ' + doorNoteC(r.cost) : ''), r.cost && r.cost.txt ? r.cost.txt : 'TBC'].map(pdfTxt))))),
     styles: { font: 'helvetica', fontSize: 8.4, cellPadding: { top: 1.8, bottom: 1.8, left: 1, right: 1 }, textColor: [0, 0, 0], lineColor: [120, 120, 120], lineWidth: 0, valign: 'top', overflow: 'linebreak' },
     headStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: 'bold', fontSize: 8.6, lineWidth: { bottom: .35 } },
     bodyStyles: { lineWidth: { bottom: .2 } },
     columnStyles: { 0: { cellWidth: 9 }, 1: { cellWidth: 9 }, 2: { cellWidth: 22 }, 3: { cellWidth: 12 }, 4: { cellWidth: 46 }, 5: { cellWidth: 10 }, 6: { cellWidth: 9 }, 7: { cellWidth: 9 }, 8: { cellWidth: 'auto' }, 9: { halign: 'right', cellWidth: 19 } },
     didParseCell: d => { if (d.column.index === 9 && d.section === 'head') d.cell.styles.halign = 'right'; }
-  });  y = doc.lastAutoTable.finalY + 6;
+  });  y = doc.lastAutoTable.finalY + 6; };
+  secs.forEach(g => unitTable(!g || g === 'Main' ? 'Kitchen Units' : g, units.filter(u => secOf(u) === g)));
   if (s.sum) {                                                                                              // the order total under the price column
     const rows = [['Cabinets', GBP(tt.sub)]]; if (tt.pct) rows.push(['Discount ' + tt.pct + '%', '-' + GBP(tt.disc)]); if (o.deliveryName) rows.push([o.deliveryName, GBP(tt.del)]);
     rows.push(['Total ex VAT', GBP(tt.net)], ['VAT at ' + tt.vr + '%', GBP(tt.vat)]); if (y + rows.length * 5 + 10 > 275) { doc.addPage(); y = 20; }
@@ -13446,7 +13487,7 @@ function cBasket() {
       ${cu ? `<div style="margin-top:6px"><b class="tnum" style="font-size:17px">${GBP(cu.price)}</b> <span class="muted">each${l.qty > 1 ? ' · ' + GBP(cu.price * l.qty) + ' for ' + l.qty : ''}${cu.mtm ? ' · includes the MTM surcharge' : ''}</span></div>` : `<div style="margin-top:6px"><b>Price to be confirmed</b> <span class="muted">(cabinets with drawers are not priced yet)</span></div>`}
       ${l.doors ? (() => { const dr = doorRowsPriced(l), dt = doorsTotal(dr); return dr.length ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--surface-2,#0000000a);font-size:13px"><b>Doors:</b> ${esc(doorText(l.doors))}<br>${dr.map((r, i) => `<span class="mono">${ix + 1}.${i + 1}</span> ${esc(r.kind)}${r.q > 1 ? ' x ' + r.q : ''}: ${r.h} x ${r.w} mm · <b>${esc(r.cost.txt || 'TBC')}</b>${doorNoteC(r.cost) ? ' <span class="muted">(' + esc(doorNoteC(r.cost)) + ')</span>' : ''}`).join('<br>')}${dt ? `<br><b>Doors: ${GBP(dt)}</b> <span class="muted">each cabinet, OS list price, ex VAT</span>` : ''}</div>` : ''; })() : ''}
       ${cu && cu.miss.length ? `<div class="muted" style="font-size:12.5px">Not fully priced: ${esc(cu.miss.join('; '))}</div>` : ''}
-      ${cu && adm ? `<details style="margin-top:6px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Cost breakdown${cu.approx ? ' (part sizes are an estimate)' : ''}</summary><table class="tbl" style="margin-top:6px"><tbody>${cu.lines.map(x => `<tr><td>${esc(x[0])}</td><td class="muted">${esc(x[1])}</td><td class="num tnum">${GBP(x[2])}</td></tr>`).join('')}<tr><td class="strong">Price</td><td></td><td class="num tnum strong">${GBP(cu.price)}</td></tr></tbody></table></details>` : ''}</div>
+      ${cu && adm && !salesOnly() ? `<details style="margin-top:6px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Cost breakdown${cu.approx ? ' (part sizes are an estimate)' : ''}</summary><table class="tbl" style="margin-top:6px"><tbody>${cu.lines.map(x => `<tr><td>${esc(x[0])}</td><td class="muted">${esc(x[1])}</td><td class="num tnum">${GBP(x[2])}</td></tr>`).join('')}<tr><td class="strong">Price</td><td></td><td class="num tnum strong">${GBP(cu.price)}</td></tr></tbody></table></details>` : ''}</div>
       <div class="row" style="gap:6px"><button class="btn btn-secondary btn-sm" data-act="bkQty" data-id="${l.id}" data-d="-1" aria-label="Fewer">−</button><b style="min-width:28px;text-align:center">${l.qty}</b><button class="btn btn-secondary btn-sm" data-act="bkQty" data-id="${l.id}" data-d="1" aria-label="More">+</button>
       <button class="btn btn-ghost btn-sm" data-act="bkDel" data-id="${l.id}" aria-label="Remove">${ic('trash', 16)}</button></div></div></article>`; }).join('')}
     <div class="row"><span class="muted">${basketCount()} unit${basketCount() === 1 ? '' : 's'} in the basket · <b class="tnum">${GBP(sum)}</b> ex VAT${unpr ? ' (' + unpr + ' line' + (unpr === 1 ? '' : 's') + ' not priced yet or not fully priced)' : ''}.</span><span class="spacer"></span><button class="btn btn-ghost" data-act="bkClear">Empty basket</button><button class="btn btn-primary" data-act="orderFinalise">${ic('check', 16)} Finalise order</button></div></div>`;
@@ -14839,17 +14880,18 @@ function adminView(r, p) {
   const u = admin(); if (!u) { UI.session.adminId = null; return adminLoginView(); }
   const V = { 'a-dash': aDash, 'a-orders': cOrders, 'a-basket': cBasket, 'a-orderlist': aOrderList, 'a-order': aOrder, 'a-quotes': aQuotes, 'a-quote': aQuote, 'a-customers': aCustomers, 'a-discounts': aDiscounts, 'a-files': aFiles, 'a-pricing': aPricing, 'a-roles': aRoles, 'a-settings': aSettings };
   if (CLOUD.on) V['a-users'] = aStaffCloud;                                       // shared database: real staff logins
+  const so = salesOnly(); if (so && !SALES_ROUTES.includes(r)) { r = 'a-orders'; UI.route = r; }
   const content = V[r] ? V[r](p) : ENT[r.slice(2)] ? entPage(r.slice(2)) : aDash();
   const act = r === 'a-quote' ? 'a-quotes' : r === 'a-order' ? 'a-orderlist' : r === 'a-basket' ? 'a-orders' : r;
   const pend = DB.quotes.filter(q => q.status === 'Submitted').length;
   const n = (id, icon, label, extra = '') => `<button class="nav ${act === id ? 'on' : ''}" data-act="go" data-to="${id}">${ic(icon, 18)}<span>${label}</span>${extra}</button>`;
-  return `<div class="app admin${UI.nav ? ' nav-open' : ''}">
+  return `<div class="app admin${UI.nav ? ' nav-open' : ''}${so && SALES_RO.includes(r) ? ' sales-ro' : ''}">
     <aside class="side" aria-label="Admin navigation">
       <a data-act="go" data-to="a-dash" style="text-decoration:none">${logo(true)}</a>
       ${n('a-dash', 'chart', 'Dashboard')}
-      <div class="grp">Sales</div>${n('a-orders', 'cube', 'New Orders').replace('data-act="go"', 'data-act="orders"')}${n('a-orderlist', 'file', 'Orders', (DB.orders || []).some(o => o.status === 'Submitted') ? `<span class="badge">${DB.orders.filter(o => o.status === 'Submitted').length}</span>` : '')}${n('a-quotes', 'file', 'Quotes', pend ? `<span class="badge">${pend}</span>` : '')}${n('a-customers', 'users', 'Customers')}${n('a-discounts', 'percent', 'Discounts')}${n('a-files', 'clip', 'Designs / Attachments')}
-      <div class="grp">Catalogue</div>${n('a-items', 'box', 'Items')}${n('a-categories', 'grid', 'Categories')}${n('a-rooms', 'room', 'Rooms')}${n('a-cabColours', 'palette', 'Cabinet Colours')}${n('a-doorStyles', 'door', 'Door Styles')}${n('a-doorColours', 'palette', 'Door Colours')}${n('a-edgingColours', 'palette', 'Edging Colours')}${n('a-drawerTypes', 'layers', 'Drawer Types')}${n('a-worktopColours', 'worktop', 'Worktop Colours')}${n('a-legTypes', 'layers', 'Legs & Plinths')}${n('a-pricing', 'pound', 'Pricing')}
-      <div class="grp">System</div>${n('a-users', 'user', 'Users')}${n('a-roles', 'shield', 'Roles & Permissions')}${n('a-settings', 'settings', 'Settings')}
+      <div class="grp">Sales</div>${n('a-orders', 'cube', 'New Orders').replace('data-act="go"', 'data-act="orders"')}${n('a-orderlist', 'file', 'Orders', (DB.orders || []).some(o => o.status === 'Submitted') ? `<span class="badge">${DB.orders.filter(o => o.status === 'Submitted').length}</span>` : '')}${n('a-quotes', 'file', 'Quotes', pend ? `<span class="badge">${pend}</span>` : '')}${so ? '' : n('a-customers', 'users', 'Customers')}${so ? '' : n('a-discounts', 'percent', 'Discounts') + n('a-files', 'clip', 'Designs / Attachments')}
+      ${so ? '' : `<div class="grp">Catalogue</div>${n('a-items', 'box', 'Items')}${n('a-categories', 'grid', 'Categories')}${n('a-rooms', 'room', 'Rooms')}${n('a-cabColours', 'palette', 'Cabinet Colours')}${n('a-doorStyles', 'door', 'Door Styles')}${n('a-doorColours', 'palette', 'Door Colours')}${n('a-edgingColours', 'palette', 'Edging Colours')}${n('a-drawerTypes', 'layers', 'Drawer Types')}${n('a-worktopColours', 'worktop', 'Worktop Colours')}${n('a-legTypes', 'layers', 'Legs & Plinths')}${n('a-pricing', 'pound', 'Pricing')}
+      <div class="grp">System</div>${n('a-users', 'user', 'Users')}${n('a-roles', 'shield', 'Roles & Permissions')}${n('a-settings', 'settings', 'Settings')}`}
       <button class="nav" data-act="alogout">${ic('logout', 18)}<span>Logout</span></button>
       <div class="side-foot"><div class="acct"><span class="av">${initials(u.name)}</span><div style="min-width:0"><b>${esc(u.name)}</b><span class="muted">${esc(u.role)}</span></div></div></div>
     </aside>
@@ -14868,7 +14910,7 @@ function adminTop() {
     <div class="dd-wrap"><button class="btn btn-ghost btn-icon bell" data-act="dd" data-dd="anotif" aria-label="Notifications">${ic('bell', 20)}${unread ? `<span class="dot">${unread}</span>` : ''}</button>
       ${UI.open === 'anotif' ? `<div class="dd"><div class="dd-h">Notifications<span class="spacer"></span>${unread ? `<button class="btn btn-ghost btn-sm" data-act="readAll" data-to="admin">Mark all read</button>` : ''}</div><div class="dd-list">${notifList('admin', 'a-quote')}</div></div>` : ''}</div>
     <div class="dd-wrap"><button class="user-chip" data-act="dd" data-dd="auser"><span class="av">${initials(u.name)}</span><span class="txt" style="text-align:left"><b>${esc(u.name)}</b><small>${esc(u.role)}</small></span>${ic('chevD', 16)}</button>
-      ${UI.open === 'auser' ? `<div class="dd dd-menu" style="width:220px"><button data-act="go" data-to="a-settings">${ic('settings', 17)}Settings</button><button data-act="go" data-to="a-roles">${ic('shield', 17)}Roles & Permissions</button><div class="divider"></div><button data-act="alogout">${ic('logout', 17)}Logout</button></div>` : ''}</div>
+      ${UI.open === 'auser' ? `<div class="dd dd-menu" style="width:220px">${salesOnly() ? '' : `<button data-act="go" data-to="a-settings">${ic('settings', 17)}Settings</button><button data-act="go" data-to="a-roles">${ic('shield', 17)}Roles & Permissions</button><div class="divider"></div>`}<button data-act="alogout">${ic('logout', 17)}Logout</button></div>` : ''}</div>
   </header>`;
 }
 A.alogout = async () => {
@@ -15802,7 +15844,7 @@ async function cloudPush() {
       const gone = [...CLOUD.snap[k].keys()].filter(id => !seen.has(id) && (k !== 'customers' || staff));
       if (gone.length) { const res = await sb.from(m.t).delete().in('id', gone); if (res.error) throw res.error; gone.forEach(id => CLOUD.snap[k].delete(id)); }
     }
-    if (staff) {
+    if (staff && !salesOnly()) {                                                   /* a Sales User can't change the catalogue, prices or settings (the database refuses it too) */
       for (const key of CL_SHARED) { if (DB[key] === undefined) continue; const j = JSON.stringify(DB[key]); if (CLOUD.snap.shared.get(key) === j) continue; cloudSync('busy'); const res = await sb.from('shared').upsert({ key, data: DB[key] }); if (res.error) throw res.error; CLOUD.snap.shared.set(key, j); }
       for (const key of CL_STAFF) { const doc = clStaffDoc(key); if (doc === undefined) continue; const j = JSON.stringify(doc); if (CLOUD.snap.staff_only.get(key) === j) continue; const res = await sb.from('staff_only').upsert({ key, data: doc }); if (res.error) throw res.error; CLOUD.snap.staff_only.set(key, j); }
     }
