@@ -8521,7 +8521,13 @@ function toast(msg, opt = {}) {
 /* =========================================================
    Render root
    ========================================================= */
+/* after an order is submitted every cabinet goes back to its standard size and options (user, 18 Dec 2026): a copy of each cabinet's settings is taken at the first screen */
+const cabStates = () => Object.assign(Object.fromEntries(Object.entries(DPK).map(([k, v]) => ['dp:' + k, v])), { base: BASE, sink: SINK, dl: DL, bin: BIN, spo: SPO, bel: BEL, wine: WINE, crv: CRV, oven: OVEN, ff: FF, ohl: OHL, lc: LC, pan: PAN, spt: SPT, lpl: LPL, tlr: TLR, ldy: LDY, bro: BRO, dlw: DLW, dlr: DLR, mtm: MTM, corner: CORNER, lsh: LSH, robe: ROBE, dresser: DRS, mwall: MW, blwall: BL, brg: BRG, cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, awall: AW, wall: WALLS.w, wallg: WALLS.g });
+let CAB_DEF = null;
+const cabSnap = () => { if (!CAB_DEF) try { CAB_DEF = clone(cabStates()); } catch (e) { console.error(e); } };
+const cabReset = () => { if (!CAB_DEF) return; const now = cabStates(); Object.entries(CAB_DEF).forEach(([k, def]) => { const s = now[k]; if (!s) return; Object.keys(s).forEach(x => delete s[x]); Object.assign(s, clone(def)); }); };
 function render() {
+  cabSnap();
   const [r, p] = routeParts();
   let html;
   if (typeof CLOUD !== 'undefined' && CLOUD.booting && (r.startsWith('a-') || r.startsWith('c-'))) html = `<div style="min-height:100vh;display:grid;place-items:center"><div class="muted" style="font-size:15px">Loading your account…</div></div>`;
@@ -11429,7 +11435,7 @@ const WALL_WIDTHS = [150, 200, 250, 300, 350, 400, 450, 500, 600, 700, 800, 900,
 const WALL_PREFIX = nearestKeyMap({ 575: 'WS', 720: 'WM', 900: 'WT' });
 const WALL_SHELVES = nearestKeyMap({ 575: 1, 720: 2, 900: 3 });
 const WALL_LIM = { d: [300, 600], v: [0, 100] };
-const wallClamp = () => { WALL.d = Math.min(WALL_LIM.d[1], Math.max(WALL.mtm ? 200 : WALL_LIM.d[0], WALL.d)); WALL.v = Math.min(Math.min(WALL_LIM.v[1], WALL.d - 150), Math.max(WALL_LIM.v[0], WALL.v)); if (WALL.shelves != null) WALL.shelves = Math.min(8, Math.max(0, Math.round(WALL.shelves))); };
+const wallClamp = () => { WALL.d = Math.min(WALL_LIM.d[1], Math.max(WALL.mtm ? 100 : WALL_LIM.d[0], WALL.d)); WALL.v = Math.min(Math.min(WALL_LIM.v[1], WALL.d - 150), Math.max(WALL_LIM.v[0], WALL.v)); if (WALL.shelves != null) WALL.shelves = Math.min(8, Math.max(0, Math.round(WALL.shelves))); };
 const WALL_BACK_T = 18.2;                                       // thickness of the back panel
 const glassShelfSize = () => ({ w: WALL.w - 43, d: Math.round((WALL.d - (WALL.v + WALL_BACK_T) - 20) * 10) / 10 });   // glass shelf: width - 43, depth - (void + 18.2 back) - 20 gap at the front
 const glassPegs = () => wallShelves() * 4;                       // each glass shelf sits on 4 glass shelf pegs
@@ -12897,6 +12903,7 @@ A.orderSubmit = async () => {
   DB.notifications[0].orderId = order.id;
   { const dd = UI.basketDraftId && draftById(UI.basketDraftId); if (dd) { DB.drafts = DB.drafts.filter(x => x.id !== dd.id); draftCloud('del', dd); } UI.basketDraftId = null; }   /* the order is placed, so its draft goes */
   UI.basket = []; UI.orderStep = null; UI.orderDraft = { reference: '', notes: '', customerId: '', nc: {}, deliverTo: '' };
+  cabReset();
   save(); renderTopbarOnly();
   if (CLOUD.on && CLOUD.user) { await cloudFlush(); if (CLOUD.failed) toast('The order is saved on this screen but not on the server yet. Keep this page open; it keeps trying.', { err: 1 }); }   // the database gives the order its final number
   toast('Order ' + order.number + ' submitted');
@@ -14009,27 +14016,27 @@ const mtmNearest = (list, v) => list.reduce((a, b) => Math.abs(b - v) < Math.abs
 function mtmCfg(key) {
   const wallKey = key === 'wallg' ? 'g' : 'w';
   switch (key) {
-    case 'base': return { s: BASE, ref: () => baseRefresh(), depth: false, wLim: [100, 1500], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => baseWidths().map(i => +i.w) };
-    case 'sink': return { s: SINK, ref: () => sinkRefresh(), depth: false, wLim: [100, 1500], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => SINK_WIDTHS };
+    case 'base': return { s: BASE, ref: () => baseRefresh(), depth: false, wLim: [100, 1500], dLim: [100, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => baseWidths().map(i => +i.w) };
+    case 'sink': return { s: SINK, ref: () => sinkRefresh(), depth: false, wLim: [100, 1500], dLim: [100, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => SINK_WIDTHS };
     case 'bin': return { s: BIN, ref: () => binRefresh(), full: true, wLim: [150, 1200], dLim: [300, 800], dStd: [570], widths: () => BIN_WIDTHS };   // pull-outs MTM (user, 17 Dec 2026)
-    case 'wine': return { s: WINE, ref: () => wineRefresh(), full: true, pre: () => { if (!WINE.mtm) WINE.w = wineOpt().w; }, wLim: [150, 1200], dLim: [300, 800], dStd: [570], widths: () => [wineOpt().w] };
+    case 'wine': return { s: WINE, ref: () => wineRefresh(), full: true, pre: () => { if (!WINE.mtm) WINE.w = wineOpt().w; }, wLim: [150, 1200], dLim: [100, 800], dStd: [570], widths: () => [wineOpt().w] };
     case 'spo': return { s: SPO, ref: () => spoRefresh(), full: true, wLim: [100, 600], dLim: [300, 800], dStd: [570], widths: () => SPO_WIDTHS };
     case 'dl': return { s: DL, ref: () => dlRefresh(), depth: false, wLim: [100, 1500], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => DL_WIDTHS };
-    case 'corner': return { s: CORNER, ref: () => cornerRefresh(), depth: false, wLim: [500, 1800], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => CORNER_WIDTHS, afterW: () => { CORNER.dws = null; CORNER.door = cornerDoor(); } };
-    case 'wall': case 'wallg': return { full: true, hLim: [200, 1300], hStd: h => mtmNearest(WALL_HEIGHTS, h), s: WALLS[wallKey], pre: () => { WK = wallKey; }, ref: () => { WK = wallKey; wallRefresh(); }, depth: false, wLim: [100, 1500], dLim: [200, 600], dStd: [300, 600], heightNote: 'one of the three wall heights (575, 720 or 900), picked above', widths: () => WALL_WIDTHS, after: () => { WK = wallKey; wallClamp(); } };
-    case 'cwall': return { full: true, hLim: [200, 1300], hStd: h => mtmNearest(WALL_HEIGHTS, h), s: CW, ref: () => cwRefresh(), depth: false, wLim: [400, 1500], dLim: [200, 600], dStd: [300, 600], heightNote: 'one of the three wall heights (575, 720 or 900), picked above', widths: () => CW_WIDTHS, afterW: () => { CW.door = Math.round(CW.w / 2); }, after: () => cwClamp() };
+    case 'corner': return { s: CORNER, ref: () => cornerRefresh(), depth: false, wLim: [500, 1800], dLim: [100, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => CORNER_WIDTHS, afterW: () => { CORNER.dws = null; CORNER.door = cornerDoor(); } };
+    case 'wall': case 'wallg': return { full: true, hLim: [200, 1300], hStd: h => mtmNearest(WALL_HEIGHTS, h), s: WALLS[wallKey], pre: () => { WK = wallKey; }, ref: () => { WK = wallKey; wallRefresh(); }, depth: false, wLim: [100, 1500], dLim: [100, 600], dStd: [300, 600], heightNote: 'one of the three wall heights (575, 720 or 900), picked above', widths: () => WALL_WIDTHS, after: () => { WK = wallKey; wallClamp(); } };
+    case 'cwall': return { full: true, hLim: [200, 1300], hStd: h => mtmNearest(WALL_HEIGHTS, h), s: CW, ref: () => cwRefresh(), depth: false, wLim: [400, 1500], dLim: [100, 600], dStd: [300, 600], heightNote: 'one of the three wall heights (575, 720 or 900), picked above', widths: () => CW_WIDTHS, afterW: () => { CW.door = Math.round(CW.w / 2); }, after: () => cwClamp() };
     case 'dresser': return { s: DRS, ref: () => drsRefresh(), depth: true, wLim: [200, 1500], dLim: [200, 600], dStd: [300, 330], heightNote: 'locked to 1065, 1210 or 1390', widths: () => DRS_WIDTHS, after: () => drsClamp() };
   }
   if (key === 'ohl') return { s: OHL, ref: () => ohlRefresh(), full: true, wLim: [400, 900], hLim: [1200, 2600], hStd: h => mtmNearest([1970, 2150], h), dLim: [300, 800], dStd: [570], widths: () => [600] };   // oven housing MTM: width, height, depth and void (user, 16 Dec 2026)
   /* larders (user, 16 Dec 2026): MTM edits width, height, depth and void; unticked, they go back to a standard width and 1970 / 2150 */
-  const LARD = (s, ref, widths, wLim) => ({ s, ref, full: true, wLim: wLim || [200, 1500], hLim: [1200, 2600], hStd: h => mtmNearest([1970, 2150], h), dLim: [300, 800], dStd: [570], widths });
+  const LARD = (s, ref, widths, wLim, dMin) => ({ s, ref, full: true, wLim: wLim || [200, 1500], hLim: [1200, 2600], hStd: h => mtmNearest([1970, 2150], h), dLim: [dMin || 100, 800], dStd: [570], widths });
   if (key === 'tlr') return LARD(TLR, () => tlrRefresh(), () => TLR_WIDTHS);
   if (key === 'bro') return LARD(BRO, () => broRefresh(), () => BRO_WIDTHS);
   if (key === 'ff') return LARD(FF, () => ffRefresh(), () => [600], [500, 900]);
   if (key === 'pan') return Object.assign(LARD(PAN, () => panRefresh(), () => [1000], [600, 1500]), { after: () => { PAN.w = PAN.mtm ? (PAN.w || PAN_W) : PAN_W; } });
-  if (key === 'spt') return LARD(SPT, () => sptRefresh(), () => SPT_WIDTHS);
-  if (key === 'lpl') return LARD(LPL, () => lplRefresh(), () => LPL_WIDTHS);
-  if (key === 'lc') return { s: LC, ref: () => lcRefresh(), full: true, hLim: [1200, 2600], hStd: h => mtmNearest([1970, 2150], h), depth: false, wLim: [400, 1800], dLim: [200, 800], dStd: [570], heightNote: 'one of 1970 or 2150, picked above', widths: () => LC_WIDTHS, afterW: () => { LC.door = lcDoor(); }, after: () => { LC.door = lcDoor(); } };
+  if (key === 'spt') return LARD(SPT, () => sptRefresh(), () => SPT_WIDTHS, null, 300);   /* units with runners keep their old minimum depth (user, 18 Dec 2026) */
+  if (key === 'lpl') return LARD(LPL, () => lplRefresh(), () => LPL_WIDTHS, null, 300);
+  if (key === 'lc') return { s: LC, ref: () => lcRefresh(), full: true, hLim: [1200, 2600], hStd: h => mtmNearest([1970, 2150], h), depth: false, wLim: [400, 1800], dLim: [100, 800], dStd: [570], heightNote: 'one of 1970 or 2150, picked above', widths: () => LC_WIDTHS, afterW: () => { LC.door = lcDoor(); }, after: () => { LC.door = lcDoor(); } };
   if (key.slice(0, 3) === 'dp:') { const id = key.slice(3); return { s: DPK[id], ref: () => dpRefresh(id), depth: false, wLim: [100, 1500], dLim: [200, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => dpWidths(dpType(id)) }; }
   return null;
 }
@@ -14065,7 +14072,7 @@ CH.mtmSize = t => {
   const c = mtmCfg(t.dataset.k), f = t.dataset.f; if (!c) return;
   if (c.pre) c.pre();
   let v = Math.round(+t.value); if (!isFinite(v)) v = c.s[f];
-  const lim = f === 'w' ? c.wLim : f === 'h' ? (c.hLim || MTM_H_LIM) : f === 'v' ? [MTM_V_LIM[0], Math.min(MTM_V_LIM[1], (c.s.d || 570) - 200)] : c.dLim;
+  const lim = f === 'w' ? c.wLim : f === 'h' ? (c.hLim || MTM_H_LIM) : f === 'v' ? [MTM_V_LIM[0], Math.min(MTM_V_LIM[1], Math.max(0, (c.s.d || 570) - 100))] : c.dLim;
   c.s[f] = Math.min(lim[1], Math.max(lim[0], v));
   if (f === 'w' && c.afterW) c.afterW();
   if (c.after) c.after();
