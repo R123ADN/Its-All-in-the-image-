@@ -8715,9 +8715,11 @@ const mailEnquiry = async row => {
   const key = ((window.ECB_MAIL || {}).web3formsKey || '').trim();
   if (!key) return;
   try {
-    await fetch('https://api.web3forms.com/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({
+    const res = await fetch('https://api.web3forms.com/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({
       access_key: key, subject: 'Website enquiry from ' + row.name + (row.company ? ' (' + row.company + ')' : ''), from_name: 'ITS Online Portal',
       replyto: row.email, name: row.name, company: row.company || '-', email: row.email, phone: row.phone || '-', message: row.message, botcheck: '' }) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || j.success === false) console.error('Enquiry email not sent:', res.status, j.message || j); else console.info('Enquiry email sent');
   } catch (e) { console.error('Enquiry email failed', e); }
 };
 SUB.contact = async f => {

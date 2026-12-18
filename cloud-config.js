@@ -12,5 +12,5 @@ window.ECB_CLOUD = {
 /* Contact form email (Web3Forms, free). Paste the Access Key that web3forms.com emails to queries@itsonlineportal.co.uk.
    This key is meant to be public: it can only send messages to that one mailbox. Leave empty to only save messages in the portal. */
 window.ECB_MAIL = {
-  web3formsKey: 'cc046bc4-2bf4-4753-9ea2-670fe148c1ad'
+  web3formsKey: '0cbcc66c-618f-4f05-9473-90a40b21c118'
 };
