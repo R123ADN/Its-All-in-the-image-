@@ -9538,10 +9538,11 @@ function baseArt(w, d, h, hinge, vd, opts) {
       const zf = d + j.pull, sh = j.ah ? j.ah.s : Math.min(110, (j.ytop - j.ybot) * 0.7), yf = j.ybot + (j.ah ? 14 : 28), zb = Math.max(vd + 30, zf - 460);
       boxes.forEach(([xl, xr]) => {
         if (!(j.pull > 0 || o.noFronts)) return;                    // the details view drops the fronts but keeps the boxes
-        q([P(xl, yf, zb), P(xr, yf, zb), P(xr, yf, zf), P(xl, yf, zf)], '#e4e1dc');                                          // box floor
-        q([P(xl, yf, zb), P(xr, yf, zb), P(xr, yf + sh, zb), P(xl, yf + sh, zb)], '#a7adb2');                                // box back
-        q([P(xl, yf, zb), P(xl, yf + sh, zb), P(xl, yf + sh, zf), P(xl, yf, zf)], '#9aa0a6');                                // box left wall, inside
-        q([P(xr, yf, zb), P(xr, yf, zf), P(xr, yf + sh, zf), P(xr, yf + sh, zb)], '#b9bfc4');                                // box right wall, outside
+        const mc = dr.mfc ? (t2 => baseShade(FC, t2)) : null;                                                                  /* MFC drawer boxes (pantry): the cabinet colour, not metal (user, 18 Dec 2026) */
+        q([P(xl, yf, zb), P(xr, yf, zb), P(xr, yf, zf), P(xl, yf, zf)], mc ? mc(0.18) : '#e4e1dc');                                          // box floor
+        q([P(xl, yf, zb), P(xr, yf, zb), P(xr, yf + sh, zb), P(xl, yf + sh, zb)], mc ? mc(-0.12) : '#a7adb2');                                // box back
+        q([P(xl, yf, zb), P(xl, yf + sh, zb), P(xl, yf + sh, zf), P(xl, yf, zf)], mc ? mc(-0.2) : '#9aa0a6');                                // box left wall, inside
+        q([P(xr, yf, zb), P(xr, yf, zf), P(xr, yf + sh, zf), P(xr, yf + sh, zb)], mc ? mc(0.06) : '#b9bfc4');                                // box right wall, outside
         if (j.inf || (dr.allInf && o.noFronts && j.front)) innerFront(xl - 4, xr + 4, yf, zf, j.ah || { s: sh });   // the internal front on the internal drawer: a Blum inner front
         if (j.ah) antTop(xl, xr, yf, zb, zf, j.ah);                                                               // D drawers: gallery rail or glass sides
       });
@@ -10618,7 +10619,7 @@ const panCode = () => (PAN.h >= 2060 ? 'LTP' : 'LMP') + (PAN.chest ? ({ Antaro: 
 const panHinges = () => 10;                                                   // no blank: 10 hinges, full height or split doors
 const panArt = (extra, bare) => baseArt(panW(), PAN.d, PAN.h, 'left', PAN.v, Object.assign({ doors: !bare, noPost: true, fullTop: true, noRail: true, splitDoors: panSplit() ? { bot: panDoorSizes().bot } : null },
   PAN.chest ? { shelfN: 3, shelfFrom: 150 + panZoneOf() + 18, fixedShelfAt: 150 + panZoneOf() + 18, fillers: { w: PAN_FILL, h: panZoneOf() },
-    drawers: { fronts: panFronts(), open: [170, 0, 0], h: panZoneOf() - 4, bottom: true, inset: PAN_FILL, scallop: !panSlab() } } : { shelfN: 5 }, extra));      // with the chest: a fixed shelf on top of the drawers and 2 shelves above; without: 5 equal adjustable shelves
+    drawers: { fronts: panFronts(), open: [170, 0, 0], h: panZoneOf() - 4, bottom: true, inset: PAN_FILL, scallop: !panSlab(), mfc: PAN.sys === 'MFC' } } : { shelfN: 5 }, extra));      // with the chest: a fixed shelf on top of the drawers and 2 shelves above; without: 5 equal adjustable shelves
 function panPick(sel) {
   const btn = (act, v, text, on) => `<button class="btn btn-secondary btn-sm" style="width:100%;min-width:0;padding:0 6px;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${text}</button>`;
   return `<div class="muted">Height:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${[1970, 2150].map(h => btn('panH', h, h + ' high', PAN.h === h)).join('')}</div>
