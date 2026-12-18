@@ -11993,15 +11993,16 @@ A.mwD = t => { MW.d = +t.dataset.v; mwRefresh(); };
 CH.mwDim = t => { const k = t.dataset.k; let val = Math.round(+t.value); if (!isFinite(val)) val = MW[k]; MW[k] = val; mwClamp(); mwRefresh(); };
 /* Kitchen > All Wall Units: Boiler Wall Housing. One fixed size: 600 wide, 900 high, 400 deep, code WT600BOILER. No back; it still
    hangs on the wall, so it has 2 wall hangers and 2 wall plates. It always goes out flat pack, with 8 MP and 8 WD, and 2 hinges are supplied with it; there is no door and no door option. */
-const BL = { hinge: 'left', d: 400 };
+const BL = { hinge: 'left', d: 400, w: 600, h: 900, v: 0 };
 const BL_W = 600, BL_H = 900, BL_D_MIN = 400, BL_D_MAX = 600;                           // 600 wide and 900 high are fixed; the depth starts at 400 and can be made deeper
-const blClamp = () => { BL.d = Math.min(BL_D_MAX, Math.max(BL_D_MIN, BL.d)); };
-const blCode = () => 'WT600BOILER' + (BL.d > BL_D_MIN ? Math.round(BL.d / 10) + 'D' : '');   // 400 deep is WT600BOILER; deeper gets the depth in cm and D, like the other wall units
-const blArt = extra => (blClamp(), baseArt(BL_W, BL.d, BL_H, hArt(hingeSide(BL.hinge, BL_W)), 0, Object.assign({ noLegs: true, fullTop: true, noBack: true, noShelf: true, doors: false, lightGroove: grooveArt('blwall') }, extra)));
+const blW = () => BL.mtm ? BL.w : BL_W, blH = () => BL.mtm ? BL.h : BL_H;   /* MTM boiler housing (user, 18 Dec 2026): any width, height and depth */
+const blClamp = () => { BL.d = Math.min(BL_D_MAX, Math.max(BL.mtm ? 100 : BL_D_MIN, BL.d)); };
+const blCode = () => 'WT600BOILER' + (!BL.mtm && BL.d > BL_D_MIN ? Math.round(BL.d / 10) + 'D' : '') + mtmTag('blwall');   // 400 deep is WT600BOILER; deeper gets the depth in cm and D, like the other wall units
+const blArt = extra => (blClamp(), baseArt(blW(), BL.d, blH(), hArt(hingeSide(BL.hinge, 599)), 0, Object.assign({ noLegs: true, fullTop: true, noBack: true, noShelf: true, noPost: true, doors: false, lightGroove: grooveArt('blwall') }, extra)));
 const blFittings = () => '8 x MP, 8 x WD';
 function blPick(sel) {
   const btn = (act, val, text, on) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 auto;min-width:max-content;padding:0 10px;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${val}">${on ? '&#9745;' : '&#9744;'} ${text}</button>`;
-  return `<label class="field"><span class="lbl">Depth (mm, from ${BL_D_MIN})</span><input class="input" type="number" min="${BL_D_MIN}" max="${BL_D_MAX}" step="1" value="${BL.d}" data-chg="blDepth"></label>
+  return `${BL.mtm ? '' : `<label class="field"><span class="lbl">Depth (mm, from ${BL_D_MIN})</span><input class="input" type="number" min="${BL_D_MIN}" max="${BL_D_MAX}" step="1" value="${BL.d}" data-chg="blDepth"></label>`}
     <div class="muted" style="font-size:13px;line-height:1.5">No back. Supplied flat pack with <b>${blFittings()}</b>, 2 x wall hangers and 2 x wall plates.</div>
     <div class="muted">Hinge drilling:</div><div class="row" style="gap:8px">${hingeButtons('blwallHinge', BL.hinge === 'right' ? 'right' : 'left', BL_W - 1, sel)}</div>${grooveBox('blwall')}`;   /* left, right or undrilled (user, 18 Dec 2026); BL_W - 1 keeps BOTH SIDES off: it takes one door */
 }
@@ -12010,10 +12011,11 @@ function blCard() {
   const chip = (k, v) => `<span style="flex:1;text-align:center;padding:10px 4px;border-radius:6px;background:var(--surface-2,#2a2f2d);font-weight:700">${k} ${v}</span>`;
   const sel = on => on ? 'border-bottom:3px solid var(--ink)' : '';
   return `<article class="card card-pad stack" id="bl" style="max-width:420px">
-    <div class="row" style="gap:8px">${chip('H', BL_H)}${chip('W', BL_W)}${chip('D', BL.d)}</div>
+    <div class="row" style="gap:8px">${chip('H', blH())}${chip('W', blW())}${chip('D', BL.d)}</div>
     <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${blArt()}</div>
     <div class="row"><div><h3 style="margin:0">Boiler Wall Housing</h3><span class="mono">${blCode()}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="blMore">More Details ${ic('chevR', 14)}</button></div>
     ${blPick(sel)}
+    ${mtmBlock('blwall')}
     ${bkRow('blwall')}
   </article>`;
 }
@@ -12026,16 +12028,17 @@ function blDetails() {
     <div class="stack">
       ${panel(blArt({ doors: false }), 340)}
       <h3 style="margin:8px 0 0;letter-spacing:.08em">SPECIFICATION</h3>
-      <div>${row('Cabinet code', blCode())}${row('Width', BL_W + ' mm')}${row('Height', BL_H + ' mm')}${row('Depth', BL.d + ' mm')}</div>
+      <div>${row('Cabinet code', blCode())}${row('Width', blW() + ' mm')}${row('Height', blH() + ' mm')}${row('Depth', BL.d + ' mm')}</div>
     </div>
     <div class="stack">
-      <h1 style="margin:0">600MM BOILER WALL HOUSING, 900 HIGH</h1>
+      <h1 style="margin:0">${blW()}MM BOILER WALL HOUSING, ${blH()} HIGH</h1>
       <span class="mono">${blCode()}</span>
-      <p class="muted" style="margin:0">600mm wide, 900mm high and ${BL.d}mm deep boiler housing with no back, supplied flat pack.</p>
+      <p class="muted" style="margin:0">${blW()}mm wide, ${blH()}mm high and ${BL.d}mm deep boiler housing with no back, supplied flat pack.</p>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
       <div>${row('CABINET', 'Code: ' + blCode())}${row('SUPPLIED', 'Flat pack')}${row('BACK', 'None')}${row('FITTINGS', 'Quantity: ' + blFittings())}${row('WALL HANGERS', 'Quantity: 2 x wall hangers, 2 x wall plates')}${row('HINGES', 'Quantity: 2 x hinges (supplied)')}${row('CABINET COMPONENT', 'None')}</div>
       ${blPick(sel)}
       ${ocDetail(null)}
+      ${mtmBlock('blwall')}
       ${bkRow('blwall')}
     </div>
   </div>
@@ -12168,19 +12171,20 @@ CH.drsDim = t => { const k = t.dataset.k; let val = Math.round(+t.value); if (!i
 /* Kitchen > All Wall Units: Bridging Unit. A shallow box that bridges over something (a hob hood, a tall unit) with a lift-up flap door.
    360 high for every one; the width is changeable. 330 deep is the Gas Stay unit (BUS + width + 33D, e.g. BUS60033D); 300 deep is the
    HK Top lift-up unit (BUS + width + HKT, e.g. BUS600HKT). Choosing the lift sets the depth, and choosing the depth sets the lift. */
-const BRG = { w: 600, d: 330, v: 20 };
+const BRG = { w: 600, d: 330, v: 20, h: 360, lift: 'gas' };
 const BRG_H = 360, BRG_WIDTHS = [300, 350, 400, 450, 500, 550, 600, 700, 800, 900, 1000, 1100, 1200];
 const BRG_TYPES = [{ d: 330, k: 'gas', label: 'Gas stay', sub: '330 deep' }, { d: 300, k: 'hk', label: 'HK lift up', sub: '300 deep' }];
-const brgGas = () => BRG.d === 330;
-const brgClamp = () => { BRG.v = Math.min(100, Math.max(0, BRG.v)); if (BRG.d !== 300 && BRG.d !== 330) BRG.d = 330; };
-const brgCode = () => 'BUS' + BRG.w + (brgGas() ? '33D' : 'HKT');
+const brgGas = () => BRG.mtm ? BRG.lift !== 'hk' : BRG.d === 330;   /* MTM (user, 18 Dec 2026): any depth, so the lift is picked on its own */
+const brgH = () => BRG.mtm && +BRG.h > 0 ? +BRG.h : BRG_H;
+const brgClamp = () => { BRG.v = Math.min(100, Math.max(0, BRG.v)); if (!BRG.mtm && BRG.d !== 300 && BRG.d !== 330) BRG.d = 330; };
+const brgCode = () => 'BUS' + BRG.w + (brgGas() ? '33D' : 'HKT') + mtmTag('brg');
 const brgHangers = () => BRG.v >= 20;
-const brgDoor = () => ({ w: BRG.w - 4, h: BRG_H - 5 });
-const brgArt = extra => { brgClamp(); return baseArt(BRG.w, BRG.d, BRG_H, 'left', BRG.v, Object.assign({ noLegs: true, fullTop: true, doors: false, noShelf: true, pair: BRG.w > 600, noPost: true, mwFront: { kind: 'tophung', yb: 0 }, lightGroove: grooveArt('brg') }, extra)); };
+const brgDoor = () => ({ w: BRG.w - 4, h: brgH() - 5 });
+const brgArt = extra => { brgClamp(); return baseArt(BRG.w, BRG.d, brgH(), 'left', BRG.v, Object.assign({ noLegs: true, fullTop: true, doors: false, noShelf: true, pair: BRG.w > 600, noPost: true, mwFront: { kind: 'tophung', yb: 0 }, lightGroove: grooveArt('brg') }, extra)); };
 function brgPick(sel) {
   const btn = (act, val, text, on) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 auto;min-width:max-content;padding:0 10px;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${val}">${on ? '&#9745;' : '&#9744;'} ${text}</button>`;
   return `<div class="muted">Width:</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${BRG_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x === BRG.w)}" data-act="brgW" data-w="${x}">${x}</button>`).join('')}</div>
-    <div class="muted">Lift up:</div><div class="row" style="gap:6px;flex-wrap:wrap">${BRG_TYPES.map(t => btn('brgType', t.d, t.label + ', ' + t.sub, BRG.d === t.d)).join('')}</div>
+    <div class="muted">Lift up:</div><div class="row" style="gap:6px;flex-wrap:wrap">${BRG_TYPES.map(t => btn('brgType', t.d, BRG.mtm ? t.label : t.label + ', ' + t.sub, BRG.mtm ? brgGas() === (t.k === 'gas') : BRG.d === t.d)).join('')}</div>
     <label class="field"><span class="lbl">Void (mm)</span><input class="input" type="number" min="0" max="100" step="1" value="${BRG.v}" data-chg="brgVoid"></label>
     <div class="muted" style="font-size:13px;line-height:1.5">Flap door <b>${brgDoor().w} x ${brgDoor().h} mm</b>, ${brgGas() ? 'on 2 gas stays' : 'on an HK Top lift-up fitting'}.</div>
     ${!brgHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('brg')}`;
@@ -12190,10 +12194,11 @@ function brgCard() {
   const chip = (k, v) => `<span style="flex:1;text-align:center;padding:10px 4px;border-radius:6px;background:var(--surface-2,#2a2f2d);font-weight:700">${k} ${v}</span>`;
   const sel = on => on ? 'border-bottom:3px solid var(--ink)' : '';
   return `<article class="card card-pad stack" id="brg" style="max-width:420px">
-    <div class="row" style="gap:8px">${chip('H', BRG_H)}${chip('W', BRG.w)}${chip('D', BRG.d)}${chip('Void', BRG.v)}</div>
+    <div class="row" style="gap:8px">${chip('H', brgH())}${chip('W', BRG.w)}${chip('D', BRG.d)}${chip('Void', BRG.v)}</div>
     <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${brgArt()}</div>
     <div class="row"><div><h3 style="margin:0">Bridging Unit</h3><span class="mono">${brgCode()}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="brgMore">More Details ${ic('chevR', 14)}</button></div>
     ${brgPick(sel)}
+    ${mtmBlock('brg')}
     ${bkRow('brg')}
   </article>`;
 }
@@ -12208,16 +12213,17 @@ function brgDetails() {
     <div class="stack">
       ${panel(brgArt({ mwFront: null }), 340)}
       <h3 style="margin:8px 0 0;letter-spacing:.08em">SPECIFICATION</h3>
-      <div>${row('Cabinet code', brgCode())}${row('Width', BRG.w + ' mm')}${row('Height', BRG_H + ' mm')}${row('Depth', BRG.d + ' mm')}${row('Void', BRG.v + ' mm')}</div>
+      <div>${row('Cabinet code', brgCode())}${row('Width', BRG.w + ' mm')}${row('Height', brgH() + ' mm')}${row('Depth', BRG.d + ' mm')}${row('Void', BRG.v + ' mm')}</div>
     </div>
     <div class="stack">
-      <h1 style="margin:0">${BRG.w}MM ${brgGas() ? 'GAS STAY' : 'HK LIFT UP'} BRIDGING UNIT, ${BRG_H} HIGH</h1>
+      <h1 style="margin:0">${BRG.w}MM ${brgGas() ? 'GAS STAY' : 'HK LIFT UP'} BRIDGING UNIT, ${brgH()} HIGH</h1>
       <span class="mono">${brgCode()}</span>
-      <p class="muted" style="margin:0">${BRG.w}mm wide, ${BRG_H}mm high and ${BRG.d}mm deep bridging unit.</p>
+      <p class="muted" style="margin:0">${BRG.w}mm wide, ${brgH()}mm high and ${BRG.d}mm deep bridging unit.</p>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
       <div>${row('CABINET', 'Code: ' + brgCode())}${row('LIFT UP', brgGas() ? 'Gas stay, ' + BRG.d + ' deep' : 'HK lift up, ' + BRG.d + ' deep')}${brgGas() ? row('GAS STAY', 'Quantity: 2 x gas stays (one each side)') + row('HINGES', 'Quantity: 2 x hinges, along the top of the flap') : row('HK LIFT UP', 'Quantity: 1 x HK Top lift-up fitting')}${row('FLAP DOOR', dr.w + ' x ' + dr.h + ' mm (width less 4, height less 5)')}${row('WALL HANGERS', brgHangers() ? 'Quantity: 2 x hangers, 2 x wall plates, 2 x cover caps' : 'None, the void is under 20')}${row('CABINET COMPONENT', 'None')}</div>
       ${brgPick(sel)}
       ${ocDetail(null)}
+      ${mtmBlock('brg')}
       ${bkRow('brg')}
     </div>
   </div>
@@ -12227,7 +12233,7 @@ function brgDetails() {
 const brgRefresh = () => { if (UI.orderCat === 'brgdetails') { const y = window.scrollY; render(); window.scrollTo(0, y); return; } const el = $('#brg'); if (el) el.outerHTML = brgCard(); else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
 A.brgMore = () => { UI.orderCat = 'brgdetails'; render(); window.scrollTo(0, 0); };
 A.brgW = t => { BRG.w = +t.dataset.w; brgRefresh(); };
-A.brgType = t => { BRG.d = +t.dataset.v; brgRefresh(); };
+A.brgType = t => { if (BRG.mtm) BRG.lift = +t.dataset.v === 300 ? 'hk' : 'gas'; else BRG.d = +t.dataset.v; brgRefresh(); };
 CH.brgVoid = t => { let v = Math.round(+t.value); if (!isFinite(v)) v = BRG.v; BRG.v = v; brgClamp(); brgRefresh(); };
 const wallCards = () => wallCard(false) + wallCard(true) + cwCard() + lwCard() + dwCard() + awCard() + wwCard() + mwCard() + blCard() + drsCard() + brgCard();
 /* Kitchen > All Bases: Corner Base Unit, 800 to 1500 wide. One door, plus a fixed blank panel
@@ -12721,9 +12727,9 @@ function bkLine(key) {
     drsSync(); l = { name: 'Dresser', code: drsCode(), w: DRS.w, h: DRS.h, d: DRS.d, v: DRS.v, opt: (drsPair() ? 'Pair of full height doors' : 'Single full height door, ' + DRS.hinge + ' hinge') + ', ' + drsBaseTxt() + ', door height ' + drsDoorH() + ' mm, ' + drsDrawerText().toLowerCase() + (drsRows() ? ', ' + drsDrawerSpec() + ', 1 x fixed shelf on top of the drawers' : '') + ', ' + (DRS.glass ? drsGlassText() : drsShelves() + ' x shelves') + ', ' + (drsPair() ? 4 : 2) + ' x hinges' + (drsSide() ? ', 1 x divider' : '') + (drsHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 20)') };
   } else if (key === 'brg') {
     brgClamp();
-    l = { name: 'Bridging Unit', code: brgCode(), w: BRG.w, h: BRG_H, d: BRG.d, v: BRG.v, opt: (brgGas() ? 'Gas stay lift up, 2 x gas stays, 2 x hinges' : 'HK lift up, 1 x HK Top lift-up fitting') + ', flap door ' + brgDoor().w + ' x ' + brgDoor().h + ' mm' + (brgHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 20)') };
+    l = { name: 'Bridging Unit', code: brgCode(), w: BRG.w, h: brgH(), d: BRG.d, v: BRG.v, opt: (brgGas() ? 'Gas stay lift up, 2 x gas stays, 2 x hinges' : 'HK lift up, 1 x HK Top lift-up fitting') + ', flap door ' + brgDoor().w + ' x ' + brgDoor().h + ' mm' + (brgHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 20)') };
   } else if (key === 'blwall') {
-    l = { name: 'Boiler Wall Housing', code: blCode(), w: BL_W, h: BL_H, d: BL.d, v: 0, opt: 'No back, supplied flat pack, ' + blFittings() + ', 2 x wall hangers, 2 x wall plates' + ', 2 x hinges supplied' + (BL.undrHinge ? '' : ', gable drilled for a ' + (BL.hinge === 'right' ? 'right' : 'left') + ' hinge door') };
+    l = { name: 'Boiler Wall Housing', code: blCode(), w: blW(), h: blH(), d: BL.d, v: 0, opt: 'No back, supplied flat pack, ' + blFittings() + ', 2 x wall hangers, 2 x wall plates' + ', 2 x hinges supplied' + (BL.undrHinge ? '' : ', gable drilled for a ' + (BL.hinge === 'right' ? 'right' : 'left') + ' hinge door') };
   } else if (key === 'mwall') {
     mwClamp();
     l = { name: 'Microwave Wall Unit', code: mwCode(), w: 600, h: MW.h, d: MW.d, v: MW.v, opt: 'Microwave opening ' + MW.open + ' mm high with no back behind it, 1 x fixed shelf, ' + mwFrontText().toLowerCase() + ' ' + mwFrontSize() + (mwKind() === 'tophung' ? ', 2 x hinges, 2 x gas stays' : mwKind() === 'door' ? ', ' + MW.hand + ' hinge, 2 x hinges' : '') + (mwHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 20)') };
@@ -13430,8 +13436,8 @@ function poUnit0(u) {
   }
   if (k === 'blwall') { const r = C({ top: 'full', back: false, v: 0, hang: true, shelves: 0 }); r.f.mp = 8; r.f.wd = 8; r.f.hinges = 2; return r; }
   if (k === 'brg') {
-    const r = wallBase({ shelves: 0, extra: [{ name: 'Flap door', l: 355, w: w - 4, q: 1, ef: 2 * (w - 4 + 355), er: 0 }] });
-    if (d === 330) { r.f.gas = 2; r.f.hinges += 2; } else r.f.hk = 1; return r;
+    const r = wallBase({ shelves: 0, extra: [{ name: 'Flap door', l: H - 5, w: w - 4, q: 1, ef: 2 * (w - 4 + H - 5), er: 0 }] });
+    if (s.mtm ? s.lift !== 'hk' : d === 330) { r.f.gas = 2; r.f.hinges += 2; } else r.f.hk = 1; return r;
   }
   if (k === 'dresser') {
     const rows = s.drawers === 0 ? 0 : (s.drawers === 2 && !(s.layout === 'side' && w > 300) ? 2 : 1), cols = s.drawers === 2 && s.layout === 'side' && w > 300 ? 2 : 1;
@@ -14067,6 +14073,8 @@ function mtmCfg(key) {
     case 'corner': return { s: CORNER, ref: () => cornerRefresh(), depth: false, wLim: [500, 1800], dLim: [100, 800], dStd: [300, 800], heightNote: 'locked at 720', widths: () => CORNER_WIDTHS, afterW: () => { CORNER.dws = null; CORNER.door = cornerDoor(); } };
     case 'wall': case 'wallg': return { full: true, hLim: [200, 1300], hStd: h => mtmNearest(WALL_HEIGHTS, h), s: WALLS[wallKey], pre: () => { WK = wallKey; }, ref: () => { WK = wallKey; wallRefresh(); }, depth: false, wLim: [100, 1500], dLim: [100, 600], dStd: [300, 600], heightNote: 'one of the three wall heights (575, 720 or 900), picked above', widths: () => WALL_WIDTHS, after: () => { WK = wallKey; wallClamp(); } };
     case 'cwall': return { full: true, hLim: [200, 1300], hStd: h => mtmNearest(WALL_HEIGHTS, h), s: CW, ref: () => cwRefresh(), depth: false, wLim: [400, 1500], dLim: [100, 600], dStd: [300, 600], heightNote: 'one of the three wall heights (575, 720 or 900), picked above', widths: () => CW_WIDTHS, afterW: () => { CW.door = Math.round(CW.w / 2); }, after: () => cwClamp() };
+    case 'blwall': return { s: BL, ref: () => blRefresh(), full: true, noVoid: true, hLim: [300, 1300], hStd: () => BL_H, wLim: [200, 1200], dLim: [100, 600], dStd: [400], widths: () => [BL_W], after: () => { BL.v = 0; blClamp(); } };   /* boiler housing MTM (user, 18 Dec 2026) */
+    case 'brg': return { s: BRG, ref: () => brgRefresh(), full: true, pre: () => { if (!BRG.mtm) { BRG.lift = BRG.d === 300 ? 'hk' : 'gas'; BRG.h = BRG_H; } }, hLim: [150, 1000], hStd: () => BRG_H, wLim: [200, 1500], dLim: [100, 600], dStd: [330], widths: () => BRG_WIDTHS, after: () => { if (!BRG.mtm) BRG.d = BRG.lift === 'hk' ? 300 : 330; brgClamp(); } };   /* bridging unit MTM (user, 18 Dec 2026) */
     case 'dresser': return { s: DRS, ref: () => drsRefresh(), depth: true, wLim: [200, 1500], dLim: [200, 600], dStd: [300, 330], heightNote: 'locked to 1065, 1210 or 1390', widths: () => DRS_WIDTHS, after: () => drsClamp() };
   }
   if (key === 'ohl') return { s: OHL, ref: () => ohlRefresh(), full: true, wLim: [400, 900], hLim: [1200, 2600], hStd: h => mtmNearest([1970, 2150], h), dLim: [300, 800], dStd: [570], widths: () => [600] };   // oven housing MTM: width, height, depth and void (user, 16 Dec 2026)
@@ -14090,8 +14098,8 @@ function mtmBlock(key) {
   const s = c.s;
   const inp = (f, label, lim) => `<label class="field" style="flex:1;min-width:110px"><span class="lbl">${label}</span><input class="input" type="number" min="${lim[0]}" max="${lim[1]}" step="1" value="${f === 'h' ? bh(s) : s[f]}" data-chg="mtmSize" data-k="${key}" data-f="${f}"></label>`;
   if (mtmFull(c)) return `<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="mtmTog" data-k="${key}" ${s.mtm ? 'checked' : ''}><span><b>MTM cabinet</b> (made to measure)</span></label>
-    ${s.mtm ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${inp('w', 'Width (mm)', c.wLim)}${inp('h', 'Height (mm)', c.hLim || MTM_H_LIM)}${inp('d', 'Depth (mm)', c.dLim)}${inp('v', 'Void (mm)', MTM_V_LIM)}</div>
-    <div class="muted" style="font-size:13px;line-height:1.5">Any width, height, depth and void. Doors and drawer fronts are sized to suit. The code ends in ${MTM_SUFFIX}.</div>` : ''}`;   // bases (user, 16 Dec 2026): all four sizes live here, not under the card
+    ${s.mtm ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${inp('w', 'Width (mm)', c.wLim)}${inp('h', 'Height (mm)', c.hLim || MTM_H_LIM)}${inp('d', 'Depth (mm)', c.dLim)}${c.noVoid ? '' : inp('v', 'Void (mm)', MTM_V_LIM)}</div>
+    <div class="muted" style="font-size:13px;line-height:1.5">${c.noVoid ? 'Any width, height and depth' : 'Any width, height, depth and void. Doors and drawer fronts are sized to suit'}. The code ends in ${MTM_SUFFIX}.</div>` : ''}`;   // bases (user, 16 Dec 2026): all four sizes live here, not under the card
   return `<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="mtmTog" data-k="${key}" ${s.mtm ? 'checked' : ''}><span><b>MTM cabinet</b> (made to measure)</span></label>
     ${s.mtm ? `<div class="row" style="gap:10px;flex-wrap:wrap">${inp('w', 'Width (mm)', c.wLim)}${c.depth ? inp('d', 'Depth (mm)', c.dLim) : ''}</div>
     <div class="muted" style="font-size:13px;line-height:1.5">Any width${c.depth ? ' and any depth' : ', and the depth box below takes any depth'}. The height stays ${c.heightNote}. The code ends in ${MTM_SUFFIX}.</div>` : ''}`;
