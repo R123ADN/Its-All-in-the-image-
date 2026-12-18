@@ -12776,7 +12776,7 @@ function ordTotals(o, units) {
   const sub = r2((units || []).reduce((a, u) => a + (+u.price || 0) + (+u.doorPrice || 0), 0)), pct = Math.min(100, Math.max(0, +o.discountPct || 0)), disc = r2(sub * pct / 100), del = r2(o.deliveryPrice), net = r2(sub - disc + del), vr = DB.settings.vat || 0, vat = r2(net * vr / 100);
   return { sub, pct, disc, del, delName: o.deliveryName || '', net, vr, vat, total: r2(net + vat) };
 }
-const ordCustomer = o => cust(o.customerId) || { company: 'Internal order', contact: o.placedByName || 'Staff', email: '', phone: '' };
+const ordCustomer = o => cust(o.customerId) || o.newCust || { company: 'Internal order', contact: o.placedByName || 'Staff', email: '', phone: '' };
 const ordSizeText = u => u.w + ' wide' + (u.h ? ' x ' + u.h + ' high' : '') + ' x ' + u.d + ' deep' + (u.v != null ? ', void ' + u.v : '');
 /* one row per unit */
 function ordUnitsTable(units) {
@@ -12800,7 +12800,7 @@ function ordSummaryCard(o, units, opts) {
     <div class="row" style="gap:10px;flex-wrap:wrap"><h3 style="margin:0;font-size:20px">Order summary</h3>${o.number ? `<span class="mono strong">${esc(o.number)}</span>` : ''}<span class="spacer"></span>${o.status ? pill(o.status) : ''}</div>
     <div class="row" style="gap:12px;flex-wrap:wrap">${stat('Cabinets', s.total)}${stat('Different types', s.types.length)}${stat('Made to measure', s.mtm)}</div>
     <div class="grid2">
-      <div><h4 style="margin:0 0 8px">Order for</h4><dl class="kv"><dt>Customer</dt><dd>${esc(c.company)}</dd><dt>Contact</dt><dd>${esc(c.contact || '')}</dd>${c.email ? `<dt>Email</dt><dd>${esc(c.email)}</dd>` : ''}${c.phone ? `<dt>Phone</dt><dd>${esc(c.phone)}</dd>` : ''}${o.reference ? `<dt>Reference</dt><dd>${esc(o.reference)}</dd>` : ''}${o.submitted ? `<dt>Submitted</dt><dd>${esc(fmtDT(o.submitted))}</dd>` : ''}${o.placedByName ? `<dt>Placed by</dt><dd>${esc(o.placedByName)}</dd>` : ''}</dl></div>
+      <div><h4 style="margin:0 0 8px">Order for</h4><dl class="kv"><dt>Customer</dt><dd>${esc(c.company)}</dd><dt>Contact</dt><dd>${esc(c.contact || '')}</dd>${c.email ? `<dt>Email</dt><dd>${esc(c.email)}</dd>` : ''}${c.phone ? `<dt>Phone</dt><dd>${esc(c.phone)}</dd>` : ''}${o.deliverTo || c.address ? `<dt>Deliver to</dt><dd style="white-space:pre-wrap">${esc(o.deliverTo || [c.address, c.postcode].filter(Boolean).join(', '))}</dd>` : ''}${o.reference ? `<dt>Reference</dt><dd>${esc(o.reference)}</dd>` : ''}${o.submitted ? `<dt>Submitted</dt><dd>${esc(fmtDT(o.submitted))}</dd>` : ''}${o.placedByName ? `<dt>Placed by</dt><dd>${esc(o.placedByName)}</dd>` : ''}</dl></div>
       <div><h4 style="margin:0 0 8px">Finish</h4><dl class="kv"><dt>Cabinet colour</dt><dd>${s.colours.map(([k, n]) => esc(k) + (s.colours.length > 1 ? ' x ' + n : '')).join('<br>') || '—'}</dd><dt>Edging</dt><dd>${s.edgings.map(([k, n]) => esc(k) + (s.edgings.length > 1 ? ' x ' + n : '')).join('<br>') || '—'}</dd><dt>Cabinets</dt><dd>${s.sum ? GBP(tt.sub) : 'To be added'}</dd>${tt.pct ? `<dt>Discount ${tt.pct}%</dt><dd>-${GBP(tt.disc)}</dd>` : ''}${o.deliveryName ? `<dt>${esc(o.deliveryName)}</dt><dd>${GBP(tt.del)}</dd>` : ''}<dt>Total ex VAT</dt><dd><b>${s.sum ? GBP(tt.net) : '-'}</b></dd><dt>VAT ${tt.vr}%</dt><dd>${GBP(tt.vat)}</dd><dt>Total inc VAT</dt><dd><b>${s.sum ? GBP(tt.total) : '-'}</b>${s.unpriced ? ` <div class="muted" style="font-size:12.5px">${s.unpriced} cabinet${s.unpriced === 1 ? '' : 's'} include items that are not priced yet.</div>` : ''}</dd></dl></div>
     </div>
     <div><h4 style="margin:0 0 8px">What is in this order</h4><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Cabinet</th><th>Code</th><th>Size (mm)</th><th class="num">Qty</th></tr></thead><tbody>${s.types.map(t => `<tr><td><div class="strong">${esc(t.name)}</div><div class="muted" style="font-size:12.5px">${esc(t.opt || '')}</div></td><td class="mono">${esc(t.code)}</td><td class="tnum">${esc(ordSizeText(t))}</td><td class="num strong">${t.count}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="3" class="strong">Total cabinets</td><td class="num strong">${s.total}</td></tr></tfoot></table></div></div>
@@ -12821,9 +12821,16 @@ function orderReview() {
   const so = salesOnly();
   const o = { customerId: adm ? d.customerId : (cu && cu.id), reference: d.reference, notes: d.notes, placedByName: adm ? (u && u.name) : (cu && cu.contact), discountPct: so ? ((cu && +cu.discount) || 0) : adm ? (+d.discount || 0) : 0 };
   if (adm && !so) ordSetDelivery(o, d.delivery || '');
+  /* staff can type in a new customer on the order (user, 18 Dec 2026): saved as a customer when the order is submitted */
+  const isNew = adm && d.customerId === '__new', nc = d.nc = d.nc || {};
+  if (isNew) o.newCust = { company: nc.company || 'New customer', contact: nc.contact || '', email: nc.email || '', phone: nc.phone || '', address: nc.address || '', postcode: nc.postcode || '' };
+  o.deliverTo = d.deliverTo || '';
+  const ncf = (k, l, type, full) => `<label class="field"${full ? ' style="grid-column:1/-1"' : ''}><span class="lbl">${l}</span><input class="input" type="${type || 'text'}" data-chg="ordNc" data-k="${k}" value="${esc(nc[k] || '')}"></label>`;
   const form = `<div class="stack" style="gap:12px">
     ${adm && !so ? ordAdminFields(o, 'draft') : ''}
-    ${adm ? `<label class="field"><span class="lbl">Order for customer</span><select class="input" data-chg="ordCust"><option value="">${so ? 'Choose the customer' : 'Internal order (no customer)'}</option>${DB.customers.map(c => `<option value="${c.id}" ${d.customerId === c.id ? 'selected' : ''}>${esc(c.company)}</option>`).join('')}</select></label>` : ''}
+    ${adm ? `<label class="field"><span class="lbl">Order for customer</span><select class="input" data-chg="ordCust"><option value="">${so ? 'Choose the customer' : 'Internal order (no customer)'}</option><option value="__new" ${isNew ? 'selected' : ''}>+ New customer (type in their details)</option>${DB.customers.map(c => `<option value="${c.id}" ${d.customerId === c.id ? 'selected' : ''}>${esc(c.company)}</option>`).join('')}</select></label>` : ''}
+    ${isNew ? `<div class="stack" style="gap:10px;padding:14px;border-radius:12px;border:1px solid var(--line,#ddd)"><b>New customer</b><div class="grid2">${ncf('company', 'Company name')}${ncf('contact', 'Contact name')}${ncf('email', 'Email', 'email')}${ncf('phone', 'Telephone', 'tel')}${ncf('address', 'Address', 'text', 1)}${ncf('postcode', 'Postcode')}</div><p class="muted" style="margin:0;font-size:13px">Saved as a customer when you submit. If they sign up on the website later with the same email, their login links to this account.</p></div>` : ''}
+    <label class="field"><span class="lbl">Delivery address (optional)</span><textarea class="input" rows="2" data-chg="ordDeliver" placeholder="Leave empty to deliver to the customer's address">${esc(d.deliverTo || '')}</textarea></label>
     <label class="field"><span class="lbl">Your reference (optional)</span><input class="input" data-chg="ordRef" value="${esc(d.reference)}" placeholder="Job name or customer reference"></label>
     <label class="field"><span class="lbl">Notes for the factory (optional)</span><textarea class="input" rows="3" data-chg="ordNotes" placeholder="Anything we should know">${esc(d.notes)}</textarea></label>
     <div class="row" style="gap:10px;flex-wrap:wrap"><button class="btn btn-secondary" data-act="orderBackToBasket">${ic('arrowL', 16)} Back to basket</button><button class="btn btn-secondary" data-act="orderPdf" data-id="draft">${ic('download', 15)} PDF</button><span class="spacer"></span><button class="btn btn-primary" data-act="orderSubmit" style="min-width:200px">${ic('check', 16)} Submit order</button></div>
@@ -12838,11 +12845,28 @@ function orderReview() {
 A.orderFinalise = () => { if (!(UI.basket || []).length) return; UI.orderStep = 'review'; render(); window.scrollTo(0, 0); };
 A.orderBackToBasket = () => { UI.orderStep = null; render(); window.scrollTo(0, 0); };
 CH.ordCust = t => { UI.orderDraft.customerId = t.value; const y = window.scrollY; render(); window.scrollTo(0, y); };
+CH.ordNc = t => { const d = UI.orderDraft; d.nc = d.nc || {}; d.nc[t.dataset.k] = t.value.trim(); };
+CH.ordDeliver = t => { UI.orderDraft.deliverTo = t.value.trim(); };
 CH.ordRef = t => { UI.orderDraft.reference = t.value.trim(); };
 CH.ordNotes = t => { UI.orderDraft.notes = t.value.trim(); };
 A.orderSubmit = async () => {
   const lines = UI.basket || []; if (!lines.length) { toast('The basket is empty'); return; }
-  const adm = UI.route.startsWith('a-'), d = UI.orderDraft, u = adm ? admin() : null, cu = adm ? cust(d.customerId) : me();
+  const adm = UI.route.startsWith('a-'), d = UI.orderDraft, u = adm ? admin() : null;
+  let cu = adm ? cust(d.customerId) : me();
+  document.querySelectorAll('[data-chg="ordNc"]').forEach(i => { d.nc = d.nc || {}; d.nc[i.dataset.k] = i.value.trim(); });   /* read the boxes straight from the page, as with the reference */
+  { const dl = $('[data-chg="ordDeliver"]'); if (dl) d.deliverTo = dl.value.trim(); }
+  if (adm && d.customerId === '__new') {
+    const nc = d.nc || {};
+    if (!nc.company || !nc.contact || !/^\S+@\S+\.\S+$/.test(nc.email || '')) { toast('Add the new customer’s company name, contact name and a valid email', { err: 1 }); return; }
+    const ex = DB.customers.find(c => (c.email || '').toLowerCase() === nc.email.toLowerCase());
+    if (ex) { cu = ex; toast(nc.email + ' is already a customer (' + ex.company + '), so the order is placed on their account'); }
+    else {
+      cu = { id: uid('c'), name: nc.contact, username: '', contact: nc.contact, email: nc.email.toLowerCase(), phone: nc.phone || '', company: nc.company, address: nc.address || '', city: '', postcode: (nc.postcode || '').toUpperCase(), discount: 0, active: true, created: now(), addedBy: u ? u.name : 'Staff' };
+      DB.customers.push(cu);
+      notify('admin', 'New customer ' + cu.company + ' (' + cu.contact + ', ' + cu.email + ') added by ' + (u ? u.name : 'staff') + ' on an order.', null);
+    }
+    d.customerId = cu.id;
+  }
   if (salesOnly()) { if (!cu) { toast('Choose the customer this order is for', { err: 1 }); return; } d.discount = +cu.discount || 0; d.delivery = ''; }   /* sales: always for a customer, at that customer's own discount */
   // the reference and notes boxes only report on change; read them straight from the page too, so a click straight after typing keeps them
   const rf = $('[data-chg="ordRef"]'), nt = $('[data-chg="ordNotes"]'); if (rf) d.reference = rf.value.trim(); if (nt) d.notes = nt.value.trim();
@@ -12852,12 +12876,12 @@ A.orderSubmit = async () => {
   const number = s.orderPrefix + pad5(s.nextOrderNo++);
   const who = adm ? (u ? u.name : 'Staff') : (cu ? cu.contact : 'Customer');
   const units = ordUnits(lines);
-  const order = { id: uid('ord'), number, customerId: cu ? cu.id : null, placedBy: adm ? 'admin' : 'customer', placedByName: who, status: 'Submitted', submitted: now(), updated: now(), reference: d.reference || '', notes: d.notes || '', discountPct: adm ? (+d.discount || 0) : 0, units, timeline: [{ at: now(), text: 'Order submitted', by: who }] };
+  const order = { id: uid('ord'), number, customerId: cu ? cu.id : null, placedBy: adm ? 'admin' : 'customer', placedByName: who, status: 'Submitted', submitted: now(), updated: now(), reference: d.reference || '', notes: d.notes || '', deliverTo: d.deliverTo || '', discountPct: adm ? (+d.discount || 0) : 0, units, timeline: [{ at: now(), text: 'Order submitted', by: who }] };
   if (adm) ordSetDelivery(order, d.delivery || '');
   DB.orders.unshift(order);
   notify('admin', 'New order ' + number + ' from ' + (cu ? cu.company : 'Internal') + ': ' + units.length + ' cabinet' + (units.length === 1 ? '' : 's'), null);
   DB.notifications[0].orderId = order.id;
-  UI.basket = []; UI.orderStep = null; UI.orderDraft = { reference: '', notes: '', customerId: '' };
+  UI.basket = []; UI.orderStep = null; UI.orderDraft = { reference: '', notes: '', customerId: '', nc: {}, deliverTo: '' };
   save(); renderTopbarOnly();
   if (CLOUD.on && CLOUD.user) { await cloudFlush(); if (CLOUD.failed) toast('The order is saved on this screen but not on the server yet. Keep this page open; it keeps trying.', { err: 1 }); }   // the database gives the order its final number
   toast('Order ' + order.number + ' submitted');
@@ -12992,6 +13016,7 @@ function pdfLogo(doc, cx, y) {
   const addr = [c.address, c.city, c.postcode].filter(Boolean).join('\n'); if (addr) yl += lab('Address:', addr, M, yl, 70) + 1.4;
   if (c.phone) yl += lab('Phone:', c.phone, M, yl, 70) + 1.4;
   if (c.email) yl += lab('Email:', c.email, M, yl, 70) + 1.4;
+  if (o.deliverTo) yl += lab('Deliver to:', o.deliverTo, M, yl, 70) + 1.4;
   const xr = 112;
   yr += lab('Order No:', o.number || 'Draft', xr, yr, 62) + 1.4;
   yr += lab('Reference:', o.reference, xr, yr, 62) + 1.4;

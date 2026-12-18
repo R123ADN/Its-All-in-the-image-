@@ -1,0 +1,36 @@
+<!-- Supabase > Authentication > Emails > "Confirm signup": paste everything below as the Message body.
+     Subject: Welcome to ITS Online Portal - please confirm your email -->
+<div style="margin:0;padding:24px 12px;background:#f4f3ef;font-family:Arial,Helvetica,sans-serif;color:#1f1f1c">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e4e2da">
+    <tr>
+      <td style="background:#1f1f1c;padding:22px 28px">
+        <span style="font-size:20px;font-weight:bold;color:#ffffff">ITS Online Portal</span><br>
+        <span style="font-size:13px;color:#c9c6ba">Its All In The Image Limited</span>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:28px">
+        <h1 style="margin:0 0 12px;font-size:22px">Welcome{{ if .Data.contact }}, {{ .Data.contact }}{{ end }}!</h1>
+        <p style="margin:0 0 14px;font-size:15px;line-height:1.6">Thank you for opening a trade account{{ if .Data.company }} for <b>{{ .Data.company }}</b>{{ end }} on the ITS Online Portal.</p>
+        <p style="margin:0 0 20px;font-size:15px;line-height:1.6">Please confirm your email address to activate your account:</p>
+        <p style="margin:0 0 24px;text-align:center">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#1f1f1c;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:14px 28px;border-radius:10px">Confirm my email</a>
+        </p>
+        <p style="margin:0 0 8px;font-size:15px;line-height:1.6"><b>Once you're in, you can:</b></p>
+        <ul style="margin:0 0 20px;padding-left:20px;font-size:15px;line-height:1.7">
+          <li>Build quotes for base, wall and larder units with live prices</li>
+          <li>Choose your board colour, edging and doors</li>
+          <li>Send orders straight to our team and track them</li>
+        </ul>
+        <p style="margin:0 0 6px;font-size:15px;line-height:1.6">Questions? Reply to <a href="mailto:queries@itsonlineportal.co.uk" style="color:#1f1f1c">queries@itsonlineportal.co.uk</a> or call <b>0161 223 7159</b> (Mon-Fri, 9am-4pm).</p>
+        <p style="margin:18px 0 0;font-size:15px">The ITS team</p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:16px 28px;background:#f4f3ef;font-size:12px;color:#77756c;line-height:1.5">
+        Unit 7 A, B and C, Trans Pennine Trading Estate, Gorrells Way, Rochdale, Lancashire, OL11 2PX<br>
+        If you didn't create this account, you can ignore this email.
+      </td>
+    </tr>
+  </table>
+</div>

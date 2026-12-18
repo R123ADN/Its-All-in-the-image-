@@ -27,7 +27,7 @@ create policy staff_write on public.staff for update to authenticated using (pub
 
 -- customers (and their discounts): a customer can still update their own record
 drop policy if exists customers_insert on public.customers;
-create policy customers_insert on public.customers for insert to authenticated with check (public.is_manager());
+create policy customers_insert on public.customers for insert to authenticated with check (public.is_staff());   -- Sales Users may add a new customer on an order; see sales-user-customers.sql (discount forced to 0)
 drop policy if exists customers_update on public.customers;
 create policy customers_update on public.customers for update to authenticated using (auth_uid = auth.uid() or public.is_manager()) with check (auth_uid = auth.uid() or public.is_manager());
 drop policy if exists customers_delete on public.customers;
