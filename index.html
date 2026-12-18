@@ -10613,8 +10613,8 @@ const panSlab = s => (s || PAN).front === 'slab';                               
 const panFrontTxt = () => panSlab() ? 'slab fronts' : 'scalloped fronts';
 const panFronts = s => panPanType(s) ? [PAN_DR, PAN_PAN, PAN_PAN] : [PAN_DR, PAN_DR, PAN_DR];
 const panZoneOf = s => panFronts(s).reduce((a, b) => a + b, 0) + 2 * 3 + 4;
-const panChestTxt = () => panPanType() ? '2 x pan drawers and 1 x standard ' + PAN.sys + ' internal drawers' : '3 x ' + PAN.sys + ' internal drawers';   // three internal drawers of 160 (a guess), with their gaps; a 32 filler each side of the chest
-const panCode = () => (PAN.h >= 2060 ? 'LTP' : 'LMP') + (PAN.chest ? ({ Antaro: 'A', Legrabox: 'L', Merivo: 'M' })[PAN.sys] : '') + panW() + mtmTag('pan');
+const panChestTxt = () => (panPanType() ? '2 x pan drawers and 1 x standard ' + PAN.sys + ' internal drawers' : '3 x ' + PAN.sys + ' internal drawers') + (PAN.sys === 'MFC' ? ' (drawer boxes made in the cabinet colour, on Blum MOVENTO runners)' : '');   // three internal drawers of 160 (a guess), with their gaps; a 32 filler each side of the chest
+const panCode = () => (PAN.h >= 2060 ? 'LTP' : 'LMP') + (PAN.chest ? ({ Antaro: 'A', Legrabox: 'L', Merivo: 'M', MFC: 'MFC' })[PAN.sys] : '') + panW() + mtmTag('pan');
 const panHinges = () => 10;                                                   // no blank: 10 hinges, full height or split doors
 const panArt = (extra, bare) => baseArt(panW(), PAN.d, PAN.h, 'left', PAN.v, Object.assign({ doors: !bare, noPost: true, fullTop: true, noRail: true, splitDoors: panSplit() ? { bot: panDoorSizes().bot } : null },
   PAN.chest ? { shelfN: 3, shelfFrom: 150 + panZoneOf() + 18, fixedShelfAt: 150 + panZoneOf() + 18, fillers: { w: PAN_FILL, h: panZoneOf() },
@@ -10625,7 +10625,8 @@ function panPick(sel) {
     <div class="muted">Doors:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('panDoors', 'split', 'Split doors', panSplit())}${btn('panDoors', 'full', 'Full height doors', !panSplit())}</div>
     <div class="muted">Internal chest:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('panChest', 'yes', 'With internal chest', PAN.chest)}${btn('panChest', 'no', 'Without chest', !PAN.chest)}</div>
     ${PAN.chest ? `<div class="muted">Chest drawers:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('panType', '3', '3 drawers', !panPanType())}${btn('panType', '2p1', '2 pan + 1 standard', panPanType())}</div><div class="muted">Drawer fronts:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('panFront', 'scallop', 'Scalloped', !panSlab())}${btn('panFront', 'slab', 'Slab', panSlab())}</div>` : ''}
-    ${PAN.chest ? `<div class="muted">Drawer type:</div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">${DP_SYSTEMS.map(s => btn('panSys', s, s, PAN.sys === s)).join('')}</div>${drwPick('pan')}` : ''}
+    ${panW() > 600 ? `<div class="muted">Supplied:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('panSupply', 'flat', 'Flat pack', PAN.supply === 'flat')}${btn('panSupply', 'built', 'Built up', PAN.supply === 'built')}</div>${PAN.supply ? '' : '<div class="muted" style="font-size:13px;line-height:1.5">Over 600 wide: please choose flat pack or built up.</div>'}` : ''}
+    ${PAN.chest ? `<div class="muted">Drawer type:</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${DP_SYSTEMS.concat(['MFC']).map(s => btn('panSys', s, s, PAN.sys === s)).join('')}</div>${PAN.sys === 'MFC' ? '<div class="muted" style="font-size:13px;line-height:1.5">MFC: the same internal chest, with the drawer boxes made from the cabinet board in the same colour.</div>' : ''}${drwPick('pan')}` : ''}
 `;
 }
 function panCard() {
@@ -12713,7 +12714,7 @@ function bkLine(key) {
   } else if (key === 'spt') {
     drwUSync('spt'); l = { name: 'Space Tower Larder', code: sptCode(), w: SPT.w, h: SPT.h, d: SPT.d, v: SPT.v, opt: sptDoorTxt() + ', ' + sptN() + ' x ' + SPT.sys + ' internal drawers with internal fronts' + (sptCount() === 5 ? ' (1 top drawer and 4 pan drawers)' : ' (' + sptCount() + ' pan drawer' + (sptCount() > 1 ? 's' : '') + ')') + ', 1 x fixed internal top, ' + sptShelves() + ' x adjustable shel' + (sptShelves() > 1 ? 'ves' : 'f') + ' above, ' + sptHinges() + ' x 155° hinges, ' + tallLegs(SPT.w) + ' x legs' };
   } else if (key === 'pan') {
-    l = { name: 'Pantry Larder', code: panCode(), w: panW(), h: PAN.h, d: PAN.d, v: PAN.v, opt: panDoorTxt() + ', no centre post, ' + (PAN.chest ? 'Internal chest with 2 x ' + PAN_FILL + 'mm fillers: ' + panChestTxt() + ' with ' + panFrontTxt() + ', 1 x fixed internal top on top of the drawers, 3 x equal adjustable shelves above' : 'no internal chest, 5 x equal adjustable shelves') + ', ' + panHinges() + ' x hinges' };
+    l = { name: 'Pantry Larder', code: panCode(), w: panW(), h: PAN.h, d: PAN.d, v: PAN.v, opt: panDoorTxt() + ', no centre post, ' + (PAN.chest ? 'Internal chest with 2 x ' + PAN_FILL + 'mm fillers: ' + panChestTxt() + ' with ' + panFrontTxt() + ', 1 x fixed internal top on top of the drawers, 3 x equal adjustable shelves above' : 'no internal chest, 5 x equal adjustable shelves') + ', ' + panHinges() + ' x hinges' + (panW() > 600 && PAN.supply ? ', supplied ' + (PAN.supply === 'flat' ? 'flat pack' : 'built up') : '') };
   } else if (key === 'dlr') {
     dlrClamp();
     l = { name: 'Diagonal Larder', code: dlrCode(), w: DLR.rh, h: DLR.h, d: DLR.d, v: DLR.v, opt: 'Right hand width ' + DLR.rh + ' mm, left hand width ' + DLR.lh + ' mm, diagonal ' + Math.round(dlrDiag()) + ' mm, diagonal top and base, ' + DLR_SHELVES + ' x diagonal shelves, ' + (dlrPair() ? '' : DLR.hand + ' hinge, ') + dlrDoorTxt() + ', ' + dlrHinges() + ' x 155 degree hinges, ' + tallLegs(Math.max(DLR.rh, DLR.lh)) + ' x legs' };
@@ -12787,8 +12788,10 @@ function bkLine(key) {
   Object.assign(l, { colourId: col ? col.id : null, colour: col ? col.name + ' · ' + col.code : 'No colour', group: accentLabel(), pgrp: col ? ocGroup(col) : 1, edging: ocEdgeText() });
   return l;
 }
+A.panSupply = t => { PAN.supply = t.dataset.v === 'flat' ? 'flat' : 'built'; panRefresh(); };
 A.bkAdd = t => {
   const key = t.dataset.k, qi = $('#bk-qty-' + key.replace(':', '-')), qty = Math.max(1, Math.round(+(qi && qi.value)) || 1);
+  if (key === 'pan' && panW() > 600 && !PAN.supply) { toast('Please choose flat pack or built up for the Pantry Larder'); return; }   /* over 600 wide the customer must say (user, 18 Dec 2026) */
   const l = bkLine(key); if (!l) return;
   const sig = x => [x.code, x.w, x.d, x.v, x.opt, x.colourId].join('|');
   UI.basket = UI.basket || [];
@@ -13322,7 +13325,12 @@ function poUnit0(u) {
     const r = lgPo(C({ top: 'full', back: true, shelves: chest ? 3 : 5, fixed: chest ? 1 : 0, doors: s.doors === 'full' ? doorSet(w, H, true) : [[Math.floor((w - 7) / 2), 1245], [Math.floor((w - 7) / 2), 1245], [Math.floor((w - 7) / 2), H - 10 - 1245], [Math.floor((w - 7) / 2), H - 10 - 1245]], hingesPerDoor: 4, legs: true,
       extra: chest ? [{ name: 'Chest filler', l: z, w: 32, q: 2, ef: z, er: 0 }, ...[...new Set(pf)].map(fh => ({ name: (panSlab(s) ? 'Slab' : 'Scalloped') + ' internal drawer panel (cabinet board)' + (fh === PAN_PAN ? ', pan drawer' : ''), l: poR(w - 2 * T - 4), w: fh, q: pf.filter(x => x === fh).length, ef: 2 * (poR(w - 2 * T - 4) + fh), er: 0 }))] : [] }), s);   // the 3 internal drawer fronts are cut from the cabinet board, scallop on top, edged all round
     r.f.hinges = 10; r.f.legs = tallLegs(w); r.f.clips = tallClips(w);                                                       // no centre post; split doors: 4 on each top door, 2 on each bottom door
-    if (chest) { const ns = pf.filter(x => x === PAN_DR).length; r.drw = antDr(ns, PAN_DR, { h: (s.uh || [])[0] || 'M', run: s.run, hd: s.uhd, inner: true }).concat(panPanType(s) ? antDr(pf.filter(x => x === PAN_PAN).length, PAN_PAN, { h: 'D', run: s.run, hd: s.uhd, inner: true }) : []).map(x => Object.assign(x, { board: true, slab: panSlab(s) })); r.f.runners[s.sys || 'Antaro'] = 3; } return r;       // 3 internal drawers with scalloped internal fronts
+    if (chest && s.sys === 'MFC') {                                       /* MFC internal chest (user, 18 Dec 2026): the drawer boxes are cut from the cabinet board, on runners; box 40 lower than its front, 13 runner gap each side */
+      const ins = d - v - T, L = ANT_LENS.includes(s.run) && s.run + DP_CLEAR <= ins ? s.run : (ANT_LENS.filter(x => x + DP_CLEAR <= ins).pop() || 270), bw = poR(w - 2 * T - 2 * PAN_FILL - 26);
+      const ap = (name, l, wd, q, ef) => r.parts.push({ name, l: poR(l), w: poR(wd), q, ef: ef || 0, er: 0 });
+      [...new Set(pf)].forEach(fh => { const n = pf.filter(x => x === fh).length, hb = fh - 40, tg = fh === PAN_PAN ? ', pan drawer' : ''; ap('MFC drawer side' + tg, L, hb, 2 * n, L); ap('MFC drawer front and back' + tg, bw - 2 * T, hb, 2 * n, bw - 2 * T); ap('MFC drawer base' + tg, bw, L, n, 0); });
+      r.f.mfcRun = pf.length; r.f.wd += 8 * pf.length; r.mfcL = L;
+    } else if (chest) { const ns = pf.filter(x => x === PAN_DR).length; r.drw = antDr(ns, PAN_DR, { h: (s.uh || [])[0] || 'M', run: s.run, hd: s.uhd, inner: true }).concat(panPanType(s) ? antDr(pf.filter(x => x === PAN_PAN).length, PAN_PAN, { h: 'D', run: s.run, hd: s.uhd, inner: true }) : []).map(x => Object.assign(x, { board: true, slab: panSlab(s) })); r.f.runners[s.sys || 'Antaro'] = 3; } return r;       // 3 internal drawers with scalloped internal fronts
   }
   if (k === 'dlr') {                                                                                    // diagonal larder: 2 gables, diagonal top, base and 5 diagonal shelves, one door on the diagonal
     const RH = s.rh || w, LH = s.lh || w, dg = Math.hypot(RH - d, LH - d), door = dlrDoorOf(RH, LH, d, H).w, Dp = d - v - T - fe, ds = Math.round(dg * 10) / 10;
@@ -13479,6 +13487,7 @@ function poBuild(order) {
     });
     Object.keys(R.f).forEach(x => R.f[x] += r.f[x] || 0);
     Object.entries(r.f.runners).forEach(([k, n]) => R.runners[k] = (R.runners[k] || 0) + n);
+    if (r.f.mfcRun) R.drw['Blum MOVENTO runners (pair), ' + r.mfcL + ' mm'] = (R.drw['Blum MOVENTO runners (pair), ' + r.mfcL + ' mm'] || 0) + r.f.mfcRun;
     (r.drw || []).forEach(x => { const nm = dpDrawerName(x); R.drw[nm] = (R.drw[nm] || 0) + 1;
       drwPanels(x).forEach(p => { const cc = costCfg(), db = R.boards[DRW_BOARD] = R.boards[DRW_BOARD] || { pieces: [], area: 0, count: 0, sl: cc.dboardL, sw: cc.dboardW };
         db.pieces.push({ l: p.l, w: p.w }); db.area += p.l * p.w; db.count++;
@@ -13500,9 +13509,9 @@ const COST_META = [
   ['General', [['labourRate', 'Labour rate (£ per hour)', 12.71], ['labourHours', 'Labour hours per cabinet', 2], ['overhead', 'Overhead (% on materials and labour)', 5], ['markup', 'Markup (% on the cost)', 54], ['mtmSur', 'MTM surcharge (% on the price, 0 = none)', 0], ['waste', 'Board and edging waste (%)', 10], ['sheetL', 'Board sheet length (mm)', 2800], ['sheetW', 'Board sheet width (mm)', 2070], ['doorsOn', 'Include doors and fronts in the price (1 = yes, 0 = cabinets only)', 0]]],
   ['Board and edging', [['board1', 'MFC sheet price used only if a colour has no price on the board sheet (£)', 48.10], ['board2', 'Spare MFC sheet price (not used now, £)', 64.00], ['edge1', '2mm edging per metre, standard (£)', 0.31], ['edge2', '2mm edging per metre, dearer colours (£)', 0.40], ['edge08_1', '0.8mm edging per metre, standard (£)', 0.31], ['edge08_2', '0.8mm edging per metre, dearer colours (£)', 0.40], ['dboard', 'Drawer bottom and back board, 16mm pre-edged sheet (£)', 33.60], ['dboardL', 'Drawer board sheet length (mm)', 2650], ['dboardW', 'Drawer board sheet width (mm)', 650]]],
   ['Hardware', [['legTop', 'Leg top section 637.81.302 (each)', 0.20], ['legFoot', 'Leg 150mm foot shaft 637.81.375 (each)', 0.38], ['clip', 'Plinth clip 637.81.340 (each)', 0.02], ['peg', 'Shelf support 2-pin F0022546 (each)', 0.05], ['dowel100', 'Wooden dowel 8 x 35mm J66-417 (per box of 100)', 0.72], ['cam', '18mm cam J601-509 (each)', 0.03], ['mpin', '34mm metal pin J601-517 (each)', 0.04], ['hanger', 'Traser cabinet hanger I41-0400 (per pair)', 1.72], ['plate', 'Wall plate I40-184 (each)', 0.08], ['hinge', '107 degree hinge 75BB1550 (each)', 1.63], ['hingePlate', 'Hinge mounting plate 174H7100E (each)', 0.57], ['blindHinge', '9 x 9 blind corner hinge SYH060 (each)', 0.81], ['hinge155', 'Blum 155 CLIP top BLUMOTION hinge 71B7550, diagonal larder (each)', 4.53], ['hk', 'Blum AVENTOS HK top lift mechanism 22K2700, PF 1730-5200 (each set)', 36.79], ['hinge95', 'Blum 95 CLIP top BLUMOTION +45 angled hinge 79B9458, walk-in larder only (each)', 3.44], ['labourDlw', 'Labour hours, Diagonal Walk-in Larder (wine rack made separately)', 3.5], ['labourCrv', 'Labour hours, Curved End Base', 3.5], ['labourAw', 'Labour hours, Angle Wall Unit', 3.5], ['curvSur', 'Curved surcharge %, Curved End Base and Curved Wall Unit', 5], ['euroScrew', 'Euro screw for the runners (each)', 0.01], ['euroPerRunner', 'Euro screws per runner (a drawer has 2 runners)', 4], ['glassM2', 'Glass shelf (per square metre)', 100.50], ['glassPeg', 'Glass shelf peg 282.24.730 (each; 15.00 per 100)', 0.15], ['cap', 'Wall cover cap (each)', 0.40], ['gas', 'Gas stay, lift-up door (each)', 0.85], ['gasDrop', 'Drop down gas stay 365.65.700 (each)', 22.89], ['hingeAppl', 'Appliance hinge with plate (each)', 2.10]]],
-  ['Still to be priced (blank = not priced)', [['runAntaro', 'Antaro runners and sides, per drawer', 0], ['runLegrabox', 'Legrabox runners and sides, per drawer', 0], ['runMerivo', 'Merivo runners and sides, per drawer', 0]]]
+  ['Still to be priced (blank = not priced)', [['runAntaro', 'Antaro runners and sides, per drawer', 0], ['runLegrabox', 'Legrabox runners and sides, per drawer', 0], ['runMerivo', 'Merivo runners and sides, per drawer', 0], ['runMFC', 'MFC drawer runners: Blum MOVENTO for wooden drawers, side mount, 40 kg, with locking devices and depth adjusters, 760H4500S.2 (per pair)', 28.69]]]
 ];
-const COST_NEWLY = ['glassPeg', 'cap', 'gas', 'gasDrop', 'hingeAppl'];   /* priced 18 Dec 2026: an old saved 0 (not priced) gives way to these defaults */
+const COST_NEWLY = ['glassPeg', 'cap', 'gas', 'gasDrop', 'hingeAppl', 'runMFC'];   /* priced 18 Dec 2026: an old saved 0 (not priced) gives way to these defaults */
 const costCfg = () => { const c = {}, s = DB.settings.cost || {}; COST_META.forEach(([, l]) => l.forEach(([k, , d]) => { c[k] = s[k] != null && s[k] !== '' && isFinite(+s[k]) && !(+s[k] === 0 && COST_NEWLY.includes(k)) ? +s[k] : d; })); return c; };
 const COST_BLIND = ['lc', 'corner', 'cwall'];
 function costUnit(l) {
@@ -13532,6 +13541,7 @@ function costUnit(l) {
   [['caps', 'Cover caps', c.cap], ['gas', 'Gas stays', c.gas], ['hk', 'HK lift-up fittings', c.hk]].forEach(([x, nm, p]) => { if (f[x] > 0) { add(nm, f[x], p); if (!p) miss.push(nm + ' not priced'); } });
   if (f.posRun) { add('Blum MOVENTO 450 70kg BLUMOTION S runners with locking devices and depth adjusters, 766H4500S (pair)', f.posRun, c.posRun > 0 ? c.posRun : LDY_POS_PRICE); add('Euro screws for the pull-out shelf runners', 8 * f.posRun, c.euroScrew); }   // laundry unit pull-out shelf
   { const dp = [].concat(...(r.drw || []).map(drwPanels)); if (dp.length) { const a = dp.reduce((s2, p) => s2 + p.l * p.w, 0), cost = a / (c.dboardL * c.dboardW) * c.dboard * wf; hw.push(['Drawer bottoms and backs, 16mm pre-edged board (' + (a / 1e6).toFixed(3) + ' m² at ' + GBP(c.dboard) + ' a ' + c.dboardL + ' x ' + c.dboardW + ' sheet, +' + c.waste + '% waste)', dp.length, cost]); } }
+  if (f.mfcRun) { add('Blum MOVENTO runners 760H4500S.2, locking devices and depth adjusters (pair)', f.mfcRun, c.runMFC); add('Euro screws for the runners', 2 * c.euroPerRunner * f.mfcRun, c.euroScrew); if (!c.runMFC) miss.push('MFC drawer runners not priced'); }
   if (r.ct) add('Cutlery tray ' + r.ct.code + ' (' + r.ct.d + ' x ' + r.ct.w + ' mm)', 1, r.ct.p);
   if (r.binSet) add(r.binSet.name, 1, r.binSet.p);
   if (r.drw && r.drw.length) add('Euro screws for the runners', drwEuro(r, c.euroPerRunner), c.euroScrew);
@@ -13961,7 +13971,7 @@ function drwUSync(k) {
 }
 function drwPick(k) {
   const U = DRW_UNITS[k]; if (!U) return '';
-  const { S, fms, lens, s } = drwUSync(k); if (!S && s.sys !== 'Merivo') return '';
+  const { S, fms, lens, s } = drwUSync(k); if (!S && s.sys !== 'Merivo' && s.sys !== 'MFC') return '';
   if (!fms.length) return '';
   const sel = (f, extra, opts, cur, lbl, mw) => `<label class="field" style="flex:1;min-width:${mw || 110}px"><span class="lbl">${lbl}</span><select class="select" data-chg="uDrw" data-k="${k}" data-f="${f}" ${extra}>${opts.map(([v, tx]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${tx}</option>`).join('')}</select></label>`;
   const run = lens.length ? sel('run', '', lens.map(L => [L, L + (L === DP_RUN_STD ? ' (standard)' : '') + (s.sys === 'Legrabox' && LG_RUN[L] == null ? ' (70 kg only)' : '')]), s.run, 'Runner length (mm)', 150) : `<div class="muted" style="font-size:13px">Too shallow for any runner.</div>`;
