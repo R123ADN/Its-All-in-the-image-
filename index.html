@@ -8563,7 +8563,7 @@ function pubNav() {
   return `<header class="pnav"><div class="pnav-in">
     <a data-act="go" data-to="home" aria-label="Easy Cab Builder home">${logo()}</a>
     <nav class="pnav-links" aria-label="Main"><a data-act="scroll" data-to="how">How it works</a><a data-act="scroll" data-to="categories">Cabinets</a><a data-act="scroll" data-to="finishes">Finishes</a><a data-act="scroll" data-to="faq">FAQ</a><a data-act="scroll" data-to="contact">Contact</a></nav>
-    <div class="pnav-cta">${themeBtn()}${UI.session.customerId && me() ? `<button class="btn btn-ghost" data-act="go" data-to="c-dash">My account</button>` : `<button class="btn btn-ghost" data-act="go" data-to="login">Log in</button>`}<button class="btn btn-primary" data-act="buildQuote">Build a Quote</button></div>
+    <div class="pnav-cta">${UI.session.adminId ? `<button class="btn btn-ghost" data-act="go" data-to="a-dash">Staff portal</button>` : `<button class="btn btn-ghost" data-act="go" data-to="admin-login">Staff login</button>`}${themeBtn()}${UI.session.customerId && me() ? `<button class="btn btn-ghost" data-act="go" data-to="c-dash">My account</button>` : `<button class="btn btn-ghost" data-act="go" data-to="login">Log in</button>`}<button class="btn btn-primary" data-act="buildQuote">Build a Quote</button></div>
   </div></header>`;
 }
 function heroScene() {
