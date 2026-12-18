@@ -8485,6 +8485,7 @@ document.addEventListener('click', e => {
   if (!t) { if (UI.open && !e.target.closest('.dd-wrap')) { UI.open = null; renderTopbarOnly(); } return; }
   const fn = A[t.dataset.act];
   if (fn && salesBlocked('act', t.dataset.act)) { e.preventDefault(); toast('Sales users can view this but not change it'); return; }
+  if (fn && t.dataset.drl) { const ds = noState(t.dataset.drl); if (ds) ds.undrHinge = false; }   /* picking a hinge side again turns UNDRILLED off */
   if (fn) { if (t.tagName === 'A' || t.tagName === 'BUTTON') e.preventDefault(); fn(t, e); }
 });
 document.addEventListener('input', e => { const t = e.target.closest('[data-in]'); if (t && IN[t.dataset.in]) IN[t.dataset.in](t, e); });
@@ -9281,8 +9282,12 @@ const hArt = hs => hs === 'right' ? 'right' : 'left';                      // th
 const hOpts = hs => hs === 'both' ? { pair: true, noPost: true } : {};      // both sides: a pair of doors, no centre post
 const hingeText = (h, w) => { const s = hingeSide(h, w); return s === 'both' ? 'Pair of doors, hinged both sides' : s.toUpperCase() + ' door hinge'; };
 const hingeButtons = (act, cur, w, sel) => {
-  const three = bothOk(w);                                   // with three buttons in the row the labels are shorter and the type smaller so nothing overlaps
-  return ['left', 'right'].concat(three ? ['both'] : []).map(hd => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;padding:0 2px;font-size:${three ? 9.5 : 11}px;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:clip;${sel(cur === hd)}" data-act="${act}" data-h="${hd}">${hd === 'both' ? 'BOTH SIDES' : hd.toUpperCase() + (three ? ' HINGE' : ' DOOR HINGE')}</button>`).join('');
+  const key = act.replace(/Hinge$/, ''), st = typeof noState === 'function' ? noState(key) : null, und = !!(st && st.undrHinge);   /* UNDRILLED (user, 18 Dec 2026): no hinge holes in the gables */
+  if (st) DRL_HB[key] = true;                                /* the tick box under the card is not needed: the button is here */
+  const opts = ['left', 'right'].concat(bothOk(w) ? ['both'] : []).concat(st ? ['undrilled'] : []), three = opts.length > 2;   // with three or more buttons in the row the labels are shorter and the type smaller so nothing overlaps
+  return opts.map(hd => hd === 'undrilled'
+    ? `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;padding:0 2px;font-size:9.5px;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:clip;${sel(und)}" data-act="drlHinge" data-k="${key}">UNDRILLED</button>`
+    : `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;padding:0 2px;font-size:${three ? 9.5 : 11}px;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:clip;${sel(!und && cur === hd)}" data-act="${act}" data-h="${hd}" data-drl="${st ? key : ''}">${hd === 'both' ? 'BOTH SIDES' : hd.toUpperCase() + (three ? ' HINGE' : ' DOOR HINGE')}</button>`).join('');
 };
 const legSpots = (w, d) => {                          // where the legs sit, from the left and the back, in mm
   const n = legQty(w), m = 50;
@@ -12649,7 +12654,24 @@ function bkDoorNote(key) {
   if (na.length) return spl + `<div style="margin-top:6px;padding:8px 10px;border-radius:8px;border:1px solid #d9822b;background:#d9822b1a;font-size:12.5px;line-height:1.45"><b>Door not available in ${who}:</b>${na.map(r => `<br>${esc(r.kind)} ${r.h} x ${r.w}: ${esc(r.cost.note)}.`).join('')}<br>Choose another colour or door style, or a standard size.</div>`;
   return spl + (tot ? `<div class="muted" style="font-size:12.5px;margin-top:4px">Doors (${who}): <b>${GBP(tot)}</b>, OS list price</div>` : '');
 }
-const bkRow = key => `${bkPrice(key)}${bkDoorNote(key)}<div class="row" style="gap:8px;margin-top:4px"><input class="input" id="bk-qty-${key.replace(':', '-')}" type="number" min="1" step="1" value="1" style="width:76px;flex:none" aria-label="Quantity"><button class="btn btn-primary" style="flex:1" data-act="bkAdd" data-k="${key}">${ic('basket', 16)} Add to basket</button></div>`;
+/* Undrilled options on every cabinet (user, 18 Dec 2026): a loose shelf with no shelf peg holes in the gables, and gables with no hinge holes.
+   Each shows only on a cabinet that has a shelf / hinges. Base, sink, door-and-drawer and wall units have UNDRILLED next to LEFT / RIGHT / BOTH instead of a tick box. */
+const DRL_SHELF_TXT = 'loose shelf, undrilled (no shelf peg holes in the gables)';
+const DRL_HINGE_TXT = 'undrilled for hinges (no hinge holes in the gables, hinges supplied)';
+const DRL_HB = {};
+function drlHas(r) { const f = (r && r.f) || {}; return { shelf: !!r && ((r.parts || []).some(x => /^Shelf\b/.test(x.name)) || (r.glass || []).length > 0 || f.pegs > 0 || f.glassPegs > 0), hinge: !!r && f.hinges > 0 }; }
+function drlProbe(l) { try { return drlHas(l && poUnit(l)); } catch (e) { return { shelf: false, hinge: false }; } }
+function drlBlock(key) {
+  const s = noState(key), hb = DRL_HB[key]; delete DRL_HB[key]; if (!s) return '';
+  let h; try { h = drlProbe(bkLine(key)); } catch (e) { return ''; }
+  const box = (f, on, label, note) => `<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="drlTog" data-k="${key}" data-f="${f}" ${on ? 'checked' : ''}><span>${label}</span></label>${on ? `<div class="muted" style="font-size:13px;line-height:1.5">${note}.</div>` : ''}`;
+  return (h.shelf ? box('undrShelf', !!s.undrShelf, 'Loose shelf, undrilled', 'The shelf comes loose and the gables have no shelf peg holes, so the shelf height is set on site') : '')
+    + (h.hinge && !hb ? box('undrHinge', !!s.undrHinge, 'Undrilled for hinges', 'No hinge holes in the gables, so the hinges are fitted on site. The hinges still come with the cabinet') : '')
+    + (h.hinge && hb && s.undrHinge ? `<div class="muted" style="font-size:13px;line-height:1.5">Undrilled: no hinge holes in the gables, so the hinges are fitted on site. The hinges still come with the cabinet.</div>` : '');
+}
+CH.drlTog = t => { const s = noState(t.dataset.k); if (!s) return; s[t.dataset.f] = !!t.checked; const y = window.scrollY; render(); window.scrollTo(0, y); };
+A.drlHinge = t => { const s = noState(t.dataset.k); if (!s) return; s.undrHinge = true; const y = window.scrollY; render(); window.scrollTo(0, y); };
+const bkRow = key => `${drlBlock(key)}${bkPrice(key)}${bkDoorNote(key)}<div class="row" style="gap:8px;margin-top:4px"><input class="input" id="bk-qty-${key.replace(':', '-')}" type="number" min="1" step="1" value="1" style="width:76px;flex:none" aria-label="Quantity"><button class="btn btn-primary" style="flex:1" data-act="bkAdd" data-k="${key}">${ic('basket', 16)} Add to basket</button></div>`;
 /* The basket line for a card, built from the options picked now. Used by Add to basket and by the live price on every card. */
 function bkLine(key) {
   const col = orderColour();
@@ -12750,6 +12772,7 @@ function bkLine(key) {
   if (grooveTopOn(key)) l.opt += ', ' + GROOVE_TOP_TXT;
   if (grooveOn(key)) l.opt += ', ' + GROOVE_BASE_TXT;
   if (!l.h) { if (['base', 'sink', 'dl', 'bin', 'spo', 'wine', 'crv', 'oven', 'corner', 'lsh'].includes(key) || key.slice(0, 3) === 'dp:') l.h = bh(noState(key)); else if (key === 'bel') l.h = BEL.h; }
+  { const ds = noState(key); if (ds && (ds.undrShelf || ds.undrHinge)) { const dh = drlProbe(l); if (ds.undrShelf && dh.shelf) l.opt += ', ' + DRL_SHELF_TXT; if (ds.undrHinge && dh.hinge) l.opt += ', ' + DRL_HINGE_TXT; } }   /* undrilled options */
   if (DRW_UNITS[key]) { try { const r = poUnit(l); if (r && r.drw && r.drw.length) { const g = {}; r.drw.forEach(x => { const n = dpDrawerName(x); g[n] = (g[n] || 0) + 1; }); l.opt += ', ' + Object.entries(g).map(([n, c]) => c + ' x ' + n).join(', '); } if (r && r.ct) l.opt += ', ' + ctText(r.ct); } catch (e) { } }   // the drawer boxes the customer picked
   { const mk = key === 'robe' ? null : key, mc = mk && mtmCfg(mk); if (mc && mc.s.mtm) l.opt = 'MTM cabinet (made to measure), ' + l.w + ' wide x ' + (mtmFull(mc) ? bh(mc.s) + ' high x ' : '') + l.d + ' deep' + (mtmFull(mc) ? ', void ' + (l.v || 0) : '') + ', ' + l.opt; }
   { const dp = doorPick(UI.orderDoors); if (dp) l.doors = Object.assign(dp, { type: key === 'robe' ? 'Bedroom' : 'Kitchen' }); }   // OS: robes take the bedroom list, everything else the kitchen list                                      // the doors chosen go with every cabinet
@@ -13177,6 +13200,10 @@ function poUnit(u) {                                            /* the lighting 
   const r = poUnit0(u), sp = u && u.spec;
   if (r && sp && sp.s && sp.s.light && GROOVE_ST()[sp.k] && !(sp.k === 'dresser' && sp.s.base === false)) (r.parts || []).forEach(x => { if (/^Base panel/i.test(x.name)) x.name += ' (lighting groove 4 x 10, underneath, centred on depth)'; });
   if (r && sp && sp.k === 'dresser' && sp.s && sp.s.lightTop) { const tp = (r.parts || []).find(x => /^Top/i.test(x.name)); if (tp) tp.name += ' (lighting groove 4 x 10, inside, centred on depth)'; }
+  if (r && sp && sp.s && (sp.s.undrShelf || sp.s.undrHinge)) {                  /* undrilled: the loose shelf and the gables (and a hinge blank) say so on the parts list */
+    const h = drlHas(r), sh = sp.s.undrShelf && h.shelf, hi = sp.s.undrHinge && h.hinge, no = [sh ? 'shelf peg' : '', hi ? 'hinge' : ''].filter(Boolean).join(' or ');
+    if (no) (r.parts || []).forEach(x => { if (sh && /^Shelf\b/.test(x.name)) x.name += ' (loose)'; if (/^Gable/.test(x.name)) x.name += ' (undrilled: no ' + no + ' holes)'; else if (hi && /blank/i.test(x.name)) x.name += ' (undrilled: no hinge holes)'; });
+  }
   return r;
 }
 function poUnit0(u) {
