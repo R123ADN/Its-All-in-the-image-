@@ -8441,9 +8441,9 @@ function restoreSession() {
 }
 function flushSave() {
   clearTimeout(saveT);
-  const ui = { route: UI.route, session: UI.session, draft: UI.draft, bf: UI.bf, bs: UI.bs, plannerOpen: UI.plannerOpen, basket: UI.basket, orderDraft: UI.orderDraft };
+  const ui = { route: UI.route, session: UI.session, draft: UI.draft, bf: UI.bf, bs: UI.bs, plannerOpen: UI.plannerOpen, basket: UI.basket, orderDraft: UI.orderDraft, basketDraftId: UI.basketDraftId };
   if (typeof CLOUD !== 'undefined' && CLOUD.on) {                                 // shared database: only this screen's unfinished work stays in the browser; the rest goes to the server
-    try { localStorage.setItem(STORE_KEY + '.ui', JSON.stringify({ route: UI.route, basket: UI.basket, orderDraft: UI.orderDraft, draft: UI.draft, bs: UI.bs })); } catch (e) { }
+    try { localStorage.setItem(STORE_KEY + '.ui', JSON.stringify({ route: UI.route, basket: UI.basket, orderDraft: UI.orderDraft, basketDraftId: UI.basketDraftId, draft: UI.draft, bs: UI.bs })); } catch (e) { }
     cloudSchedule(); return;
   }
   try { localStorage.setItem(STORE_KEY, JSON.stringify({ DB, UI: ui })); }
@@ -12803,7 +12803,7 @@ function ordSummaryCard(o, units, opts) {
     <div class="row" style="gap:10px;flex-wrap:wrap"><h3 style="margin:0;font-size:20px">Order summary</h3>${o.number ? `<span class="mono strong">${esc(o.number)}</span>` : ''}<span class="spacer"></span>${o.status ? pill(o.status) : ''}</div>
     <div class="row" style="gap:12px;flex-wrap:wrap">${stat('Cabinets', s.total)}${stat('Different types', s.types.length)}${stat('Made to measure', s.mtm)}</div>
     <div class="grid2">
-      <div><h4 style="margin:0 0 8px">Order for</h4><dl class="kv"><dt>Customer</dt><dd>${esc(c.company)}</dd><dt>Contact</dt><dd>${esc(c.contact || '')}</dd>${c.email ? `<dt>Email</dt><dd>${esc(c.email)}</dd>` : ''}${c.phone ? `<dt>Phone</dt><dd>${esc(c.phone)}</dd>` : ''}${o.deliverTo || c.address ? `<dt>Deliver to</dt><dd style="white-space:pre-wrap">${esc(o.deliverTo || [c.address, c.postcode].filter(Boolean).join(', '))}</dd>` : ''}${o.reference ? `<dt>Reference</dt><dd>${esc(o.reference)}</dd>` : ''}${o.submitted ? `<dt>Submitted</dt><dd>${esc(fmtDT(o.submitted))}</dd>` : ''}${o.placedByName ? `<dt>Placed by</dt><dd>${esc(o.placedByName)}</dd>` : ''}</dl></div>
+      <div><h4 style="margin:0 0 8px">Order for</h4><dl class="kv"><dt>Customer</dt><dd>${esc(c.company)}</dd><dt>Contact</dt><dd>${esc(c.contact || '')}</dd>${c.email ? `<dt>Email</dt><dd>${esc(c.email)}</dd>` : ''}${c.phone ? `<dt>Phone</dt><dd>${esc(c.phone)}</dd>` : ''}${o.deliverTo || c.address ? `<dt>Deliver to</dt><dd style="white-space:pre-wrap">${esc(o.deliverTo || [c.address, c.postcode].filter(Boolean).join(', '))}</dd>` : ''}${o.deliveryDate ? `<dt>Delivery date</dt><dd><b>${esc(fmtDate(o.deliveryDate))}</b></dd>` : ''}${o.reference ? `<dt>Reference</dt><dd>${esc(o.reference)}</dd>` : ''}${o.submitted ? `<dt>Submitted</dt><dd>${esc(fmtDT(o.submitted))}</dd>` : ''}${o.placedByName ? `<dt>Placed by</dt><dd>${esc(o.placedByName)}</dd>` : ''}</dl></div>
       <div><h4 style="margin:0 0 8px">Finish</h4><dl class="kv"><dt>Cabinet colour</dt><dd>${s.colours.map(([k, n]) => esc(k) + (s.colours.length > 1 ? ' x ' + n : '')).join('<br>') || '—'}</dd><dt>Edging</dt><dd>${s.edgings.map(([k, n]) => esc(k) + (s.edgings.length > 1 ? ' x ' + n : '')).join('<br>') || '—'}</dd><dt>Cabinets</dt><dd>${s.sum ? GBP(tt.sub) : 'To be added'}</dd>${tt.pct ? `<dt>Discount ${tt.pct}%</dt><dd>-${GBP(tt.disc)}</dd>` : ''}${o.deliveryName ? `<dt>${esc(o.deliveryName)}</dt><dd>${GBP(tt.del)}</dd>` : ''}<dt>Total ex VAT</dt><dd><b>${s.sum ? GBP(tt.net) : '-'}</b></dd><dt>VAT ${tt.vr}%</dt><dd>${GBP(tt.vat)}</dd><dt>Total inc VAT</dt><dd><b>${s.sum ? GBP(tt.total) : '-'}</b>${s.unpriced ? ` <div class="muted" style="font-size:12.5px">${s.unpriced} cabinet${s.unpriced === 1 ? '' : 's'} include items that are not priced yet.</div>` : ''}</dd></dl></div>
     </div>
     <div><h4 style="margin:0 0 8px">What is in this order</h4><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Cabinet</th><th>Code</th><th>Size (mm)</th><th class="num">Qty</th></tr></thead><tbody>${s.types.map(t => `<tr><td><div class="strong">${esc(t.name)}</div><div class="muted" style="font-size:12.5px">${esc(t.opt || '')}</div></td><td class="mono">${esc(t.code)}</td><td class="tnum">${esc(ordSizeText(t))}</td><td class="num strong">${t.count}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="3" class="strong">Total cabinets</td><td class="num strong">${s.total}</td></tr></tfoot></table></div></div>
@@ -12827,13 +12827,16 @@ function orderReview() {
   /* staff can type in a new customer on the order (user, 18 Dec 2026): saved as a customer when the order is submitted */
   const isNew = adm && d.customerId === '__new', nc = d.nc = d.nc || {};
   if (isNew) o.newCust = { company: nc.company || 'New customer', contact: nc.contact || '', email: nc.email || '', phone: nc.phone || '', address: nc.address || '', postcode: nc.postcode || '' };
-  o.deliverTo = d.deliverTo || '';
+  o.deliverTo = d.deliverTo || ''; o.deliveryDate = d.deliveryDate || '';
+  const dReq = !adm || so, minD = ordMinDate();
   const ncf = (k, l, type, full) => `<label class="field"${full ? ' style="grid-column:1/-1"' : ''}><span class="lbl">${l}</span><input class="input" type="${type || 'text'}" data-chg="ordNc" data-k="${k}" value="${esc(nc[k] || '')}"></label>`;
   const form = `<div class="stack" style="gap:12px">
     ${adm && !so ? ordAdminFields(o, 'draft') : ''}
     ${adm ? `<label class="field"><span class="lbl">Order for customer</span><select class="input" data-chg="ordCust"><option value="">${so ? 'Choose the customer' : 'Internal order (no customer)'}</option><option value="__new" ${isNew ? 'selected' : ''}>+ New customer (type in their details)</option>${DB.customers.map(c => `<option value="${c.id}" ${d.customerId === c.id ? 'selected' : ''}>${esc(c.company)}</option>`).join('')}</select></label>` : ''}
     ${isNew ? `<div class="stack" style="gap:10px;padding:14px;border-radius:12px;border:1px solid var(--line,#ddd)"><b>New customer</b><div class="grid2">${ncf('company', 'Company name')}${ncf('contact', 'Contact name')}${ncf('email', 'Email', 'email')}${ncf('phone', 'Telephone', 'tel')}${ncf('address', 'Address', 'text', 1)}${ncf('postcode', 'Postcode')}</div><p class="muted" style="margin:0;font-size:13px">Saved as a customer when you submit. If they sign up on the website later with the same email, their login links to this account.</p></div>` : ''}
     <label class="field"><span class="lbl">Delivery address (optional)</span><textarea class="input" rows="2" data-chg="ordDeliver" placeholder="Leave empty to deliver to the customer's address">${esc(d.deliverTo || '')}</textarea></label>
+    <label class="field"><span class="lbl">Delivery date${dReq ? '' : ' (optional)'}</span><input class="input" type="date" data-chg="ordDate" ${dReq ? 'min="' + minD + '"' : ''} value="${esc(d.deliveryDate || '')}" style="max-width:240px"></label>
+    <p class="hint" style="margin:-6px 0 0">Earliest delivery: <b>${fmtDate(minD)}</b> (${+DB.settings.leadWeeks || 3} weeks from the order), Monday to Friday.</p>
     <label class="field"><span class="lbl">Your reference (optional)</span><input class="input" data-chg="ordRef" value="${esc(d.reference)}" placeholder="Job name or customer reference"></label>
     <label class="field"><span class="lbl">Notes for the factory (optional)</span><textarea class="input" rows="3" data-chg="ordNotes" placeholder="Anything we should know">${esc(d.notes)}</textarea></label>
     <div class="row" style="gap:10px;flex-wrap:wrap"><button class="btn btn-secondary" data-act="orderBackToBasket">${ic('arrowL', 16)} Back to basket</button><button class="btn btn-secondary" data-act="orderPdf" data-id="draft">${ic('download', 15)} PDF</button><span class="spacer"></span><button class="btn btn-primary" data-act="orderSubmit" style="min-width:200px">${ic('check', 16)} Submit order</button></div>
@@ -12850,6 +12853,10 @@ A.orderBackToBasket = () => { UI.orderStep = null; render(); window.scrollTo(0, 
 CH.ordCust = t => { UI.orderDraft.customerId = t.value; const y = window.scrollY; render(); window.scrollTo(0, y); };
 CH.ordNc = t => { const d = UI.orderDraft; d.nc = d.nc || {}; d.nc[t.dataset.k] = t.value.trim(); };
 CH.ordDeliver = t => { UI.orderDraft.deliverTo = t.value.trim(); };
+CH.ordDate = t => { UI.orderDraft.deliveryDate = t.value; save(); };
+/* delivery date (user, 18 Dec 2026): the customer picks it when finalising; earliest = today + the lead time (Admin > Settings), weekdays only */
+const ordYmd = dt => dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+const ordMinDate = () => { const dt = new Date(); dt.setDate(dt.getDate() + 7 * (+DB.settings.leadWeeks || 3)); while (dt.getDay() === 0 || dt.getDay() === 6) dt.setDate(dt.getDate() + 1); return ordYmd(dt); };
 CH.ordRef = t => { UI.orderDraft.reference = t.value.trim(); };
 CH.ordNotes = t => { UI.orderDraft.notes = t.value.trim(); };
 A.orderSubmit = async () => {
@@ -12857,7 +12864,11 @@ A.orderSubmit = async () => {
   const adm = UI.route.startsWith('a-'), d = UI.orderDraft, u = adm ? admin() : null;
   let cu = adm ? cust(d.customerId) : me();
   document.querySelectorAll('[data-chg="ordNc"]').forEach(i => { d.nc = d.nc || {}; d.nc[i.dataset.k] = i.value.trim(); });   /* read the boxes straight from the page, as with the reference */
-  { const dl = $('[data-chg="ordDeliver"]'); if (dl) d.deliverTo = dl.value.trim(); }
+  { const dl = $('[data-chg="ordDeliver"]'); if (dl) d.deliverTo = dl.value.trim(); const dt = $('[data-chg="ordDate"]'); if (dt) d.deliveryDate = dt.value; }
+  { const req = !adm || salesOnly(), v = d.deliveryDate || '', day = v ? new Date(v + 'T12:00:00').getDay() : -1;
+    if (req && !v) { toast('Choose a delivery date', { err: 1 }); return; }
+    if (v && req && v < ordMinDate()) { toast('The earliest delivery date is ' + fmtDate(ordMinDate()), { err: 1 }); return; }
+    if (v && (day === 0 || day === 6)) { toast('Choose a weekday (Monday to Friday) for delivery', { err: 1 }); return; } }
   if (adm && d.customerId === '__new') {
     const nc = d.nc || {};
     if (!nc.company || !nc.contact || !/^\S+@\S+\.\S+$/.test(nc.email || '')) { toast('Add the new customer’s company name, contact name and a valid email', { err: 1 }); return; }
@@ -12879,11 +12890,12 @@ A.orderSubmit = async () => {
   const number = s.orderPrefix + pad5(s.nextOrderNo++);
   const who = adm ? (u ? u.name : 'Staff') : (cu ? cu.contact : 'Customer');
   const units = ordUnits(lines);
-  const order = { id: uid('ord'), number, customerId: cu ? cu.id : null, placedBy: adm ? 'admin' : 'customer', placedByName: who, status: 'Submitted', submitted: now(), updated: now(), reference: d.reference || '', notes: d.notes || '', deliverTo: d.deliverTo || '', discountPct: adm ? (+d.discount || 0) : 0, units, timeline: [{ at: now(), text: 'Order submitted', by: who }] };
+  const order = { id: uid('ord'), number, customerId: cu ? cu.id : null, placedBy: adm ? 'admin' : 'customer', placedByName: who, status: 'Submitted', submitted: now(), updated: now(), reference: d.reference || '', notes: d.notes || '', deliverTo: d.deliverTo || '', deliveryDate: d.deliveryDate || '', discountPct: adm ? (+d.discount || 0) : 0, units, timeline: [{ at: now(), text: 'Order submitted', by: who }] };
   if (adm) ordSetDelivery(order, d.delivery || '');
   DB.orders.unshift(order);
   notify('admin', 'New order ' + number + ' from ' + (cu ? cu.company : 'Internal') + ': ' + units.length + ' cabinet' + (units.length === 1 ? '' : 's'), null);
   DB.notifications[0].orderId = order.id;
+  { const dd = UI.basketDraftId && draftById(UI.basketDraftId); if (dd) { DB.drafts = DB.drafts.filter(x => x.id !== dd.id); draftCloud('del', dd); } UI.basketDraftId = null; }   /* the order is placed, so its draft goes */
   UI.basket = []; UI.orderStep = null; UI.orderDraft = { reference: '', notes: '', customerId: '', nc: {}, deliverTo: '' };
   save(); renderTopbarOnly();
   if (CLOUD.on && CLOUD.user) { await cloudFlush(); if (CLOUD.failed) toast('The order is saved on this screen but not on the server yet. Keep this page open; it keeps trying.', { err: 1 }); }   // the database gives the order its final number
@@ -13025,6 +13037,7 @@ function pdfLogo(doc, cx, y) {
   yr += lab('Reference:', o.reference, xr, yr, 62) + 1.4;
   yr += lab('Order Date:', fmtDate(o.submitted || now()), xr, yr, 62) + 1.4;
   yr += lab('Placed by:', o.placedByName, xr, yr, 62) + 1.4;
+  if (o.deliveryDate) yr += lab('Delivery:', fmtDate(o.deliveryDate), xr, yr, 62) + 1.4;
   if (o.status) yr += lab('Status:', o.status, xr, yr, 62) + 1.4;
   y = Math.max(yl, yr) + 6;
   // finish block, like the quotation sheet
@@ -13570,9 +13583,52 @@ function cBasket() {
       ${cu && adm && !salesOnly() ? `<details style="margin-top:6px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Cost breakdown${cu.approx ? ' (part sizes are an estimate)' : ''}</summary><table class="tbl" style="margin-top:6px"><tbody>${cu.lines.map(x => `<tr><td>${esc(x[0])}</td><td class="muted">${esc(x[1])}</td><td class="num tnum">${GBP(x[2])}</td></tr>`).join('')}<tr><td class="strong">Price</td><td></td><td class="num tnum strong">${GBP(cu.price)}</td></tr></tbody></table></details>` : ''}</div>
       <div class="row" style="gap:6px"><button class="btn btn-secondary btn-sm" data-act="bkQty" data-id="${l.id}" data-d="-1" aria-label="Fewer">−</button><b style="min-width:28px;text-align:center">${l.qty}</b><button class="btn btn-secondary btn-sm" data-act="bkQty" data-id="${l.id}" data-d="1" aria-label="More">+</button>
       <button class="btn btn-ghost btn-sm" data-act="bkDel" data-id="${l.id}" aria-label="Remove">${ic('trash', 16)}</button></div></div></article>`; }).join('')}
-    <div class="row"><span class="muted">${basketCount()} unit${basketCount() === 1 ? '' : 's'} in the basket · <b class="tnum">${GBP(sum)}</b> ex VAT${unpr ? ' (' + unpr + ' line' + (unpr === 1 ? '' : 's') + ' not priced yet or not fully priced)' : ''}.</span><span class="spacer"></span><button class="btn btn-ghost" data-act="bkClear">Empty basket</button><button class="btn btn-primary" data-act="orderFinalise">${ic('check', 16)} Finalise order</button></div></div>`;
-  return `<div class="page-head"><div><h1>Basket</h1><p>The cabinets you have added from New Orders.</p></div></div>${body}`;
+    <div class="row" style="flex-wrap:wrap;gap:8px"><span class="muted">${basketCount()} unit${basketCount() === 1 ? '' : 's'} in the basket · <b class="tnum">${GBP(sum)}</b> ex VAT${unpr ? ' (' + unpr + ' line' + (unpr === 1 ? '' : 's') + ' not priced yet or not fully priced)' : ''}.</span><span class="spacer"></span><button class="btn btn-ghost" data-act="bkClear">Empty basket</button><button class="btn btn-secondary" data-act="draftSaveAsk">${ic('download', 16)} ${UI.basketDraftId ? 'Update draft' : 'Save as draft'}</button><button class="btn btn-primary" data-act="orderFinalise">${ic('check', 16)} Finalise order</button></div></div>`;
+  return `<div class="page-head"><div><h1>Basket</h1><p>The cabinets you have added from New Orders.${UI.basketDraftId && draftById(UI.basketDraftId) ? ' Working on draft <b>' + esc(draftById(UI.basketDraftId).name) + '</b>.' : ''}</p></div></div>${body}${draftsCard()}`;
 }
+/* ---------- Saved drafts (user, 18 Dec 2026): a basket can be saved and finished later. Each login sees only its own drafts.
+   Shared database: the "drafts" table (supabase/drafts.sql); without it, drafts stay in this browser. ---------- */
+const draftOwner = () => UI.session.customerId ? 'c:' + UI.session.customerId : UI.session.adminId ? 'a:' + UI.session.adminId : 'guest';
+const myDrafts = () => (DB.drafts || []).filter(d => d.owner === draftOwner()).sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
+const draftById = id => (DB.drafts || []).find(d => d.id === id && d.owner === draftOwner());
+const draftUnits = d => (d.lines || []).reduce((n, l) => n + (+l.qty || 1), 0);
+function draftsCard() {
+  const ds = myDrafts(); if (!ds.length) return '';
+  return `<section class="card" style="margin-top:20px"><div class="card-head"><h3>Saved drafts</h3><span class="spacer"></span><span class="tag">${ds.length}</span></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Draft</th><th>Cabinets</th><th>Last saved</th><th></th></tr></thead><tbody>${ds.map(d => `<tr><td class="strong">${esc(d.name)}${d.id === UI.basketDraftId ? ' <span class="tag">open</span>' : ''}</td><td class="tnum">${draftUnits(d)}</td><td class="muted">${esc(fmtDT(d.updated))}</td>
+      <td class="num" style="white-space:nowrap"><button class="btn btn-secondary btn-sm" data-act="draftOpen" data-id="${d.id}">Open</button> <button class="btn btn-ghost btn-sm" data-act="draftDel" data-id="${d.id}" aria-label="Delete draft">${ic('trash', 15)}</button></td></tr>`).join('')}</tbody></table></div></section>`;
+}
+async function draftCloud(op, d) {
+  if (!(CLOUD.on && CLOUD.user)) return;
+  try { const r = op === 'del' ? await CLOUD.sb.from('drafts').delete().eq('id', d.id) : await CLOUD.sb.from('drafts').upsert({ id: d.id, data: d }); if (r.error) throw r.error; }
+  catch (e) { console.error('Draft not saved on the server', e); toast('The draft is saved in this browser only (the server did not take it).', { err: 1 }); }
+}
+A.draftSaveAsk = () => {
+  if (!(UI.basket || []).length) return;
+  const cur = UI.basketDraftId && draftById(UI.basketDraftId), def = cur ? cur.name : (UI.orderDraft && UI.orderDraft.reference) || 'Draft ' + fmtDate(now());
+  openModal(`${modalHead(cur ? 'Update draft' : 'Save as draft')}<div class="modal-b stack" style="gap:12px"><div class="field"><label class="lbl" for="dr-name">Draft name</label><input class="input" id="dr-name" value="${esc(def)}" maxlength="80"></div><p class="hint">Your basket is saved so you can finish the order later. Find it under Saved drafts in the basket.</p></div><div class="modal-f"><button class="btn btn-secondary" data-act="closeModal">Cancel</button><button class="btn btn-primary" data-act="draftSave">Save draft</button></div>`, 'sm');
+  setTimeout(() => { const i = $('#dr-name'); if (i) i.select(); }, 30);
+};
+A.draftSave = async () => {
+  const name = (($('#dr-name') || {}).value || '').trim() || 'Draft ' + fmtDate(now());
+  DB.drafts = DB.drafts || [];
+  let d = UI.basketDraftId && draftById(UI.basketDraftId);
+  if (!d) { d = { id: uid('dr'), owner: draftOwner(), created: now() }; DB.drafts.push(d); }
+  Object.assign(d, { name, updated: now(), lines: clone(UI.basket), orderDraft: clone(UI.orderDraft || {}) });
+  UI.basket = []; UI.basketDraftId = null; UI.orderStep = null; UI.orderDraft = { reference: '', notes: '', customerId: '', nc: {}, deliverTo: '' };
+  closeModal(); save(); renderTopbarOnly(); render();
+  await draftCloud('up', d);
+  toast('Saved as draft “' + name + '”. Open it any time from Saved drafts.');
+};
+A.draftOpen = t => {
+  const d = draftById(t.dataset.id); if (!d) return;
+  const open = () => { UI.basket = clone(d.lines || []); UI.orderDraft = Object.assign({ reference: '', notes: '', customerId: '', nc: {}, deliverTo: '' }, clone(d.orderDraft || {})); UI.basketDraftId = d.id; UI.orderStep = null; save(); renderTopbarOnly(); render(); window.scrollTo(0, 0); toast('Draft “' + d.name + '” is in your basket'); };
+  if ((UI.basket || []).length && UI.basketDraftId !== d.id) confirmBox('Replace your basket?', 'Your basket has cabinets that are not saved in a draft. Opening “' + d.name + '” replaces them.', 'Open draft', open, true); else open();
+};
+A.draftDel = t => {
+  const d = draftById(t.dataset.id); if (!d) return;
+  confirmBox('Delete this draft?', '“' + d.name + '” will be deleted. This cannot be undone.', 'Delete draft', async () => { DB.drafts = (DB.drafts || []).filter(x => x.id !== d.id); if (UI.basketDraftId === d.id) UI.basketDraftId = null; save(); render(); await draftCloud('del', d); }, true);
+};
 CH.orderColour = t => { UI.orderColour = t.value; save(); const y = window.scrollY; render(); window.scrollTo(0, y); };
 /* the typed colour: an exact "Name · Code" from the list, or the first colour whose code or name contains what was typed */
 const ocFind = v => { const q = String(v || '').trim().toLowerCase(), l = ocList(); if (!q) return null; const nz = s => s.toLowerCase().replace(/\s+/g, '');
@@ -15890,6 +15946,7 @@ async function cloudLoadAll() {
     if (!u) { u = { id: CLOUD.staff.id, name: (CLOUD.staff.data && CLOUD.staff.data.name) || CLOUD.user.email, email: CLOUD.user.email, role: CLOUD.staff.role, active: true }; DB.users.unshift(u); }
     u.role = CLOUD.staff.role; u.active = true;
   }
+  { const dr = await sb.from('drafts').select('id,data'); DB.drafts = dr.error ? [] : dr.data.map(r => r.data); if (dr.error) console.warn('Saved drafts not loaded (run supabase/drafts.sql):', dr.error.message); }
   DB.orders = DB.orders || []; DB.settings.orderPrefix = DB.settings.orderPrefix || 'OR-2026-'; DB.settings.nextOrderNo = DB.settings.nextOrderNo || 1;
   [topUpCatalogue, topUpFinishes, syncBoardSheet].forEach(fn => { try { fn(); } catch (e) { console.error('Start-up step failed: ' + fn.name, e); } });   // brings the shared catalogue up to this version of the app (saved by staff only); one failing step never stops the others
 }
@@ -15981,7 +16038,7 @@ async function cloudStart(user) {
 function cloudStop() {
   clearInterval(CLOUD.pullT); clearTimeout(CLOUD.pushT);
   CLOUD.user = null; CLOUD.staff = null; CLOUD.customerId = null; Object.values(CLOUD.snap).forEach(m => m.clear());
-  DB = cloudBlank(); UI.session = { customerId: null, adminId: null }; UI.basket = []; UI.draft = null; UI.bs = null; UI.ddraft = null;
+  DB = cloudBlank(); UI.session = { customerId: null, adminId: null }; UI.basket = []; UI.basketDraftId = null; UI.draft = null; UI.bs = null; UI.ddraft = null;
   cloudSync('ok');
 }
 async function cloudSignIn(email, password) {
