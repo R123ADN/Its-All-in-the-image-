@@ -9763,13 +9763,13 @@ function sinkCard() {
   const num = (k, label, v) => `<label class="field" style="flex:1"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="1" value="${v}" data-chg="sinkDim" data-k="${k}"></label>`;
   return `<article class="card card-pad stack" id="sk" style="max-width:420px">
     <div class="row" style="gap:8px">${chip('H', bh(SINK))}${chip('W', w)}${chip('D', SINK.d)}${chip('Void', SINK.v)}</div>
-    <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${baseArt(w, SINK.d, bh(SINK), hArt(hinge), SINK.v, Object.assign({ rail: SINK.rail, gola: SINK.gola }, hOpts(hinge)))}</div>
+    <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${baseArt(w, SINK.d, bh(SINK), hArt(hinge), SINK.v, Object.assign({ rail: SINK.rail, gola: SINK.gola, fullTop: SINK.rail === 'solid', noRail: SINK.rail === 'solid' }, hOpts(hinge)))}</div>
     <div class="row"><div><h3 style="margin:0">Single Sink Base Unit</h3><span class="mono">${sinkCode(w)}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="sinkMore">More Details ${ic('chevR', 14)}</button></div>
     <div class="muted">Width:</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${SINK_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x === w)}" data-act="sinkW" data-w="${x}">${x}</button>`).join('')}</div>
     ${single ? `<div class="row" style="gap:8px">${hingeButtons('sinkHinge', hinge, w, sel)}</div>` : '<p class="muted" style="margin:0">Over 600mm wide, so it takes a pair of doors and two centre posts (70 x 18mm).</p>'}
-    <div class="muted">Front top rail:</div>
-    <div class="row" style="gap:6px">${['horizontal', 'vertical'].map(r => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;padding:0 6px;font-size:12px;white-space:nowrap;${sel(SINK.rail === r)}" data-act="sinkRail" data-r="${r}">${SINK.rail === r ? '&#9745;' : '&#9744;'} ${r[0].toUpperCase() + r.slice(1)}</button>`).join('')}</div>
+    <div class="muted">Top:</div>
+    <div class="row" style="gap:6px">${['horizontal', 'vertical', 'solid'].map(r => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;padding:0 6px;font-size:12px;white-space:nowrap;${sel(SINK.rail === r)}" data-act="sinkRail" data-r="${r}">${SINK.rail === r ? '&#9745;' : '&#9744;'} ${r === 'solid' ? 'Solid top' : r[0].toUpperCase() + r.slice(1)}</button>`).join('')}</div>
     <div class="row" style="gap:6px"><button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;white-space:nowrap;${sel(SINK.liner)}" data-act="sinkLiner">${SINK.liner ? '&#9745;' : '&#9744;'} Sink liner</button><button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;white-space:nowrap;${sel(SINK.backOff)}" data-act="sinkBack">${SINK.backOff ? '&#9745;' : '&#9744;'} Removable back</button></div>
     
     <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="sinkGola" ${SINK.gola ? 'checked' : ''}><span>Gola (J profile cut-out)</span></label>
@@ -9783,11 +9783,11 @@ function sinkDetails() {
   const num = (k, label, v) => `<label class="field" style="flex:1"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="1" value="${v}" data-chg="sinkDim" data-k="${k}"></label>`;
   const panel = (svg, hgt) => `<div style="height:${hgt}px;border-radius:12px;padding:10px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${svg}</div>`;
   const sel = on => on ? 'border-bottom:3px solid var(--ink)' : '';
-  const railTxt = vert ? `Vertical, ${w} x 70 mm` : 'Horizontal, ' + w + ' x 160 mm';
+  const railTxt = SINK.rail === 'solid' ? 'Solid top (full top panel), no rails' : vert ? `Vertical, ${w} x 70 mm` : 'Horizontal, ' + w + ' x 160 mm';   /* solid top option (user, 18 Dec 2026) */
   return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} All Bases</button>
   <div class="two-col" style="align-items:start">
     <div class="stack">
-      ${panel(baseArt(w, d, bh(SINK), 'left', SINK.v, { doors: false, rail: SINK.rail, gola: SINK.gola }), 320)}
+      ${panel(baseArt(w, d, bh(SINK), 'left', SINK.v, { doors: false, rail: SINK.rail, gola: SINK.gola, fullTop: SINK.rail === 'solid', noRail: SINK.rail === 'solid' }), 320)}
       <h3 style="margin:8px 0 0;letter-spacing:.08em">SPECIFICATION</h3>
       <div>${row('Cabinet code', sinkCode(w))}${row('Width', w + ' mm')}${row('Height (with legs)', (bh(SINK) + 150) + ' mm')}${row('Height (without legs)', bh(SINK) + ' mm')}${row('Depth', d + ' mm')}${row('Void', SINK.v + ' mm')}${row('Leg height', '150 mm')}</div>
     </div>
@@ -9798,9 +9798,9 @@ function sinkDetails() {
       <div class="muted">Available widths:</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px">${SINK_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x === w)}" data-act="sinkW" data-w="${x}">${x}</button>`).join('')}</div>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
-      <div>${row('CABINET', 'Code: ' + sinkCode(w))}${row('SHELF', 'Quantity: 1 x shelf')}${row('HINGES', 'Quantity: ' + (posts || hingeSide(SINK.hinge, w) === 'both' ? 4 : 2) + ' x hinges')}${row('LEGS', 'Quantity: ' + legQty(w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + clipQty(w) + ' x plinth clips')}${row('FRONT TOP RAIL', railTxt)}${row('SINK LINER', SINK.liner ? 'Included' : 'Not included')}${row('REMOVABLE BACK', SINK.backOff ? 'Yes' : 'No')}${row('CABINET COMPONENT', posts ? 'Quantity: 2 x centre support post (70 x 18 mm)' : 'None')}${SINK.gola ? row('GOLA', 'J profile cut-out on the front of each side panel, ' + GOLA_CUT.d + ' mm deep x ' + GOLA_CUT.h + ' mm high') : ''}</div>
-      <div class="muted">Front top rail:</div>
-      <div class="row" style="gap:6px">${['horizontal', 'vertical'].map(r => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;${sel(SINK.rail === r)}" data-act="sinkRail" data-r="${r}">${SINK.rail === r ? '&#9745;' : '&#9744;'} ${r[0].toUpperCase() + r.slice(1)}</button>`).join('')}<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;${sel(SINK.liner)}" data-act="sinkLiner">${SINK.liner ? '&#9745;' : '&#9744;'} Sink liner</button><button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;${sel(SINK.backOff)}" data-act="sinkBack">${SINK.backOff ? '&#9745;' : '&#9744;'} Removable back</button></div>
+      <div>${row('CABINET', 'Code: ' + sinkCode(w))}${row('SHELF', 'Quantity: 1 x shelf')}${row('HINGES', 'Quantity: ' + (posts || hingeSide(SINK.hinge, w) === 'both' ? 4 : 2) + ' x hinges')}${row('LEGS', 'Quantity: ' + legQty(w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + clipQty(w) + ' x plinth clips')}${row(SINK.rail === 'solid' ? 'TOP' : 'FRONT TOP RAIL', railTxt)}${row('SINK LINER', SINK.liner ? 'Included' : 'Not included')}${row('REMOVABLE BACK', SINK.backOff ? 'Yes' : 'No')}${row('CABINET COMPONENT', posts ? 'Quantity: 2 x centre support post (70 x 18 mm)' : 'None')}${SINK.gola ? row('GOLA', 'J profile cut-out on the front of each side panel, ' + GOLA_CUT.d + ' mm deep x ' + GOLA_CUT.h + ' mm high') : ''}</div>
+      <div class="muted">Top:</div>
+      <div class="row" style="gap:6px">${['horizontal', 'vertical', 'solid'].map(r => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;${sel(SINK.rail === r)}" data-act="sinkRail" data-r="${r}">${SINK.rail === r ? '&#9745;' : '&#9744;'} ${r === 'solid' ? 'Solid top' : r[0].toUpperCase() + r.slice(1)}</button>`).join('')}<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;${sel(SINK.liner)}" data-act="sinkLiner">${SINK.liner ? '&#9745;' : '&#9744;'} Sink liner</button><button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;${sel(SINK.backOff)}" data-act="sinkBack">${SINK.backOff ? '&#9745;' : '&#9744;'} Removable back</button></div>
       ${ocDetail(null)}
       
       <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="sinkGola" ${SINK.gola ? 'checked' : ''}><span>Gola (J profile cut-out)</span></label>
@@ -9809,7 +9809,7 @@ function sinkDetails() {
     </div>
   </div>
   <h3 style="margin:24px 0 8px;letter-spacing:.08em">TECHNICAL IMAGE</h3>
-  <div style="max-width:620px">${panel(baseArt(w, d, bh(SINK), 'left', SINK.v, { doors: false, dims: true, rail: SINK.rail, gola: SINK.gola }), 380)}</div>`;
+  <div style="max-width:620px">${panel(baseArt(w, d, bh(SINK), 'left', SINK.v, { doors: false, dims: true, rail: SINK.rail, gola: SINK.gola, fullTop: SINK.rail === 'solid', noRail: SINK.rail === 'solid' }), 380)}</div>`;
 }
 A.sinkMore = () => { UI.orderCat = 'sinkdetails'; render(); window.scrollTo(0, 0); };
 const sinkRefresh = () => { if (UI.orderCat === 'sinkdetails') { const y = window.scrollY; render(); window.scrollTo(0, y); return; } const el = $('#sk'); if (el) el.outerHTML = sinkCard(); else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
@@ -10332,7 +10332,10 @@ const FF_T = 18.2;
 const FF_RB = 400;                                                 // the removable back: just a panel in the middle of the opening, 400 high (a guess)
 const lgG = s => lgSet(s) ? 'G' : '';   /* a larder with Gola gets G in front of its code (user, 18 Dec 2026) */
 const ffCode = () => lgG(FF) + (FF.h >= 2060 ? 'FFT' : 'FFM') + FF.w + FF.split + mtmTag('ff');
-const ffDoors = () => { const fz = FF.split === '70/30' ? 0.3 : 0.5, b = FF.h === 2150 && fz === 0.5 ? 895 : Math.round(FF_T + fz * FF_AP); return { w: FF.w - 4, b, t: FF.h - 10 - b }; };   // 2150 high, 50/50: 1245 top and 895 bottom (user, 23 Nov 2026)   // doors sit on the cabinet: width less 4, and the two heights add up to the height less 5 top and bottom plus a 5 gap
+const FF_SETS = { 1970: { '70/30': [715, 1245], '50/50': [980, 980] }, 2150: { '70/30': [895, 1245], '50/50': [980, 980, 175] } };   /* door heights, bottom to top, fixed by the user (18 Dec 2026): 1970 70/30 = 1245 top + 715 bottom, 1970 50/50 = 980 + 980, 2150 70/30 = 1245 + 895, 2150 50/50 = 175 top + 980 + 980 */
+const ffDoors = () => { const fz = FF.split === '70/30' ? 0.3 : 0.5, set = (FF_SETS[FF.h] || {})[FF.split], b0 = Math.round(FF_T + fz * FF_AP), list = set ? set.slice() : [b0, FF.h - 10 - b0]; return { w: FF.w - 4, b: list[0], t: list[1], x: list[2] || 0, list }; };
+const ffDoorTxt = () => { const d = ffDoors(); return d.list.length + ' doors, ' + d.list.slice().reverse().map(h => d.w + ' x ' + h).join(', ') + ' mm (top to bottom)'; };
+const ffPanels = () => { let y = 2.5; return ffDoors().list.map((h, i) => { const p = [y, y + h, i === 0 ? 'b' : 't']; y += h + 5; return p; }); };
 /* Larder Gola: the customer picks the gable (left or right) that carries the Gola; that gable is set back 20 mm from the front. */
 const LGOLA_SB = 20;
 const lgSet = s => s && s.gola && s.gola !== 'none' ? { side: s.gola, d: LGOLA_SB } : null;
@@ -10341,7 +10344,7 @@ function lgPick(act, s, sel) {
   const btn = (v, t) => `<button class="btn btn-secondary btn-sm" style="width:100%;min-width:0;padding:0 4px;font-size:12px;white-space:nowrap;${sel((s.gola || 'none') === v)}" data-act="${act}" data-v="${v}">${(s.gola || 'none') === v ? '&#9745;' : '&#9744;'} ${t}</button>`;
   return `<div class="muted">Gola (the gable is set back ${LGOLA_SB} mm):</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('none', 'No Gola')}${btn('both', 'Both gables')}${btn('left', 'Left gable')}${btn('right', 'Right gable')}</div>`;
 }
-const ffArt = (extra, bare) => baseArt(FF.w, FF.d, FF.h, hArt(FF.hinge), FF.v, Object.assign({ golaSet: lgSet(FF), doors: false, noBack: true, fullTop: true, noRail: true }, ffLoose() ? { shelfN: 2 } : { noShelf: true, fixedShelfAt: 150 + 2 * 18 + FF_AP, ffBack: { sy: 150 + 2 * 18 + FF_AP } }, bare ? {} : { ffOpen: { b: ffDoors().b } }, extra));
+const ffArt = (extra, bare) => baseArt(FF.w, FF.d, FF.h, hArt(FF.hinge), FF.v, Object.assign({ golaSet: lgSet(FF), doors: false, noBack: true, fullTop: true, noRail: true }, ffLoose() ? { shelfN: 2 } : { noShelf: true, fixedShelfAt: 150 + 2 * 18 + FF_AP, ffBack: { sy: 150 + 2 * 18 + FF_AP } }, bare ? {} : { ffOpen: { b: ffDoors().b, panels: ffPanels() } }, extra));
 function ffPick(sel) {
   const btn = (act, v, text, on) => `<button class="btn btn-secondary btn-sm" style="width:100%;min-width:0;padding:0 6px;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${text}</button>`;
   const grid = items => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${items.join('')}</div>`;
@@ -10382,7 +10385,7 @@ function ffDetails() {
       <span class="mono">${ffCode()}</span>
       <p class="muted" style="margin:0">${w} Fridge Freezer Larder ${FF.h} High ${FF.d} Deep to suit a ${FF.split} split, ${ffLoose() ? 'with 2 loose shelves (no fixed shelf, no back)' : 'with a fixed shelf above the ' + FF_AP + ' mm opening'}.</p>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
-      <div>${row('CABINET', 'Code: ' + ffCode())}${row('OPENING', FF_AP + ' mm for the fridge freezer')}${ffLoose() ? row('SHELF', 'Quantity: 2 x loose shelves, no fixed shelf') + row('BACK', 'None') : row('SHELF', 'Quantity: 1 x fixed shelf, above the opening') + row('BACK', 'Fixed back on the top section, removable back, ' + FF_RB + ' mm high, in the middle of the ' + FF_AP + ' mm opening')}${row('HINGES', 'Quantity: 5 x appliance hinges')}${FF.gola !== 'none' ? row('GOLA', lgText(FF)) : ''}${row('LEGS', 'Quantity: ' + legQty(w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + clipQty(w) + ' x plinth clips')}${row('CABINET COMPONENT', 'None')}</div>
+      <div>${row('CABINET', 'Code: ' + ffCode())}${row('OPENING', FF_AP + ' mm for the fridge freezer')}${row('DOORS', ffDoorTxt())}${ffLoose() ? row('SHELF', 'Quantity: 2 x loose shelves, no fixed shelf') + row('BACK', 'None') : row('SHELF', 'Quantity: 1 x fixed shelf, above the opening') + row('BACK', 'Fixed back on the top section, removable back, ' + FF_RB + ' mm high, in the middle of the ' + FF_AP + ' mm opening')}${row('HINGES', 'Quantity: 5 x appliance hinges')}${FF.gola !== 'none' ? row('GOLA', lgText(FF)) : ''}${row('LEGS', 'Quantity: ' + legQty(w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + clipQty(w) + ' x plinth clips')}${row('CABINET COMPONENT', 'None')}</div>
       ${ffPick(sel)}
       
       ${ocDetail(null)}
@@ -12659,7 +12662,7 @@ function bkLine(key) {
     l = { name: 'Built Under Oven Housing', code: ovenCode(), w: OVEN.w, d: OVEN.d, v: OVEN.v, opt: (OVEN.drawer ? 'With ' + OVEN.sys + ' drawer' + (OVEN.sys === 'Antaro' ? ', N height' : '') : 'Without drawer') + ', 1 x fixed shelf' };
   } else if (key === 'ff') {
     const fd = ffDoors();
-    l = { name: 'Fridge Freezer Larder', code: ffCode(), w: FF.w, h: FF.h, d: FF.d, v: FF.v, opt: FF.split + ' split, ' + FF.hinge + ' door hinge, doors ' + fd.w + ' x ' + fd.b + ' and ' + fd.w + ' x ' + fd.t + ' mm, ' + (ffLoose() ? '2 x loose shelves, no fixed shelf, no back, full top' : FF_AP + ' mm appliance opening with 1 x fixed shelf above, full top, fixed back on the top section, removable back ' + FF_RB + ' mm high in the middle of the opening') + ', 5 x appliance hinges' + (FF.gola !== 'none' ? ', ' + lgText(FF) : '') };
+    l = { name: 'Fridge Freezer Larder', code: ffCode(), w: FF.w, h: FF.h, d: FF.d, v: FF.v, opt: FF.split + ' split, ' + FF.hinge + ' door hinge, ' + ffDoorTxt() + ', ' + (ffLoose() ? '2 x loose shelves, no fixed shelf, no back, full top' : FF_AP + ' mm appliance opening with 1 x fixed shelf above, full top, fixed back on the top section, removable back ' + FF_RB + ' mm high in the middle of the opening') + ', 5 x appliance hinges' + (FF.gola !== 'none' ? ', ' + lgText(FF) : '') };
   } else if (key === 'dlw') {
     const dd = dlwDoor(); l = { name: 'Diagonal Walk-in Larder', code: dlwCode(), w: DLW.rh, h: DLW.h, d: DLW.d, v: DLW.v, opt: '1155 x 1155, L-shaped base, diagonal top, wine rack 150 wide full height, ' + DLW_SHELVES + ' shelves each side of the rack, ' + dlwDoorTxt() + (dlwPair() ? '' : ', ' + DLW.hand + ' hinge') + ', ' + dlwHinges() + ' x 95 degree +45 angled hinges, 8 x legs' };
   } else if (key === 'bro') {
@@ -12725,7 +12728,7 @@ function bkLine(key) {
   } else if (key === 'dl') {
     l = { name: 'Drawerline Single Base Unit', code: dlCode(DL.w), w: DL.w, d: DL.d, v: DL.v, opt: (DL.w <= 600 ? hingeText(DL.hinge, DL.w) : 'Pair of doors') + ', ' + (dlDouble() ? 'double ' : 'single ') + DL.sys + ' drawer' };
   } else if (key === 'sink') {
-    l = { name: 'Single Sink Base Unit', code: sinkCode(SINK.w), w: SINK.w, d: SINK.d, v: SINK.v, opt: (SINK.w <= 600 ? hingeText(SINK.hinge, SINK.w) : 'Pair of doors') + ', ' + SINK.rail + ' front top rail' + (SINK.liner ? ', sink liner' : '') + (SINK.backOff ? ', removable back' : '') + (SINK.gola ? ', Gola J profile cut-out ' + GOLA_CUT.d + ' x ' + GOLA_CUT.h + ' mm' : '') };
+    l = { name: 'Single Sink Base Unit', code: sinkCode(SINK.w), w: SINK.w, d: SINK.d, v: SINK.v, opt: (SINK.w <= 600 ? hingeText(SINK.hinge, SINK.w) : 'Pair of doors') + ', ' + (SINK.rail === 'solid' ? 'solid top (full top panel)' : SINK.rail + ' front top rail') + (SINK.liner ? ', sink liner' : '') + (SINK.backOff ? ', removable back' : '') + (SINK.gola ? ', Gola J profile cut-out ' + GOLA_CUT.d + ' x ' + GOLA_CUT.h + ' mm' : '') };
   } else if (key === 'robe') {
     const it = robeWidths().find(i => i.w === ROBE.w) || robeWidths()[0]; if (!it) return;
     l = { name: 'Single Hanging Robe', code: robeCodeNow(it), w: ROBE.mtm ? ROBE.w : +it.w, h: robeH(), d: ROBE.d, v: ROBE.v, opt: (ROBE.mtm ? 'MTM robe (made to measure), ' + ROBE.w + ' wide x ' + robeH() + ' high, ' : '') + 'Full top, ' + robeDoorText() + ', ' + robeInsideText() + ', ' + robeBaseText() };
@@ -13190,8 +13193,8 @@ function poUnit0(u) {
   const sup = (r, key, label) => { r.f.other[label] = (r.f.other[label] || 0) + 1; return r; };
   if (k === 'base' && s.open) return C({ top: 'rail', back: true, shelves: 1, legs: true });   // open base: no door, no hinges, no centre posts
   if (k === 'base') return C({ top: 'rail', back: true, shelves: 1, doors: doorSet(w, H, pairBase), posts: w > 600 ? 2 : 0, postLen: H - T - 160, legs: true });
-  if (k === 'sink') return C({ top: 'rail', rail: s.rail === 'vertical' ? 70 : 160, back: true, shelves: 1,      // a sink base always comes with a shelf
-    doors: doorSet(w, H, pairBase), posts: w > 600 ? 2 : 0, postLen: H - T - 160, legs: true });
+  if (k === 'sink') return C({ top: s.rail === 'solid' ? 'full' : 'rail', rail: s.rail === 'vertical' ? 70 : 160, back: true, shelves: 1,      // a sink base always comes with a shelf; solid top = a full top panel, no rails
+    doors: doorSet(w, H, pairBase), posts: w > 600 ? 2 : 0, postLen: s.rail === 'solid' ? H - 2 * T : H - T - 160, legs: true });
   if (k === 'dl') {
     const dbl = false, fr = [[w - 4, 140]];   // user, 27 Nov 2026: ONE drawer, front (width - 4) x 140 at every width, over a 570 door (140 + 5 + 570 = 715)
     const r = C({ top: 'rail', back: true, shelves: 1, fronts: fr, doors: doorSet(w, H - 145, pairBase), posts: w > 600 ? 2 : 0, postLen: H - T - 170, legs: true });
