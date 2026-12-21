@@ -12715,7 +12715,7 @@ function bkLine(key) {
   } else if (key === 'spt') {
     drwUSync('spt'); l = { name: 'Space Tower Larder', code: sptCode(), w: SPT.w, h: SPT.h, d: SPT.d, v: SPT.v, opt: sptDoorTxt() + ', ' + sptN() + ' x ' + SPT.sys + ' internal drawers with internal fronts' + (sptCount() === 5 ? ' (1 top drawer and 4 pan drawers)' : ' (' + sptCount() + ' pan drawer' + (sptCount() > 1 ? 's' : '') + ')') + ', 1 x fixed internal top, ' + sptShelves() + ' x adjustable shel' + (sptShelves() > 1 ? 'ves' : 'f') + ' above, ' + sptHinges() + ' x 155° hinges, ' + tallLegs(SPT.w) + ' x legs' };
   } else if (key === 'pan') {
-    l = { name: 'Pantry Larder', code: panCode(), w: panW(), h: PAN.h, d: PAN.d, v: PAN.v, opt: panDoorTxt() + ', no centre post, ' + (PAN.chest ? 'Internal chest with 2 x ' + PAN_FILL + 'mm fillers: ' + panChestTxt() + ' with ' + panFrontTxt() + ', 1 x fixed internal top on top of the drawers, 3 x equal adjustable shelves above' : 'no internal chest, 5 x equal adjustable shelves') + ', ' + panHinges() + ' x hinges' + (panW() > 600 && PAN.supply ? ', supplied ' + (PAN.supply === 'flat' ? 'flat pack' : 'built up') : '') };
+    l = { name: 'Pantry Larder', code: panCode(), w: panW(), h: PAN.h, d: PAN.d, v: PAN.v, chest: PAN.chest ? { name: 'Internal ' + PAN.sys + ' chest', opt: 'Internal chest with 2 x ' + PAN_FILL + 'mm fillers: ' + panChestTxt() + ' with ' + panFrontTxt() } : null, opt: panDoorTxt() + ', no centre post, ' + (PAN.chest ? 'internal chest (see the next line), 1 x fixed internal top on top of the chest, 3 x equal adjustable shelves above' : 'no internal chest, 5 x equal adjustable shelves') + ', ' + panHinges() + ' x hinges' + (panW() > 600 && PAN.supply ? ', supplied ' + (PAN.supply === 'flat' ? 'flat pack' : 'built up') : '') };
   } else if (key === 'dlr') {
     dlrClamp();
     l = { name: 'Diagonal Larder', code: dlrCode(), w: DLR.rh, h: DLR.h, d: DLR.d, v: DLR.v, opt: 'Right hand width ' + DLR.rh + ' mm, left hand width ' + DLR.lh + ' mm, diagonal ' + Math.round(dlrDiag()) + ' mm, diagonal top and base, ' + DLR_SHELVES + ' x diagonal shelves, ' + (dlrPair() ? '' : DLR.hand + ' hinge, ') + dlrDoorTxt() + ', ' + dlrHinges() + ' x 155 degree hinges, ' + tallLegs(Math.max(DLR.rh, DLR.lh)) + ' x legs' };
@@ -12783,7 +12783,7 @@ function bkLine(key) {
   if (grooveOn(key)) l.opt += ', ' + GROOVE_BASE_TXT;
   if (!l.h) { if (['base', 'sink', 'dl', 'bin', 'spo', 'wine', 'crv', 'oven', 'corner', 'lsh'].includes(key) || key.slice(0, 3) === 'dp:') l.h = bh(noState(key)); else if (key === 'bel') l.h = BEL.h; }
   { const ds = noState(key); if (ds && (ds.undrShelf || ds.undrHinge)) { const dh = drlProbe(l); if (ds.undrShelf && dh.shelf) l.opt += ', ' + DRL_SHELF_TXT; if (ds.undrHinge && dh.hinge) l.opt += ', ' + DRL_HINGE_TXT; } }   /* undrilled options */
-  if (DRW_UNITS[key]) { try { const r = poUnit(l); if (r && r.drw && r.drw.length) { const g = {}; r.drw.forEach(x => { const n = dpDrawerName(x); g[n] = (g[n] || 0) + 1; }); l.opt += ', ' + Object.entries(g).map(([n, c]) => c + ' x ' + n).join(', '); } if (r && r.ct) l.opt += ', ' + ctText(r.ct); } catch (e) { } }   // the drawer boxes the customer picked
+  if (DRW_UNITS[key]) { try { const r = poUnit(l); if (r && r.drw && r.drw.length) { const g = {}; r.drw.forEach(x => { const n = dpDrawerName(x); g[n] = (g[n] || 0) + 1; }); (l.chest || l).opt += ', ' + Object.entries(g).map(([n, c]) => c + ' x ' + n).join(', '); } if (r && r.ct) l.opt += ', ' + ctText(r.ct); } catch (e) { } }   // the drawer boxes the customer picked
   { const mk = key === 'robe' ? null : key, mc = mk && mtmCfg(mk); if (mc && mc.s.mtm) l.opt = 'MTM cabinet (made to measure), ' + l.w + ' wide x ' + (mtmFull(mc) ? bh(mc.s) + ' high x ' : '') + l.d + ' deep' + (mtmFull(mc) ? ', void ' + (l.v || 0) : '') + ', ' + l.opt; }
   { const dp = doorPick(UI.orderDoors); if (dp) l.doors = Object.assign(dp, { type: key === 'robe' ? 'Bedroom' : 'Kitchen' }); }   // OS: robes take the bedroom list, everything else the kitchen list                                      // the doors chosen go with every cabinet
   Object.assign(l, { colourId: col ? col.id : null, colour: col ? col.name + ' · ' + col.code : 'No colour', group: accentLabel(), pgrp: col ? ocGroup(col) : 1, edging: ocEdgeText() });
@@ -12794,7 +12794,7 @@ A.bkAdd = t => {
   const key = t.dataset.k, qi = $('#bk-qty-' + key.replace(':', '-')), qty = Math.max(1, Math.round(+(qi && qi.value)) || 1);
   if (key === 'pan' && panW() > 600 && !PAN.supply) { toast('Please choose flat pack or built up for the Pantry Larder'); return; }   /* over 600 wide the customer must say (user, 18 Dec 2026) */
   const l = bkLine(key); if (!l) return;
-  const sig = x => [x.code, x.w, x.d, x.v, x.opt, x.colourId].join('|');
+  const sig = x => [x.code, x.w, x.d, x.v, x.opt, x.chest ? x.chest.opt : '', x.colourId].join('|');
   UI.basket = UI.basket || [];
   const same = UI.basket.find(x => sig(x) === sig(l));
   if (same) same.qty += qty; else UI.basket.push(Object.assign(l, { id: uid('bk'), qty }));
@@ -12808,14 +12808,14 @@ A.bkClear = () => confirmBox('Empty the basket?', 'Every item will be removed fr
 /* A basket line with a quantity of 5 becomes 5 separate units, numbered through the whole order. */
 function ordUnits(lines) {
   const out = []; let n = 0;
-  (lines || []).forEach(l => { let cu = null; try { cu = costUnit(l); } catch (e) { console.error(e); } for (let i = 0; i < (+l.qty || 1); i++) { n++; out.push({ n, name: l.name, code: l.code, w: l.w, h: l.h || null, d: l.d, v: l.v, opt: l.opt, colour: l.colour, group: l.group, pgrp: l.pgrp, edging: l.edging, edgeType: l.edgeType, edgeColour: l.edgeColour, spec: l.spec, price: cu ? cu.price : null, unpriced: cu ? cu.miss.length : 0, doors: l.doors || null, doorRows: doorRowsPriced(l) }); out[out.length - 1].doorPrice = doorsTotal(out[out.length - 1].doorRows); } });
+  (lines || []).forEach(l => { let cu = null; try { cu = costUnit(l); } catch (e) { console.error(e); } for (let i = 0; i < (+l.qty || 1); i++) { n++; out.push({ n, name: l.name, code: l.code, w: l.w, h: l.h || null, d: l.d, v: l.v, opt: l.opt, chest: l.chest || null, colour: l.colour, group: l.group, pgrp: l.pgrp, edging: l.edging, edgeType: l.edgeType, edgeColour: l.edgeColour, spec: l.spec, price: cu ? cu.price : null, unpriced: cu ? cu.miss.length : 0, doors: l.doors || null, doorRows: doorRowsPriced(l) }); out[out.length - 1].doorPrice = doorsTotal(out[out.length - 1].doorRows); } });
   return out;
 }
 function ordSummary(units) {
   const types = {}; const colours = {}, edgings = {};
   units.forEach(u => {
-    const k = [u.code, u.w, u.d, u.v, u.opt].join('|');
-    (types[k] = types[k] || { name: u.name, code: u.code, w: u.w, h: u.h, d: u.d, v: u.v, opt: u.opt, count: 0 }).count++;
+    const k = [u.code, u.w, u.d, u.v, u.opt, u.chest ? u.chest.opt : ''].join('|');
+    (types[k] = types[k] || { name: u.name, code: u.code, w: u.w, h: u.h, d: u.d, v: u.v, opt: u.opt, chest: u.chest || null, count: 0 }).count++;
     const cl = (u.colour || 'No colour') + (u.group ? ' (' + u.group + ')' : ''); colours[cl] = (colours[cl] || 0) + 1;
     if (u.edging) edgings[u.edging] = (edgings[u.edging] || 0) + 1;
   });
@@ -12841,8 +12841,8 @@ function ordUnitsTable(units) {
     <td class="mono">${esc(u.code)}</td>
     <td class="tnum">${esc(ordSizeText(u))}</td>
     <td class="muted" style="font-size:12.5px;line-height:1.5;min-width:220px">${esc(u.opt || '')}</td>
-    <td class="num tnum strong">${u.price != null ? GBP(u.price) : '—'}</td></tr>${(u.doorRows || []).map((r, i) => `<tr style="background:var(--surface-2,#0000000a)">
-    <td class="mono" style="padding-left:18px">${u.n}.${i + 1}</td>
+    <td class="num tnum strong">${u.price != null ? GBP(u.price) : '—'}</td></tr>${u.chest ? `<tr style="background:var(--surface-2,#0000000a)"><td class="mono" style="padding-left:18px">${u.n}.1</td><td><div>${esc(u.chest.name)}</div></td><td class="mono"></td><td></td><td class="muted" style="font-size:12.5px;line-height:1.5">${esc(u.chest.opt)}</td><td class="num muted">incl.</td></tr>` : ''}${(u.doorRows || []).map((r, i) => `<tr style="background:var(--surface-2,#0000000a)">
+    <td class="mono" style="padding-left:18px">${u.n}.${i + 1 + (u.chest ? 1 : 0)}</td>
     <td><div>${esc(r.kind)}${r.q > 1 ? ' x ' + r.q : ''}</div><div class="muted" style="font-size:12.5px">${esc(doorText(u.doors, r.kind))}</div></td>
     <td class="mono"></td><td class="tnum">${r.h} x ${r.w}</td><td class="muted" style="font-size:12.5px">Height x width, mm${r.cost && doorNoteC(r.cost) ? '<br>' + esc(doorNoteC(r.cost)) : ''}</td><td class="num tnum ${r.cost && r.cost.total != null ? 'strong' : 'muted'}">${r.cost ? esc(r.cost.txt || 'TBC') : 'TBC'}</td></tr>`).join('')}`).join('')}</tbody></table></div>`;
 }
@@ -12858,7 +12858,7 @@ function ordSummaryCard(o, units, opts) {
       <div><h4 style="margin:0 0 8px">Order for</h4><dl class="kv"><dt>Customer</dt><dd>${esc(c.company)}</dd><dt>Contact</dt><dd>${esc(c.contact || '')}</dd>${c.email ? `<dt>Email</dt><dd>${esc(c.email)}</dd>` : ''}${c.phone ? `<dt>Phone</dt><dd>${esc(c.phone)}</dd>` : ''}${o.deliverTo || c.address ? `<dt>Deliver to</dt><dd style="white-space:pre-wrap">${esc(o.deliverTo || [c.address, c.postcode].filter(Boolean).join(', '))}</dd>` : ''}${o.deliveryDate ? `<dt>Delivery date</dt><dd><b>${esc(fmtDate(o.deliveryDate))}</b></dd>` : ''}${o.reference ? `<dt>Reference</dt><dd>${esc(o.reference)}</dd>` : ''}${o.submitted ? `<dt>Submitted</dt><dd>${esc(fmtDT(o.submitted))}</dd>` : ''}${o.placedByName ? `<dt>Placed by</dt><dd>${esc(o.placedByName)}</dd>` : ''}</dl></div>
       <div><h4 style="margin:0 0 8px">Finish</h4><dl class="kv"><dt>Cabinet colour</dt><dd>${s.colours.map(([k, n]) => esc(k) + (s.colours.length > 1 ? ' x ' + n : '')).join('<br>') || '—'}</dd><dt>Edging</dt><dd>${s.edgings.map(([k, n]) => esc(k) + (s.edgings.length > 1 ? ' x ' + n : '')).join('<br>') || '—'}</dd><dt>Cabinets</dt><dd>${s.sum ? GBP(tt.sub) : 'To be added'}</dd>${tt.pct ? `<dt>Discount ${tt.pct}%</dt><dd>-${GBP(tt.disc)}</dd>` : ''}${o.deliveryName ? `<dt>${esc(o.deliveryName)}</dt><dd>${GBP(tt.del)}</dd>` : ''}<dt>Total ex VAT</dt><dd><b>${s.sum ? GBP(tt.net) : '-'}</b></dd><dt>VAT ${tt.vr}%</dt><dd>${GBP(tt.vat)}</dd><dt>Total inc VAT</dt><dd><b>${s.sum ? GBP(tt.total) : '-'}</b>${s.unpriced ? ` <div class="muted" style="font-size:12.5px">${s.unpriced} cabinet${s.unpriced === 1 ? '' : 's'} include items that are not priced yet.</div>` : ''}</dd></dl></div>
     </div>
-    <div><h4 style="margin:0 0 8px">What is in this order</h4><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Cabinet</th><th>Code</th><th>Size (mm)</th><th class="num">Qty</th></tr></thead><tbody>${s.types.map(t => `<tr><td><div class="strong">${esc(t.name)}</div><div class="muted" style="font-size:12.5px">${esc(t.opt || '')}</div></td><td class="mono">${esc(t.code)}</td><td class="tnum">${esc(ordSizeText(t))}</td><td class="num strong">${t.count}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="3" class="strong">Total cabinets</td><td class="num strong">${s.total}</td></tr></tfoot></table></div></div>
+    <div><h4 style="margin:0 0 8px">What is in this order</h4><div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:48px">Pos</th><th>Cabinet</th><th>Code</th><th>Size (mm)</th><th class="num">Qty</th></tr></thead><tbody>${s.types.map((t, ti) => `<tr><td class="mono strong">${ti + 1}</td><td><div class="strong">${esc(t.name)}</div><div class="muted" style="font-size:12.5px">${esc(t.opt || '')}</div></td><td class="mono">${esc(t.code)}</td><td class="tnum">${esc(ordSizeText(t))}</td><td class="num strong">${t.count}</td></tr>${t.chest ? `<tr style="background:var(--surface-2,#0000000a)"><td class="mono" style="padding-left:14px">${ti + 1}.1</td><td><div>${esc(t.chest.name)}</div><div class="muted" style="font-size:12.5px">${esc(t.chest.opt)}</div></td><td></td><td></td><td class="num">${t.count}</td></tr>` : ''}`).join('')}</tbody><tfoot><tr><td colspan="4" class="strong">Total cabinets</td><td class="num strong">${s.total}</td></tr></tfoot></table></div></div>
     ${o.notes ? `<div><h4 style="margin:0 0 6px">Notes</h4><p class="muted" style="margin:0;white-space:pre-wrap">${esc(o.notes)}</p></div>` : ''}
     ${opts.actions || ''}
   </section>`;
@@ -13047,7 +13047,7 @@ A.ordStatus = t => {
 A.ordCsv = t => {
   const o = (DB.orders || []).find(x => x.id === t.dataset.id); if (!o) return;
   const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-  const rows = [['Order', 'Unit', 'Code', 'Name', 'Width', 'Height', 'Depth', 'Void', 'Details', 'Colour', 'Edging']].concat([].concat(...o.units.map(u => [[o.number, u.n, u.code, u.name, u.w, u.h || '', u.d, u.v, u.opt, (u.group ? u.group + ': ' : '') + u.colour, u.edging]].concat((u.doorRows || []).map((r, i) => [o.number, u.n + '.' + (i + 1), '', r.kind + ' x ' + r.q, r.w, r.h, '', '', doorText(u.doors, r.kind), '', ''])))));
+  const rows = [['Order', 'Unit', 'Code', 'Name', 'Width', 'Height', 'Depth', 'Void', 'Details', 'Colour', 'Edging']].concat([].concat(...o.units.map(u => [[o.number, u.n, u.code, u.name, u.w, u.h || '', u.d, u.v, u.opt, (u.group ? u.group + ': ' : '') + u.colour, u.edging]].concat(u.chest ? [[o.number, u.n + '.1', '', u.chest.name, '', '', '', '', u.chest.opt, '', '']] : []).concat((u.doorRows || []).map((r, i) => [o.number, u.n + '.' + (i + 1 + (u.chest ? 1 : 0)), '', r.kind + ' x ' + r.q, r.w, r.h, '', '', doorText(u.doors, r.kind), '', ''])))));
   const blob = new Blob([rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = o.number + '.csv'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 };
@@ -13116,7 +13116,7 @@ function pdfLogo(doc, cx, y) {
   doc.autoTable({
     startY: y, margin: { left: M, right: M, bottom: 22 }, theme: 'plain',
     head: [['Pos', 'Qty', 'Code', 'L/R', 'Description', 'W', 'H', 'D', 'Notes', 'Price']],
-    body: [].concat(...list.map(u => [[String(u.n), '1', u.code, lr(u), desc(u), String(u.w), u.h ? String(u.h) : '', String(u.d), (/^(left|right)\b/i.test(u.opt || '') || /drawers/i.test(u.opt || '')) && lr(u) ? '' : (u.opt || ''), u.price != null ? GBP(u.price) : 'TBC'].map(pdfTxt)].concat((u.doorRows || []).map((r, i) => [u.n + '.' + (i + 1), String(r.q), '', '', r.kind + ': ' + doorText(u.doors, r.kind), String(r.w), String(r.h), '', 'Door size, height x width ' + r.h + ' x ' + r.w + (doorNoteC(r.cost) ? '. ' + doorNoteC(r.cost) : ''), r.cost && r.cost.txt ? r.cost.txt : 'TBC'].map(pdfTxt))))),
+    body: [].concat(...list.map(u => [[String(u.n), '1', u.code, lr(u), desc(u), String(u.w), u.h ? String(u.h) : '', String(u.d), (/^(left|right)\b/i.test(u.opt || '') || /drawers/i.test(u.opt || '')) && lr(u) ? '' : (u.opt || ''), u.price != null ? GBP(u.price) : 'TBC'].map(pdfTxt)].concat(u.chest ? [[u.n + '.1', '1', '', '', u.chest.name, '', '', '', u.chest.opt, 'incl.'].map(pdfTxt)] : []).concat((u.doorRows || []).map((r, i) => [u.n + '.' + (i + 1 + (u.chest ? 1 : 0)), String(r.q), '', '', r.kind + ': ' + doorText(u.doors, r.kind), String(r.w), String(r.h), '', 'Door size, height x width ' + r.h + ' x ' + r.w + (doorNoteC(r.cost) ? '. ' + doorNoteC(r.cost) : ''), r.cost && r.cost.txt ? r.cost.txt : 'TBC'].map(pdfTxt))))),
     styles: { font: 'helvetica', fontSize: 8.4, cellPadding: { top: 1.8, bottom: 1.8, left: 1, right: 1 }, textColor: [0, 0, 0], lineColor: [120, 120, 120], lineWidth: 0, valign: 'top', overflow: 'linebreak' },
     headStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: 'bold', fontSize: 8.6, lineWidth: { bottom: .35 } },
     bodyStyles: { lineWidth: { bottom: .2 } },
@@ -13139,14 +13139,14 @@ function pdfLogo(doc, cx, y) {
   T('Order Summary', M, y + 2, { b: 1, s: 11.5 }); y += 6;
   doc.autoTable({
     startY: y, margin: { left: M, right: M, bottom: 22 }, theme: 'plain',
-    head: [['Qty', 'Code', 'L/R', 'Description', 'W', 'H', 'D', 'Notes']],
-    body: s.types.map(t => { const lrv = lr(t), noteOnly = (/^(left|right)\b/i.test(t.opt || '') || /drawers/i.test(t.opt || '')) && lrv; return [String(t.count), t.code, lrv, desc(t), String(t.w), t.h ? String(t.h) : '', String(t.d), noteOnly ? '' : (t.opt || '')].map(pdfTxt); }),
-    foot: [[String(s.total), 'Total cabinets', '', '', '', '', '', '']],
+    head: [['Pos', 'Qty', 'Code', 'L/R', 'Description', 'W', 'H', 'D', 'Notes']],
+    body: [].concat(...s.types.map((t, ti) => { const lrv = lr(t), noteOnly = (/^(left|right)\b/i.test(t.opt || '') || /drawers/i.test(t.opt || '')) && lrv; return [[String(ti + 1), String(t.count), t.code, lrv, desc(t), String(t.w), t.h ? String(t.h) : '', String(t.d), noteOnly ? '' : (t.opt || '')].map(pdfTxt)].concat(t.chest ? [[(ti + 1) + '.1', String(t.count), '', '', t.chest.name, '', '', '', t.chest.opt].map(pdfTxt)] : []); })),   /* an internal chest gets its own line under its cabinet, e.g. 1.1 (user, 21 Dec 2026) */
+    foot: [['', String(s.total), 'Total cabinets', '', '', '', '', '', '']],
     styles: { font: 'helvetica', fontSize: 8.4, cellPadding: { top: 1.8, bottom: 1.8, left: 1, right: 1 }, textColor: [0, 0, 0], lineColor: [120, 120, 120], lineWidth: 0, valign: 'top', overflow: 'linebreak' },
     headStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: 'bold', fontSize: 8.6, lineWidth: { bottom: .35 } },
     bodyStyles: { lineWidth: { bottom: .2 } },
     footStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: 'bold', lineWidth: { top: .35 } },
-    columnStyles: { 0: { cellWidth: 9 }, 1: { cellWidth: 24 }, 2: { cellWidth: 12 }, 3: { cellWidth: 50 }, 4: { cellWidth: 10 }, 5: { cellWidth: 9 }, 6: { cellWidth: 9 }, 7: { cellWidth: 'auto' } }
+    columnStyles: { 0: { cellWidth: 9 }, 1: { cellWidth: 9 }, 2: { cellWidth: 24 }, 3: { cellWidth: 12 }, 4: { cellWidth: 46 }, 5: { cellWidth: 10 }, 6: { cellWidth: 9 }, 7: { cellWidth: 9 }, 8: { cellWidth: 'auto' } }
   });  // footer on every page
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) {
@@ -13642,9 +13642,9 @@ function cBasket() {
   const costs = list.map(l => { let cu = null; try { cu = costUnit(l); } catch (e) { console.error(e); } if (cu) { sum += cu.price * (+l.qty || 1); if (cu.miss.length) unpr++; } else unpr++; if (l.doors) sum += doorsTotal(doorRowsPriced(l)) * (+l.qty || 1); return cu; });
   const body = !list.length ? `<div class="empty">${ic('basket', 22)}<p>Your basket is empty. Add cabinets from New Orders.</p><button class="btn btn-primary" data-act="orders">Go to New Orders</button></div>` :
     `<div class="stack">${list.map((l, ix) => { const cu = costs[ix]; return `<article class="card card-pad"><div class="row" style="gap:12px;flex-wrap:wrap"><div style="min-width:0;flex:1"><b style="font-size:16px">${esc(l.name)}</b> <span class="mono">${esc(l.code)}</span>
-      <div class="muted">${l.w}mm wide${l.h ? ' · ' + l.h + 'mm high' : ''} · ${l.d}mm deep · void ${l.v}mm · ${esc(l.opt)}</div><div class="muted">Colour: ${esc(l.colour)}${l.group ? ' (' + l.group + ')' : ''}</div>${l.edging ? `<div class="muted">Edging: ${esc(l.edging)}</div>` : ''}
+      <div class="muted">${l.w}mm wide${l.h ? ' · ' + l.h + 'mm high' : ''} · ${l.d}mm deep · void ${l.v}mm · ${esc(l.opt)}</div>${l.chest ? `<div class="muted" style="margin-top:4px;padding-left:10px;border-left:2px solid var(--line,#0000001a)"><span class="mono">${ix + 1}.1</span> <b>${esc(l.chest.name)}</b>: ${esc(l.chest.opt)}</div>` : ''}<div class="muted">Colour: ${esc(l.colour)}${l.group ? ' (' + l.group + ')' : ''}</div>${l.edging ? `<div class="muted">Edging: ${esc(l.edging)}</div>` : ''}
       ${cu ? `<div style="margin-top:6px"><b class="tnum" style="font-size:17px">${GBP(cu.price)}</b> <span class="muted">each${l.qty > 1 ? ' · ' + GBP(cu.price * l.qty) + ' for ' + l.qty : ''}${cu.mtm ? ' · includes the MTM surcharge' : ''}</span></div>` : `<div style="margin-top:6px"><b>Price to be confirmed</b> <span class="muted">(cabinets with drawers are not priced yet)</span></div>`}
-      ${l.doors ? (() => { const dr = doorRowsPriced(l), dt = doorsTotal(dr); return dr.length ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--surface-2,#0000000a);font-size:13px"><b>Doors:</b> ${esc(doorText(l.doors))}<br>${dr.map((r, i) => `<span class="mono">${ix + 1}.${i + 1}</span> ${esc(r.kind)}${r.q > 1 ? ' x ' + r.q : ''}: ${r.h} x ${r.w} mm · <b>${esc(r.cost.txt || 'TBC')}</b>${doorNoteC(r.cost) ? ' <span class="muted">(' + esc(doorNoteC(r.cost)) + ')</span>' : ''}`).join('<br>')}${dt ? `<br><b>Doors: ${GBP(dt)}</b> <span class="muted">each cabinet, OS list price, ex VAT</span>` : ''}</div>` : ''; })() : ''}
+      ${l.doors ? (() => { const dr = doorRowsPriced(l), dt = doorsTotal(dr); return dr.length ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--surface-2,#0000000a);font-size:13px"><b>Doors:</b> ${esc(doorText(l.doors))}<br>${dr.map((r, i) => `<span class="mono">${ix + 1}.${i + 1 + (l.chest ? 1 : 0)}</span> ${esc(r.kind)}${r.q > 1 ? ' x ' + r.q : ''}: ${r.h} x ${r.w} mm · <b>${esc(r.cost.txt || 'TBC')}</b>${doorNoteC(r.cost) ? ' <span class="muted">(' + esc(doorNoteC(r.cost)) + ')</span>' : ''}`).join('<br>')}${dt ? `<br><b>Doors: ${GBP(dt)}</b> <span class="muted">each cabinet, OS list price, ex VAT</span>` : ''}</div>` : ''; })() : ''}
       ${cu && cu.miss.length ? `<div class="muted" style="font-size:12.5px">Not fully priced: ${esc(cu.miss.join('; '))}</div>` : ''}
       ${cu && adm && !salesOnly() ? `<details style="margin-top:6px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Cost breakdown${cu.approx ? ' (part sizes are an estimate)' : ''}</summary><table class="tbl" style="margin-top:6px"><tbody>${cu.lines.map(x => `<tr><td>${esc(x[0])}</td><td class="muted">${esc(x[1])}</td><td class="num tnum">${GBP(x[2])}</td></tr>`).join('')}<tr><td class="strong">Price</td><td></td><td class="num tnum strong">${GBP(cu.price)}</td></tr></tbody></table></details>` : ''}</div>
       <div class="row" style="gap:6px"><button class="btn btn-secondary btn-sm" data-act="bkQty" data-id="${l.id}" data-d="-1" aria-label="Fewer">−</button><b style="min-width:28px;text-align:center">${l.qty}</b><button class="btn btn-secondary btn-sm" data-act="bkQty" data-id="${l.id}" data-d="1" aria-label="More">+</button>
@@ -16261,7 +16261,7 @@ function noLine(it, u) {
 const noPrice = (it, u) => { const l = noLine(it, u), cu = l && costUnit(l); return cu ? cu.price : null; };
 /* planner units into the New Orders basket, one line per cabinet (the same cabinets merge into one line with a quantity) */
 function noPlanToBasket(units) {
-  const sig = x => [x.code, x.w, x.d, x.v, x.opt, x.colourId].join('|'); let n = 0, skipped = 0;
+  const sig = x => [x.code, x.w, x.d, x.v, x.opt, x.chest ? x.chest.opt : '', x.colourId].join('|'); let n = 0, skipped = 0;
   UI.basket = UI.basket || [];
   (units || []).forEach(u => { const it = noItem(u.itemId), l = it && noLine(it, u); if (!l) { skipped++; return; } const same = UI.basket.find(x => sig(x) === sig(l)); if (same) same.qty += 1; else UI.basket.push(Object.assign(l, { id: uid('bk'), qty: 1 })); n++; });
   save(); return { n, skipped };
