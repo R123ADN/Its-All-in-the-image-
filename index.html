@@ -13815,7 +13815,7 @@ CH.orderEdge = t => { UI.orderEdge = t.value; save(); const y = window.scrollY; 
 A.orderEdgeType = t => { UI.orderEdgeType = t.dataset.v; save(); const y = window.scrollY; render(); window.scrollTo(0, y); };
 /* Bedroom > Single Hanging Robe: same card as the bases, 300 to 1200 wide,
    2150 high, with a hanging rail under a top shelf. Widths come from the catalogue. */
-const ROBE = { w: 600, hinge: 'left', d: 570, v: 15, mtm: false, h: 2150, doors: 'single', base: 'legs150', plinthH: 150, floor: true, type: 'hang', bot: 0, shelves: 5, chest: false, chestType: '3', front: 'scallop', fullShelf: false, grooveG: 'none', grooveTop: false };
+const ROBE = { w: 600, hinge: 'left', d: 570, v: 15, mtm: false, h: 2150, doors: 'single', base: 'plinth', plinthH: 100, floor: true, type: 'hang', bot: 0, shelves: 5, chest: false, chestType: '3', front: 'scallop', fullShelf: false, grooveG: 'none', grooveTop: false };
 /* Wardrobes, project rules (user, 21 Dec 2026): standard 570 deep with a 15 void, always flat pack. Hanging robe (SHR) or shelf robe (SR): code SHR1-600 /
    SR2-900 (1 = one full height door, 2 = a pair). No split doors. Shelves sit 70 back from the front; an extra full depth shelf is depth - void - 18.2.
    Internal chest: 3 Java (DTC) drawers, slab or scalloped fronts, a fixed full depth top, 32mm fillers to clear the hinges (1 on the hinge side, 2 on a pair).
@@ -13861,7 +13861,7 @@ const robeInsideText = () => {
   return (robeShelfRobe() ? sv(n) + (ROBE.chest ? ' equally spaced above the internal chest' : '')
     : robeDouble() ? 'a hanging rail under the top, and one middle shelf (equal spaces) with a hanging rail under it (2 x ' + (ROBE.w - 36) + ' mm rails, 4 x rail end cups' + (ROBE.w > 1000 ? ', 2 x centre supports' : '') + ')'
     : 'top shelf with a hanging rail under it (' + (ROBE.w - 36) + ' mm rail, 2 x rail end cups' + (ROBE.w > 1000 ? ', 1 x centre support' : '') + ')' + (ROBE.chest ? ', internal chest at the bottom' : n > 1 ? ', ' + sv(n - 1) + ' at the bottom' : ''))
-    + (ROBE.fullShelf ? ', 1 x extra full depth shelf (' + robeFullD() + ' mm deep)' : '');
+    + (ROBE.fullShelf ? ', 1 x full depth shelf' : '');
 };
 const robeArt = (w, extra) => {
   const doorsOn = !(extra && extra.doors === false), mir = !robePair() && ROBE.hinge === 'right' && doorsOn;   // with its door showing, a right hinge robe is drawn mirrored
@@ -13889,7 +13889,7 @@ function robeDoorPick(sel) {
     + (sh ? (ROBE.chest ? '<div class="muted" style="font-size:12.5px">3 shelves, equally spaced above the internal chest.</div>' : `<div class="muted">Shelves:</div>${robeGrid(6, [1, 2, 3, 4, 5, 6].map(n => b('robeShelves', n, String(n), robeShelfN() === n)).join(''))}`)
         + `<div class="muted">Shelf drilling:</div>${robeGrid(2, b('robeDrill', 'yes', 'Drilled', !ROBE.undrShelf) + b('robeDrill', 'no', 'Undrilled', !!ROBE.undrShelf))}`
       : ROBE.chest || robeDouble() ? '' : `<div class="muted">Shelves at the bottom:</div>${robeGrid(3, [0, 1, 2].map(n => b('robeBot', n, n ? n + ' shel' + (n > 1 ? 'ves' : 'f') : 'None', (+ROBE.bot || 0) === n)).join(''))}`)
-    + `<div class="muted">Extra full depth shelf:</div>${robeGrid(2, b('robeFull', 'no', 'No', !ROBE.fullShelf) + b('robeFull', 'yes', 'Yes, ' + robeFullD() + ' deep', !!ROBE.fullShelf))}`
+    + `<div class="muted">Full depth shelf:</div>${robeGrid(2, b('robeFull', 'no', 'No', !ROBE.fullShelf) + b('robeFull', 'yes', 'Yes', !!ROBE.fullShelf))}`
     + (!ROBE_CHEST_ON ? '' : `<div class="muted">Internal chest:</div>${robeGrid(2, b('robeChest', 'no', 'No chest', !ROBE.chest) + b('robeChest', 'yes', 'Java (DTC) chest', !!ROBE.chest))}`
     + (ROBE.chest ? `<div class="muted">Chest drawers:</div>${robeGrid(2, b('robeCT', '3', '3 standard', ROBE.chestType !== '2p1') + b('robeCT', '2p1', '1 standard + 2 pan', ROBE.chestType === '2p1'))}
       <div class="muted">Chest fronts:</div>${robeGrid(2, b('robeFront', 'scallop', 'Scalloped', ROBE.front !== 'slab') + b('robeFront', 'slab', 'Slab', ROBE.front === 'slab'))}` : ''))
