@@ -12054,21 +12054,22 @@ A.blMore = () => { UI.orderCat = 'blwalldetails'; render(); window.scrollTo(0, 0
 /* Kitchen > Panels (user, 21 Dec 2026): a loose 18mm panel in the cabinet colour, cut to size: base, wall or tall end panel, plinth, filler or cover panel.
    Priced like a cabinet: the board by area at the colour's sheet price, the edging on the edged edges, labour (Labour hours per panel), overhead and markup. */
 const PNL_TYPES = [
-  { id: 'base', name: 'Base End Panel', short: 'Base end panel', pre: 'BEP', h: 900, w: 600, edge: 'all' },
-  { id: 'wall', name: 'Wall End Panel', short: 'Wall end panel', pre: 'WEP', h: 720, w: 330, edge: 'all' },
-  { id: 'tall', name: 'Tall End Panel', short: 'Tall end panel', pre: 'TEP', h: 2150, w: 600, edge: 'all' },
+  { id: 'base', name: 'Base End Panel', short: 'Base end panel', pre: 'BEP', h: 900, w: 650, edge: 'all' },
+  { id: 'wall', name: 'Wall End Panel', short: 'Wall end panel', pre: 'WEP', h: 760, w: 330, edge: 'all' },
+  { id: 'tall', name: 'Tall End Panel', short: 'Tall end panel', pre: 'TEP', h: 2400, w: 650, edge: 'all' },
   { id: 'plinth', name: 'Plinth', short: 'Plinth', pre: 'PLINTH', h: 150, w: 2750, edge: 'one' },
   { id: 'filler', name: 'Filler', short: 'Filler', pre: 'FIL', h: 720, w: 100, edge: 'all' },
   { id: 'cover', name: 'Cover Panel', short: 'Cover panel', pre: 'CP', h: 720, w: 600, edge: 'all' }
 ];
 const PNL_EDGES = [['all', 'All 4 edges'], ['two', '2 long edges'], ['one', '1 long edge'], ['none', 'No edging']];
 const PNL_MAX_L = 2780, PNL_MAX_S = 2050, PNL_MIN = 50;                                  // a 2800 x 2070 sheet less 10 trim each side
-const PNL = { type: 'base', h: 900, w: 600, edge: 'all', t: 18, mtm: false, float: false, fix: 2 };   /* float: a 36mm panel made as a floating shelf, fix: how many floating shelf fixings (user, 21 Dec 2026) */   /* mtm: the customer types the size (user, 21 Dec 2026); a standard panel keeps its type's size */   /* t: 18 or 36 (36 = 2 x 18mm bonded, user 21 Dec 2026: price to come) */
+const PNL = { type: 'base', h: 900, w: 650, edge: 'all', t: 18, mtm: false, float: false, fix: 2 };   /* float: a 36mm panel made as a floating shelf, fix: how many floating shelf fixings (user, 21 Dec 2026) */   /* mtm: the customer types the size (user, 21 Dec 2026); a standard panel keeps its type's size */   /* t: 18 or 36 (36 = 2 x 18mm bonded, user 21 Dec 2026: price to come) */
 const pnlT = () => PNL_TYPES.find(t => t.id === PNL.type) || PNL_TYPES[0];
 const pnlClamp = () => { if (!PNL.mtm) { PNL.h = pnlT().h; PNL.w = pnlT().w; } ['h', 'w'].forEach(k => { let x = Math.round(+PNL[k]); if (!isFinite(x)) x = pnlT()[k]; PNL[k] = Math.min(PNL_MAX_L, Math.max(PNL_MIN, x)); }); if (Math.min(PNL.h, PNL.w) > PNL_MAX_S) { if (PNL.h <= PNL.w) PNL.h = PNL_MAX_S; else PNL.w = PNL_MAX_S; } if (!PNL_EDGES.some(e => e[0] === PNL.edge)) PNL.edge = 'all'; if (PNL.t !== 36) PNL.t = 18; if (PNL.t !== 36) PNL.float = false; PNL.fix = Math.min(20, Math.max(1, Math.round(+PNL.fix) || 2)); };
 const pnlName = () => PNL.float ? 'Floating Shelf' : pnlT().name;
 const pnlEdgeText = e => ({ all: 'edged all 4 edges', two: 'edged on the 2 long edges', one: 'edged on 1 long edge', none: 'no edging' })[e || PNL.edge] || '';
-const pnlCode = () => pnlT().pre + PNL.h + 'X' + PNL.w + (PNL.t === 36 ? '-36' : '') + (PNL.float ? '-FS' : '') + (PNL.mtm ? '-MTM' : '');
+const pnlCode = () => pnlT().pre + (PNL.mtm ? PNL.h + 'X' + PNL.w : '') +   /* standard panels: just the code, e.g. WEP, BEP, TEP (user, 21 Dec 2026); MTM adds the size */
+   (PNL.t === 36 ? '-36' : '') + (PNL.float ? '-FS' : '') + (PNL.mtm ? '-MTM' : '');
 function pnlArt() {
   pnlClamp();
   const W = 320, HH = 230, m = 36, s = Math.min((W - 2 * m) / PNL.w, (HH - 2 * m) / PNL.h), pw = Math.max(6, PNL.w * s), ph = Math.max(6, PNL.h * s), x = (W - pw) / 2, y = (HH - ph) / 2;
