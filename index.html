@@ -9396,6 +9396,17 @@ function baseArt(w, d, h, hinge, vd, opts) {
         q([P(xa, ys, zs), P(xb, ys, zs), P(xb, ys - T, zs), P(xa, ys - T, zs)], baseShade(eh, 0.1), esw);                  // shelf front edge: the edging colour (user, 17 Dec 2026)
       }
       if (o.robe) ln(P(xa, ys - 80, (vd + zs) / 2), P(xb, ys - 80, (vd + zs) / 2), '#8f969b', 9);                       // hanging rail
+      if (o.robe && o.clothes && !o.dims) {                                                                              /* hanging clothes on the rail (user, 21 Dec 2026): each garment hangs front to back, on a hanger */
+        const yr = ys - 80, zc = (vd + zs) / 2, half = Math.min(200, (zs - vd) / 2 - 10), low = Math.max(y0 + T, ...(o.lowShelves || []), o.fixedShelfAt || 0) + 60;
+        const pal = ['#5d6f8a', '#b59f7a', '#7a8a66', '#9c5f55', '#e4ded2', '#3d4656', '#c4b19c', '#8b7aa0'], lens = [980, 720, 1100, 760, 900, 680];
+        const n = Math.max(1, Math.floor((xb - xa - 40) / 75)), step = (xb - xa - 40) / n;
+        for (let i = n - 1; i >= 0; i--) {
+          const x = xa + 20 + step * (i + 0.5), L = Math.max(120, Math.min(lens[i % lens.length], yr - 40 - low)), c = pal[(i * 3) % pal.length], yt = yr - 40, yb = yt - L;
+          q([P(x, yt, zc - half), P(x, yt, zc + half), P(x, yb, zc + half - 25), P(x, yb, zc - half + 25)], c, 1);                // the garment
+          q([P(x, yt, zc - half), P(x, yt, zc + half), P(x, yt - 22, zc + half - 6), P(x, yt - 22, zc - half + 6)], baseShade(c, -0.18), 1);   // shoulders
+          ln(P(x, yt, zc - half + 10), P(x, yr - 12, zc), '#6d6a66', 2); ln(P(x, yr - 12, zc), P(x, yt, zc + half - 10), '#6d6a66', 2); ln(P(x, yr - 12, zc), P(x, yr + 6, zc), '#6d6a66', 2);   // hanger and hook
+        }
+      }
     });
   };
   const bare = (!o.drawers || o.drawers.h) && !o.bins && !o.trays && !o.wine;     // a drawerline unit still has its shelf and centre posts; a bin unit has neither
@@ -13852,7 +13863,7 @@ const robeArt = (w, extra) => {
   const doorsOn = !(extra && extra.doors === false), mir = !robePair() && ROBE.hinge === 'right' && doorsOn;   // with its door showing, a right hinge robe is drawn mirrored
   const y0 = robeBaseH(), z = robeChestZone(), T = 18, n = robeShelfN(), sh = robeShelfRobe();
   const fs = robePair() ? ['l', 'r'] : [ROBE.hinge === 'right' && !mir ? 'r' : 'l'];          // the chest filler sits on the hinge side
-  const o = { robe: !sh, fullTop: true, noRail: true, noPost: true, pair: robePair() };
+  const o = { robe: !sh, clothes: !sh, fullTop: true, noRail: true, noPost: true, pair: robePair() };
   if (sh) Object.assign(o, { shelfN: n }, ROBE.chest ? { shelfFrom: y0 + z + T } : {});
   else if (!ROBE.chest && n > 1) o.lowShelves = Array.from({ length: n - 1 }, (_, i) => y0 + T + 320 * (i + 1));
   if (ROBE.chest) Object.assign(o, { fixedShelfAt: y0 + z + T, fillers: { w: ROBE_CH.fill, h: z, sides: fs }, drawers: { fronts: robeFronts(), open: [170, 0, 0], h: z - 4, bottom: true, insL: fs.includes('l') ? ROBE_CH.fill : 0, insR: fs.includes('r') ? ROBE_CH.fill : 0, scallop: ROBE.front !== 'slab' } });
