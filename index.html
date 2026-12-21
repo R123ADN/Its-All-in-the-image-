@@ -12679,7 +12679,7 @@ function ocAccentBar() {
     ${n > 1 ? `<div><div class="muted" style="font-size:13px;margin-bottom:6px">Now choosing for (pick its colour, add its cabinets, then switch):</div><div style="display:grid;grid-template-columns:repeat(${n},1fr);gap:8px">${Array.from({ length: n }, (_, i) => b('ocSlot', i, ocSlotName(i) + ' · ' + name(i), cur === i)).join('')}</div></div>` : ''}
   </div>`;
 }
-function ocSelect() {
+function ocSelect(noDoors) {   /* noDoors: the Panels page has no door pickers (user, 21 Dec 2026) */
   const cur = orderColour(), l = ocList(), ed = ocEdge(), et = ocEdgeType();
   const opt = (c, sel) => `<option value="${c.id}" ${sel && c.id === sel.id ? 'selected' : ''}>${esc(c.name)} · ${esc(c.code)}</option>`;
   const groups = sel => l.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => opt(c, sel)).join('');      // one list, A to Z: every colour has its own board price
@@ -12690,7 +12690,7 @@ function ocSelect() {
   return `${dl}${ocAccentBar()}<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end">
     <label class="field" style="flex:1 1 260px;max-width:420px"><span class="lbl">${accentLabel() ? accentLabel() + ' · ' : ''}Cabinet colour <span class="opt">type a code or name to search</span></span><div class="input-wrap">${ic('search', 16)}<input class="input" list="oc-colours" data-chg="orderColourType" aria-label="Cabinet colour" placeholder="Type a code or name, e.g. U963" value="${cur ? esc(lbl(cur)) : ''}" onfocus="this.select()" autocomplete="off"></div></label>
     <div class="field" style="flex:1 1 320px;max-width:520px"><span class="lbl">Edging</span><div class="row" style="gap:8px;flex-wrap:nowrap">${tick('2mm')}${tick('0.8mm')}<input class="input" style="flex:1;min-width:0" list="oc-edges" data-chg="orderEdgeType2" aria-label="Edging colour" placeholder="Match cabinet colour" value="${ed ? esc(lbl(ed)) : 'Match cabinet colour'}" onfocus="this.select()" autocomplete="off"></div></div></div>
-    <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;margin-top:10px">${doorPickers(UI.orderDoors || {}, 'ordDoor')}</div>`;
+    ${noDoors ? '' : `<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;margin-top:10px">${doorPickers(UI.orderDoors || {}, 'ordDoor')}</div>`}`;
 }
 function ocDetail(it) {
   const c = orderColour(); if (!c) return '';
@@ -12834,7 +12834,7 @@ function bkLine(key) {
   { const ds = noState(key); if (ds && (ds.undrShelf || ds.undrHinge)) { const dh = drlProbe(l); if (ds.undrShelf && dh.shelf) l.opt += ', ' + DRL_SHELF_TXT; if (ds.undrHinge && dh.hinge) l.opt += ', ' + DRL_HINGE_TXT; } }   /* undrilled options */
   if (DRW_UNITS[key]) { try { const r = poUnit(l); if (r && r.drw && r.drw.length) { const g = {}; r.drw.forEach(x => { const n = dpDrawerName(x); g[n] = (g[n] || 0) + 1; }); (l.chest || l).opt += ', ' + Object.entries(g).map(([n, c]) => c + ' x ' + n).join(', '); } if (r && r.ct) l.opt += ', ' + ctText(r.ct); } catch (e) { } }   // the drawer boxes the customer picked
   { const mk = key === 'robe' ? null : key, mc = mk && mtmCfg(mk); if (mc && mc.s.mtm) l.opt = 'MTM cabinet (made to measure), ' + l.w + ' wide x ' + (mtmFull(mc) ? bh(mc.s) + ' high x ' : '') + l.d + ' deep' + (mtmFull(mc) ? ', void ' + (l.v || 0) : '') + ', ' + l.opt; }
-  { const dp = doorPick(UI.orderDoors); if (dp) l.doors = Object.assign(dp, { type: key === 'robe' ? 'Bedroom' : 'Kitchen' }); }   // OS: robes take the bedroom list, everything else the kitchen list                                      // the doors chosen go with every cabinet
+  { const dp = key === 'panel' ? null : doorPick(UI.orderDoors); if (dp) l.doors = Object.assign(dp, { type: key === 'robe' ? 'Bedroom' : 'Kitchen' }); }   // OS: robes take the bedroom list, everything else the kitchen list                                      // the doors chosen go with every cabinet
   Object.assign(l, { colourId: col ? col.id : null, colour: col ? col.name + ' · ' + col.code : 'No colour', group: accentLabel(), pgrp: col ? ocGroup(col) : 1, edging: ocEdgeText() });
   return l;
 }
@@ -14287,7 +14287,7 @@ function cOrders() {
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start">${catFilterCards('larder')}</div>`;
   if (UI.orderCat === 'panels') return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Kitchen</button>
   <div class="page-head"><div><h1>Panels</h1><p>End panels, plinths, fillers and cover panels, cut to size in the cabinet colour.</p></div></div>
-  <div style="margin-bottom:16px">${ocSelect()}</div>
+  <div style="margin-bottom:16px">${ocSelect(true)}</div>
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start">${pnlCard()}</div>`;
   if (UI.orderCat === 'kitchen') return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Cabinets</button>
   <div class="page-head"><div><h1>Kitchen</h1><p>Choose a type of cabinet.</p></div></div>
