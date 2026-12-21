@@ -8524,7 +8524,7 @@ function toast(msg, opt = {}) {
    Render root
    ========================================================= */
 /* after an order is submitted every cabinet goes back to its standard size and options (user, 18 Dec 2026): a copy of each cabinet's settings is taken at the first screen */
-const cabStates = () => Object.assign(Object.fromEntries(Object.entries(DPK).map(([k, v]) => ['dp:' + k, v])), { base: BASE, sink: SINK, dl: DL, bin: BIN, spo: SPO, bel: BEL, wine: WINE, crv: CRV, oven: OVEN, ff: FF, ohl: OHL, lc: LC, pan: PAN, spt: SPT, lpl: LPL, tlr: TLR, ldy: LDY, bro: BRO, dlw: DLW, dlr: DLR, mtm: MTM, corner: CORNER, lsh: LSH, robe: ROBE, dresser: DRS, mwall: MW, blwall: BL, panel: PNL, brg: BRG, cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, awall: AW, wall: WALLS.w, wallg: WALLS.g });
+const cabStates = () => Object.assign(Object.fromEntries(Object.entries(DPK).map(([k, v]) => ['dp:' + k, v])), { base: BASE, sink: SINK, dl: DL, bin: BIN, spo: SPO, bel: BEL, wine: WINE, crv: CRV, oven: OVEN, ff: FF, ohl: OHL, lc: LC, pan: PAN, spt: SPT, lpl: LPL, tlr: TLR, ldy: LDY, bro: BRO, dlw: DLW, dlr: DLR, mtm: MTM, corner: CORNER, lsh: LSH, robe: ROBE, drobe: DROBE, dresser: DRS, mwall: MW, blwall: BL, panel: PNL, brg: BRG, cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, awall: AW, wall: WALLS.w, wallg: WALLS.g });
 let CAB_DEF = null;
 const cabSnap = () => { if (!CAB_DEF) try { CAB_DEF = clone(cabStates()); } catch (e) { console.error(e); } };
 const cabReset = () => { if (!CAB_DEF) return; const now = cabStates(); Object.entries(CAB_DEF).forEach(([k, def]) => { const s = now[k]; if (!s) return; Object.keys(s).forEach(x => delete s[x]); Object.assign(s, clone(def)); }); };
@@ -12760,6 +12760,7 @@ A.drlHinge = t => { const s = noState(t.dataset.k); if (!s) return; s.undrHinge 
 const bkRow = key => `${drlBlock(key)}${bkPrice(key)}${bkDoorNote(key)}<div class="row" style="gap:8px;margin-top:4px"><input class="input" id="bk-qty-${key.replace(':', '-')}" type="number" min="1" step="1" value="1" style="width:76px;flex:none" aria-label="Quantity"><button class="btn btn-primary" style="flex:1" data-act="bkAdd" data-k="${key}">${ic('basket', 16)} Add to basket</button></div>`;
 /* The basket line for a card, built from the options picked now. Used by Add to basket and by the live price on every card. */
 function bkLine(key) {
+  if (key === 'drobe') return withRobe(DROBE, () => bkLine('robe'));   /* the double hanging robe card */
   const col = orderColour();
   let l;
   if (key === 'base') {
@@ -12856,7 +12857,7 @@ function bkLine(key) {
     l = { name: tp.name, code: dpCode(tp, s.w), w: s.w, d: s.d, v: s.v, opt: s.sys + ' drawers, ' + s.run + ' mm' + (s.sys === 'Legrabox' && (s.hd || LG_RUN[s.run] == null) ? ' 70 kg' : '') + ' runners' + (S ? ', heights ' + s.hts.map(hmm).join(' / ') + ' mm (top to bottom)' : '') + (s.inner ? ', internal front' + (S ? ' ' + hmm(s.inH) + ' mm' : '') : '') + (S && s.glass ? ', ' + (s.sys === 'Legrabox' ? s.gtype + ' glass sides on the C drawers' : 'glass sides on the D drawers') : '') + (s.ct && ctFor(s.w, s.sys, s.run) ? ', ' + ctText(ctFor(s.w, s.sys, s.run)) : '') + (tp.gola ? ', ' + dpGolaText(tp) : '') };
   }
   if (DRW_UNITS[key]) drwUSync(key);
-  { const st = ({ base: BASE, sink: SINK, dl: DL, bin: BIN, spo: SPO, bel: BEL, wine: WINE, crv: CRV, oven: OVEN, ff: FF, ohl: OHL, lc: LC, pan: PAN, spt: SPT, lpl: LPL, tlr: TLR, ldy: LDY, bro: BRO, dlw: DLW, dlr: DLR, mtm: MTM, corner: CORNER, lsh: LSH, robe: ROBE, dresser: DRS, mwall: MW, blwall: BL, panel: PNL, brg: BRG, cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, awall: AW, wall: WALLS.w, wallg: WALLS.g })[key] || (key.slice(0, 3) === 'dp:' ? DPK[key.slice(3)] : null); l.spec = { k: key, s: JSON.parse(JSON.stringify(st || {})) }; const ee = ocEdge(); l.edgeType = ocEdgeType(); l.edgeColour = ee ? ee.name + ' · ' + ee.code : 'As cabinet colour'; }
+  { const st = ({ base: BASE, sink: SINK, dl: DL, bin: BIN, spo: SPO, bel: BEL, wine: WINE, crv: CRV, oven: OVEN, ff: FF, ohl: OHL, lc: LC, pan: PAN, spt: SPT, lpl: LPL, tlr: TLR, ldy: LDY, bro: BRO, dlw: DLW, dlr: DLR, mtm: MTM, corner: CORNER, lsh: LSH, robe: ROBE, drobe: DROBE, dresser: DRS, mwall: MW, blwall: BL, panel: PNL, brg: BRG, cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, awall: AW, wall: WALLS.w, wallg: WALLS.g })[key] || (key.slice(0, 3) === 'dp:' ? DPK[key.slice(3)] : null); l.spec = { k: key, s: JSON.parse(JSON.stringify(st || {})) }; const ee = ocEdge(); l.edgeType = ocEdgeType(); l.edgeColour = ee ? ee.name + ' · ' + ee.code : 'As cabinet colour'; }
   if (GOLA_KEYS.includes(key) && (noState(key) || {}).gola) l.opt += ', Gola J profile cut-out ' + GOLA_CUT.d + ' x ' + GOLA_CUT.h + ' mm';
   if (grooveTopOn(key)) l.opt += ', ' + GROOVE_TOP_TXT;
   if (grooveOn(key)) l.opt += ', ' + GROOVE_BASE_TXT;
@@ -13882,7 +13883,7 @@ const robeGrid = (n, s) => `<div style="display:grid;grid-template-columns:repea
 function robeDoorPick(sel) {
   const w = ROBE.w, pair = robePair(), sh = robeShelfRobe(), b = (act, v, t, on) => robeBtn(sel, act, 'v', v, t, on);
   if (sh) DRL_SB.robe = true;                                                                  // the shelf robe has its own Drilled / Undrilled buttons
-  return `<div class="muted">Robe:</div>${robeGrid(2, b('robeType', 'hang', 'Single hanging', !sh && !robeDouble()) + b('robeType', 'dhang', 'Double hanging', robeDouble()))}${ROBE_SHELF_ON ? robeGrid(1, b('robeType', 'shelf', 'Shelf robe', sh)) : ''}`
+    return ''
     + (w === 600 ? `<div class="muted">Doors:</div>${robeGrid(2, b('robeDoors', 'single', 'Single door', !pair) + b('robeDoors', 'pair', 'Pair of doors', pair))}` : '')
     + (!pair ? `<div class="muted">Hinge:</div>${robeGrid(2, ['left', 'right'].map(hd => robeBtn(sel, 'robeHinge', 'h', hd, hd === 'left' ? 'Left hinge' : 'Right hinge', ROBE.hinge === hd)).join(''))}` : w > 600 ? '<p class="muted" style="margin:0">Over 600mm wide, so it takes a pair of doors.</p>' : '')
     + (sh ? (ROBE.chest ? '<div class="muted" style="font-size:12.5px">3 shelves, equally spaced above the internal chest.</div>' : `<div class="muted">Shelves:</div>${robeGrid(6, [1, 2, 3, 4, 5, 6].map(n => b('robeShelves', n, String(n), robeShelfN() === n)).join(''))}`)
@@ -13908,18 +13909,30 @@ A.robeGT = t => { ROBE.grooveTop = t.dataset.v === 'yes'; robeRefresh(); };
 const BEDROOM_OPTS = [{ id: 'robes', name: 'Wardrobes',   /* user, 21 Dec 2026: the Bedroom tile just says Wardrobes */
   desc: 'Hanging rail and top shelf. Pick the width from 300 to 1200.', icon: 'cube' }];
 const robeWidths = () => DB.items.filter(i => i.active !== false && /^(SR|DR)\d+B$/.test(i.code) && i.w >= 300 && i.w <= 1200).sort((a, b) => a.w - b.w);
-function robeCard() {
+/* Double Hanging Robe: its own card with its own settings (user, 21 Dec 2026, project rule: the code is the single code with S replaced by D, e.g. DHR1-600).
+   The double card keeps its settings in DROBE; while it is drawn or changed, DROBE is swapped into ROBE so every robe function works unchanged. */
+const DROBE = Object.assign(JSON.parse(JSON.stringify(ROBE)), { type: 'dhang' });
+let ROBE_IN = 0, ROBE_PEND = false;
+function withRobe(st, fn) {
+  const keep = JSON.parse(JSON.stringify(ROBE)), swap = (a, b) => { Object.keys(a).forEach(k => delete a[k]); Object.assign(a, b); };
+  swap(ROBE, JSON.parse(JSON.stringify(st))); ROBE.type = 'dhang'; ROBE_IN++;
+  try { return fn(); } finally { ROBE_IN--; swap(st, JSON.parse(JSON.stringify(ROBE))); st.type = 'dhang'; swap(ROBE, keep); }
+}
+const robeCardD = () => withRobe(DROBE, () => robeCard('d'));
+function robeCard(kind) {
+  if (kind !== 'd') ROBE.type = 'hang';
   robeRules();
+  const bk = kind === 'd' ? 'drobe' : 'robe';
   const list = robeWidths(), it = list.find(i => i.w === ROBE.w) || list[0];
   if (!it) return '';
   const w = ROBE.mtm ? ROBE.w : +it.w;
   const chip = (k, v) => `<span style="flex:1;text-align:center;padding:10px 4px;border-radius:6px;background:var(--surface-2,#2a2f2d);font-weight:700">${k} ${v}</span>`;
   const sel = on => on ? 'border-bottom:3px solid var(--ink)' : '';
   const num = (k, label, v) => `<label class="field" style="flex:1"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="1" value="${v}" data-chg="robeDim" data-k="${k}"></label>`;
-  return `<article class="card card-pad stack" id="rc" style="max-width:420px">
+  return `<article class="card card-pad stack" id="${kind === 'd' ? 'rcd' : 'rc'}" data-robe="${kind === 'd' ? 'd' : 's'}" style="max-width:420px">
     <div class="row" style="gap:8px">${chip('H', robeH())}${chip('W', w)}${chip('D', ROBE.d)}${chip('Void', ROBE.v)}</div>
     <div style="height:380px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${robeArt(w)}</div>
-    <div class="row"><div><h3 style="margin:0">${robeName()}</h3><span class="mono">${esc(robeCodeNow(it))}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="robeMore">More Details ${ic('chevR', 14)}</button></div>
+    <div class="row"><div><h3 style="margin:0">${robeName()}</h3><span class="mono">${esc(robeCodeNow(it))}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="robeMore" data-rk="${kind === 'd' ? 'd' : 's'}">More Details ${ic('chevR', 14)}</button></div>
     <div class="muted">Width:</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${list.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x.w === w)}" data-act="robeW" data-w="${x.w}">${x.w}</button>`).join('')}</div>
     ${robeDoorPick(sel)}
@@ -13927,11 +13940,14 @@ function robeCard() {
     ${robeMtmBlock()}
     <div class="row" style="gap:10px">${num('d', 'Depth (mm)', ROBE.d)}${num('v', 'Void (mm)', ROBE.v)}</div>
     <div class="muted" style="font-size:13px;line-height:1.5">Supplied <b>flat pack</b>.</div>
-    ${bkRow('robe')}
+    ${bkRow(bk)}
   </article>`;
 }
-function robeDetails() {
+function robeDetails() { return UI.robeKind === 'd' ? withRobe(DROBE, () => robeDetails0('d')) : robeDetails0('s'); }
+function robeDetails0(kind) {
+  if (kind !== 'd') ROBE.type = 'hang';
   robeRules();
+  const bk = kind === 'd' ? 'drobe' : 'robe';
   const list = robeWidths(), it = list.find(i => i.w === ROBE.w) || list[0];
   if (!it) return '';
   const w = ROBE.mtm ? ROBE.w : +it.w, d = ROBE.d, pl = ROBE.base === 'plinth';
@@ -13939,7 +13955,7 @@ function robeDetails() {
   const num = (k, label, v) => `<label class="field" style="flex:1"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="1" value="${v}" data-chg="robeDim" data-k="${k}"></label>`;
   const panel = (svg, hgt) => `<div style="height:${hgt}px;border-radius:12px;padding:10px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${svg}</div>`;
   const sel = on => on ? 'border-bottom:3px solid var(--ink)' : '';
-  return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Wardrobes</button>
+  return `<div data-robe="${kind === 'd' ? 'd' : 's'}"><button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Wardrobes</button>
   <div class="two-col" style="align-items:start">
     <div class="stack">
       ${panel(robeArt(w, { doors: false }), 460)}
@@ -13959,11 +13975,11 @@ function robeDetails() {
       ${robeMtmBlock()}
       ${ocDetail(it)}
       <div class="row" style="gap:10px">${num('d', 'Depth (mm)', d)}${num('v', 'Void (mm)', ROBE.v)}</div>
-      ${bkRow('robe')}
+      ${bkRow(bk)}
     </div>
   </div>
   <h3 style="margin:24px 0 8px;letter-spacing:.08em">TECHNICAL IMAGE</h3>
-  <div style="max-width:620px">${panel(robeArt(w, { doors: false, dims: true }), 560)}</div>`;
+  <div style="max-width:620px">${panel(robeArt(w, { doors: false, dims: true }), 560)}</div></div>`;
 }
 /* Kitchen > Drawer Packs: same card as the bases, with a drawer system choice
    (Antaro or Legrabox) instead of door hinges. */
@@ -14380,7 +14396,7 @@ function cOrders() {
   if (UI.orderCat === 'robes') return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Bedroom</button>
   <div class="page-head"><div><h1>Wardrobes</h1><p>Choose a width from 300 to 1200, then the door hand.</p></div></div>
   <div style="margin-bottom:16px">${ocSelect()}</div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start">${robeCard()}</div>`;
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start">${robeCard()}${robeCardD()}</div>`;
   if (UI.orderCat === 'bedroom') return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Cabinets</button>
   <div class="page-head"><div><h1>Bedroom</h1><p>Choose a type of cabinet.</p></div></div>
   <div style="margin-bottom:16px">${ocSelect()}</div>
@@ -14449,8 +14465,8 @@ A.baseOpen = t => { BASE.open = t.dataset.v === 'open'; baseRefresh(); };
 A.baseHinge = t => { BASE.hinge = t.dataset.h; baseRefresh(); };
 CH.baseGola = t => { BASE.gola = !!t.checked; baseRefresh(); };
 CH.baseDim = t => { const k = t.dataset.k; let v = Math.round(+t.value); if (!isFinite(v)) v = BASE[k]; if (k === 'd') v = Math.min(800, Math.max(BASE.mtm ? 200 : 300, v)); else v = Math.min(Math.max(0, v), BASE.d - 200); BASE[k] = v; baseRefresh(); };
-const robeRefresh = () => { const el = $('#rc'); if (el) el.outerHTML = robeCard(); else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
-A.robeMore = () => { UI.orderCat = 'robedetails'; render(); window.scrollTo(0, 0); };
+const robeRefresh = () => { if (ROBE_IN) { ROBE_PEND = true; return; } const a = $('#rc'), b = $('#rcd'); if (a || b) { if (a) a.outerHTML = robeCard(); if (b) b.outerHTML = robeCardD(); } else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
+A.robeMore = t => { UI.robeKind = t && t.dataset.rk === 'd' ? 'd' : 's'; UI.orderCat = 'robedetails'; render(); window.scrollTo(0, 0); };
 A.robeW = t => { ROBE.w = +t.dataset.w; robeRefresh(); };
 A.robeHinge = t => { ROBE.hinge = t.dataset.h; robeRefresh(); };
 A.robeDoors = t => { ROBE.doors = t.dataset.v === 'pair' ? 'pair' : 'single'; robeRefresh(); };
@@ -14461,6 +14477,8 @@ A.robeBase = t => { ROBE.base = t.dataset.v; robeRefresh(); };
 A.robePlH = t => { ROBE.plinthH = +t.dataset.v === 100 ? 100 : 150; robeRefresh(); };
 A.robeFloor = t => { ROBE.floor = t.dataset.v !== 'no'; robeRefresh(); };
 CH.robeDim = t => { const k = t.dataset.k; let v = Math.round(+t.value); if (!isFinite(v)) v = ROBE[k]; if (k === 'd') v = Math.min(800, Math.max(300, v)); else v = Math.min(Math.max(0, v), ROBE.d - 200); ROBE[k] = v; robeRefresh(); };
+/* the double hanging card: its buttons and boxes change DROBE (swapped in), then both cards are redrawn */
+[A, CH].forEach(H => Object.keys(H).filter(k => /^robe/.test(k) && k !== 'robeMore').forEach(k => { const fn = H[k]; H[k] = t => { if (!(t && t.closest && t.closest('[data-robe="d"]'))) return fn(t); ROBE_PEND = false; withRobe(DROBE, () => fn(t)); if (ROBE_PEND) { ROBE_PEND = false; robeRefresh(); } }; }));
 A.orders = () => { UI.orderCat = null; go(UI.route.startsWith('a-') ? 'a-orders' : 'c-orders'); };      // the Admin portal has its own New Orders and Basket pages, with the same cabinets
 A.cabRoom = t => {
   UI.orderRoom = t.dataset.id;
@@ -16411,7 +16429,7 @@ function newOrderInventory() {
 let NO_ITEMS = null;
 function noItems() { if (!NO_ITEMS) { try { NO_ITEMS = newOrderInventory().items; } catch (e) { NO_ITEMS = null; return []; } } return NO_ITEMS; }
 const noItem = id => noItems().find(i => i.id === id) || null;
-function noState(k) { return ({ base: BASE, sink: SINK, dl: DL, bin: BIN, spo: SPO, bel: BEL, wine: WINE, crv: CRV, oven: OVEN, ff: FF, ohl: OHL, lc: LC, pan: PAN, spt: SPT, lpl: LPL, tlr: TLR, ldy: LDY, bro: BRO, dlw: DLW, dlr: DLR, mtm: MTM, corner: CORNER, lsh: LSH, robe: ROBE, dresser: DRS, mwall: MW, blwall: BL, panel: PNL, brg: BRG, cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, awall: AW, wall: WALLS.w, wallg: WALLS.g })[k] || (k && k.slice(0, 3) === 'dp:' ? DPK[k.slice(3)] : null); }
+function noState(k) { return ({ base: BASE, sink: SINK, dl: DL, bin: BIN, spo: SPO, bel: BEL, wine: WINE, crv: CRV, oven: OVEN, ff: FF, ohl: OHL, lc: LC, pan: PAN, spt: SPT, lpl: LPL, tlr: TLR, ldy: LDY, bro: BRO, dlw: DLW, dlr: DLR, mtm: MTM, corner: CORNER, lsh: LSH, robe: ROBE, drobe: DROBE, dresser: DRS, mwall: MW, blwall: BL, panel: PNL, brg: BRG, cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, awall: AW, wall: WALLS.w, wallg: WALLS.g })[k] || (k && k.slice(0, 3) === 'dp:' ? DPK[k.slice(3)] : null); }
 /* the basket line for a planner unit: the row's settings, then the unit's own width, depth and hinge (a width or depth off the standard makes it MTM) */
 function noLine(it, u) {
   if (!it || !it.no) return null;
