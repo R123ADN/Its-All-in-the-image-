@@ -7718,6 +7718,7 @@ const ICONS = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
   save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h8V3M8 21v-7h8v7"/>',
   layout: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
+  panels: '<rect x="4" y="3" width="6" height="18" rx="1"/><rect x="14" y="7" width="6" height="14" rx="1"/>',
   sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
   star: '<path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.4 6.4 20.3l1.1-6.2L3 9.7l6.2-.9z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -8347,7 +8348,7 @@ function topUpCatalogue() {
 /* The board sheet: Lawcris (and Latham) MFC price list of 23 Nov 2026, 2800 x 2070. [code, name, cost per sheet]. Each colour is priced by its own sheet
    price in the cost calculator; there are no board price groups any more. Sheets listed at 0.00 (no price yet) and the cut-and-edged PANELCO service are left out. */
 const BOARD_SHEET = [
-  ['U963 ST9', 'Diamond Grey', 49.50], ['FB47', 'Cleaf Ares FB47', 138.57], ['FB49', 'Cleaf Ares FB49 (18.9mm)', 138.57], ['0162', 'Graphite Grey (0162)', 40.35], ['5994', 'Alby Blue', 48.55], ['8984 BS', 'Navy Blue', 48.55],
+  ['U963 ST9', 'Diamond Grey', 49.50], ['U968 ST9', 'Carbon Grey', 49.50], ['FB47', 'Cleaf Ares FB47', 138.57], ['FB49', 'Cleaf Ares FB49 (18.9mm)', 138.57], ['0162', 'Graphite Grey (0162)', 40.35], ['5994', 'Alby Blue', 48.55], ['8984 BS', 'Navy Blue', 48.55],
   ['F186 ST9', 'Light Grey Chicago Concrete', 61.70], ['F237 ST76', 'Cupria Slate', 63.40], ['F243 ST76', 'Light Grey Candela Marble', 63.40], ['F244 ST76', 'Anthracite Candela Marble', 63.40], ['F417 ST10', 'Grey Textile', 61.70], ['F422 ST10', 'White Linen', 61.70], ['F433 ST10', 'Anthracite Linen', 61.70],
   ['F528 ST20', 'Bronze Brushed Metal', 63.40], ['F579 ST20', 'Champagne Crossed Metal', 63.40], ['F637 ST10', 'White Chromix', 61.70], ['F661 ST76', 'Sand Beige Calcit Stone', 63.40], ['F662 ST76', 'Pebble Grey Stone', 63.40],
   ['H1145 ST10', 'Natural Bardolino Oak', 60.10], ['H1146 ST10', 'Grey Bardolino Oak', 60.10], ['H1154 ST7', 'Lissa Oak', 53.80], ['H1180 ST37', 'Natural Halifax Oak (18.6mm)', 76.90], ['H1181 ST37', 'Tobacco Halifax Oak (18.6mm)', 76.90],
@@ -8370,7 +8371,7 @@ const BOARD_SHEET = [
 /* edging tape keeps its two prices (user, 23 Nov 2026): the colours that were in the old board Group 3 take the dearer edging, the rest the standard edging */
 const EDGE_DEAR = ['F186 ST9', 'F417 ST10', 'F433 ST10', 'F422 ST10', 'F637 ST10', 'H1180 ST37', 'H1181 ST37', 'H1330 ST10', 'H3176 ST37', 'H3309 ST28', 'H3317 ST28', 'H3331 ST10', 'H1369 ST40'];
 /* the real colour of each board: the average colour of its picture on the Lawcris site (taken from the saved Lawcris pages, 23 Nov 2026) */
-const BOARD_HEX = { 'U963 ST9': '#28282A', '0162': '#5B5754', '5994': '#3C5162', '8984 BS': '#092A3D', 'F186 ST9': '#91908E', 'F237 ST76': '#252423', 'F243 ST76': '#9D9C98', 'F244 ST76': '#515354', 'F417 ST10': '#BBB3A8', 'F422 ST10': '#EEF0E4', 'F433 ST10': '#76736F', 'F528 ST20': '#624C3C', 'F579 ST20': '#A08D7E', 'F637 ST10': '#E0DCCD', 'F661 ST76': '#D8C7B7', 'F662 ST76': '#B4A69A', 'H1145 ST10': '#BA9D82', 'H1146 ST10': '#AC8F77', 'H1154 ST7': '#B4956F', 'H1180 ST37': '#B69774', 'H1181 ST37': '#755C46', 'H1225 ST12': '#E8E3E0', 'H1242 ST10': '#C09E7B', 'H1277 ST9': '#E2CAB0', 'H1307 ST19': '#5A3D2B', 'H1313 ST10': '#76706C', 'H1316 ST17': '#C39A72', 'H1318 ST10': '#B4936E', 'H1330 ST10': '#725F4B', 'H1334 ST9': '#D0A477', 'H1357 ST10': '#A4927F', 'H1362 ST12': '#C5AA90', 'H1367 ST40': '#C2A483', 'H1369 ST40': '#443731', 'H1385 ST40': '#AA8664', 'H1732 ST9': '#DEC5A5', 'H2033 ST10': '#68482A', 'H3043 ST12': '#190E0E', 'H3131 ST12': '#B9A384', 'H3133 ST12': '#7B6754', 'H3146 ST19': '#A29586', 'H3157 ST12': '#C6A882', 'H3158 ST19': '#887D6F', 'H3170 ST12': '#B29679', 'H3176 ST37': '#79614B', 'H3198 ST19': '#5C5450', 'H3303 ST10': '#B99970', 'H3309 ST28': '#C0A284', 'H3317 ST28': '#A58365', 'H3331 ST10': '#B7997A', 'H3332 ST10': '#7E6F61', 'H3368 ST9': '#BC9263', 'H3700 ST10': '#A88A6D', 'H3702 ST10': '#5E4B3B', 'H3704 ST7': '#6E4125', 'H3710 ST12': '#735F4C', 'H3730 ST10': '#BC976C', 'H3734 ST9': '#865C3A', 'H3787 ST19': '#70503C', 'K358 PW': '#AB8D71', 'K365 PW': '#998160', 'K542': '#9C8E7F', 'U100 ST9': '#DFD1B7', 'U104 ST9': '#FFFADA', 'U115 ST17': '#EADBC5', 'U115 ST9': '#EEE3C3', 'U125 ST9': '#EDCC6F', 'U201 ST9': '#B3AB9E', 'U211 ST9': '#A79990', 'U216 ST9': '#FBF0DC', 'U220 ST9': '#EFE5DB', 'U222 ST9': '#FFF1D4', 'U325 ST9': '#B88E98', 'U399 ST9': '#43091F', 'U502 ST9': '#426E87', 'U504 ST9': '#3D4F63', 'U540 ST9': '#8E9EAB', 'U565 ST9': '#1B4D58', 'U599 ST9': '#142132', 'U604 ST19': '#747F73', 'U604 ST17': '#737E72', 'U604 ST9': '#747E75', 'U608 ST9': '#C7D0BD', 'U636 ST9': '#939D9C', 'U638 ST9': '#B2BE98', 'U665 ST9': '#3B5C53', 'U669 ST9': '#808078', 'U699 ST9': '#102B1A', 'U702 ST40': '#D4C6BA', 'U702 ST9': '#D1C9BC', 'U705 ST9': '#DCD4C7', 'U708 ST9': '#CFCCC3', 'U717 ST9': '#B4A794', 'U727 ST9': '#A69989', 'U732 ST9': '#787876', 'U748 ST9': '#4A4944', 'U750 ST19': '#D0C7B9', 'U750 ST17': '#CCC4B6', 'U750 ST9': '#C4B7A6', 'U763 ST9': '#B5BFB6', 'U775 ST9': '#E2DACF', 'U899 ST9': '#212526', 'U961 ST17': '#423D3A', 'U961 ST19': '#413C39', 'U961 ST40': '#423D39', 'U961 ST7': '#1E1A1B', 'U999 ST7': '#030408', 'W1000 ST30': '#F8F9F6', 'W1000 ST9': '#FCFDF5', 'W1100 ST9': '#FFFFF7', 'W1200 ST19': '#F4F0E3', 'W1200 ST17': '#F0EBDF', 'W1200 ST9': '#F5F2DF' };
+const BOARD_HEX = { 'U963 ST9': '#28282A', 'U968 ST9': '#3F4142', '0162': '#5B5754', '5994': '#3C5162', '8984 BS': '#092A3D', 'F186 ST9': '#91908E', 'F237 ST76': '#252423', 'F243 ST76': '#9D9C98', 'F244 ST76': '#515354', 'F417 ST10': '#BBB3A8', 'F422 ST10': '#EEF0E4', 'F433 ST10': '#76736F', 'F528 ST20': '#624C3C', 'F579 ST20': '#A08D7E', 'F637 ST10': '#E0DCCD', 'F661 ST76': '#D8C7B7', 'F662 ST76': '#B4A69A', 'H1145 ST10': '#BA9D82', 'H1146 ST10': '#AC8F77', 'H1154 ST7': '#B4956F', 'H1180 ST37': '#B69774', 'H1181 ST37': '#755C46', 'H1225 ST12': '#E8E3E0', 'H1242 ST10': '#C09E7B', 'H1277 ST9': '#E2CAB0', 'H1307 ST19': '#5A3D2B', 'H1313 ST10': '#76706C', 'H1316 ST17': '#C39A72', 'H1318 ST10': '#B4936E', 'H1330 ST10': '#725F4B', 'H1334 ST9': '#D0A477', 'H1357 ST10': '#A4927F', 'H1362 ST12': '#C5AA90', 'H1367 ST40': '#C2A483', 'H1369 ST40': '#443731', 'H1385 ST40': '#AA8664', 'H1732 ST9': '#DEC5A5', 'H2033 ST10': '#68482A', 'H3043 ST12': '#190E0E', 'H3131 ST12': '#B9A384', 'H3133 ST12': '#7B6754', 'H3146 ST19': '#A29586', 'H3157 ST12': '#C6A882', 'H3158 ST19': '#887D6F', 'H3170 ST12': '#B29679', 'H3176 ST37': '#79614B', 'H3198 ST19': '#5C5450', 'H3303 ST10': '#B99970', 'H3309 ST28': '#C0A284', 'H3317 ST28': '#A58365', 'H3331 ST10': '#B7997A', 'H3332 ST10': '#7E6F61', 'H3368 ST9': '#BC9263', 'H3700 ST10': '#A88A6D', 'H3702 ST10': '#5E4B3B', 'H3704 ST7': '#6E4125', 'H3710 ST12': '#735F4C', 'H3730 ST10': '#BC976C', 'H3734 ST9': '#865C3A', 'H3787 ST19': '#70503C', 'K358 PW': '#AB8D71', 'K365 PW': '#998160', 'K542': '#9C8E7F', 'U100 ST9': '#DFD1B7', 'U104 ST9': '#FFFADA', 'U115 ST17': '#EADBC5', 'U115 ST9': '#EEE3C3', 'U125 ST9': '#EDCC6F', 'U201 ST9': '#B3AB9E', 'U211 ST9': '#A79990', 'U216 ST9': '#FBF0DC', 'U220 ST9': '#EFE5DB', 'U222 ST9': '#FFF1D4', 'U325 ST9': '#B88E98', 'U399 ST9': '#43091F', 'U502 ST9': '#426E87', 'U504 ST9': '#3D4F63', 'U540 ST9': '#8E9EAB', 'U565 ST9': '#1B4D58', 'U599 ST9': '#142132', 'U604 ST19': '#747F73', 'U604 ST17': '#737E72', 'U604 ST9': '#747E75', 'U608 ST9': '#C7D0BD', 'U636 ST9': '#939D9C', 'U638 ST9': '#B2BE98', 'U665 ST9': '#3B5C53', 'U669 ST9': '#808078', 'U699 ST9': '#102B1A', 'U702 ST40': '#D4C6BA', 'U702 ST9': '#D1C9BC', 'U705 ST9': '#DCD4C7', 'U708 ST9': '#CFCCC3', 'U717 ST9': '#B4A794', 'U727 ST9': '#A69989', 'U732 ST9': '#787876', 'U748 ST9': '#4A4944', 'U750 ST19': '#D0C7B9', 'U750 ST17': '#CCC4B6', 'U750 ST9': '#C4B7A6', 'U763 ST9': '#B5BFB6', 'U775 ST9': '#E2DACF', 'U899 ST9': '#212526', 'U961 ST17': '#423D3A', 'U961 ST19': '#413C39', 'U961 ST40': '#423D39', 'U961 ST7': '#1E1A1B', 'U999 ST7': '#030408', 'W1000 ST30': '#F8F9F6', 'W1000 ST9': '#FCFDF5', 'W1100 ST9': '#FFFFF7', 'W1200 ST19': '#F4F0E3', 'W1200 ST17': '#F0EBDF', 'W1200 ST9': '#F5F2DF' };
 /* a swatch colour for a new board, from its name, until a real swatch is set */
 const boardHexGuess = n => { n = String(n).toLowerCase(); return /white|alabaster|porcelain|alpine|chromix|linen/.test(n) && !/anthracite/.test(n) ? '#ECEAE4' : /black/.test(n) ? '#1E1E1E' : /graphite|anthracite/.test(n) ? '#46484A' : /tobacco|truffle|dark|brown|marone|mocha|eucalyptus/.test(n) ? '#6A4A33' : /oak|walnut|wood|ash|acacia|hickory|birch|castello|fineline|santa fe|river/.test(n) ? '#A8825A' : /navy|indigo|denim|tyrolean|ocean/.test(n) ? '#3F5670' : /blue/.test(n) ? '#A9B7C3' : /green|pistachio/.test(n) ? '#7D8B6E' : /red|garnet/.test(n) ? '#7A2E2E' : /rose/.test(n) ? '#C9A2A0' : /yellow/.test(n) ? '#D9C27A' : /beige|sand|crema|camel|almond|carat|cashmere/.test(n) ? '#CDBEA4' : /bronze|champagne|metal/.test(n) ? '#A08A66' : /grey|gray|slate|marble|stone|concrete|textile|pebble/.test(n) ? '#9C9A95' : '#BDB6AA'; };
 const BOARD_NEW_HEX = { 'W1200 ST12': '#F1EFE8', 'U502 ST9': '#A9B7C3', 'U504 ST9': '#3F5A72', 'U705 ST9': '#B8B2A8', 'U115 ST9': '#D3C6AE', 'H1154 ST15': '#C8A27A', 'U608 ST9': '#B9C49E', 'U741 ST9': '#5A5955' };
@@ -8523,7 +8524,7 @@ function toast(msg, opt = {}) {
    Render root
    ========================================================= */
 /* after an order is submitted every cabinet goes back to its standard size and options (user, 18 Dec 2026): a copy of each cabinet's settings is taken at the first screen */
-const cabStates = () => Object.assign(Object.fromEntries(Object.entries(DPK).map(([k, v]) => ['dp:' + k, v])), { base: BASE, sink: SINK, dl: DL, bin: BIN, spo: SPO, bel: BEL, wine: WINE, crv: CRV, oven: OVEN, ff: FF, ohl: OHL, lc: LC, pan: PAN, spt: SPT, lpl: LPL, tlr: TLR, ldy: LDY, bro: BRO, dlw: DLW, dlr: DLR, mtm: MTM, corner: CORNER, lsh: LSH, robe: ROBE, dresser: DRS, mwall: MW, blwall: BL, brg: BRG, cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, awall: AW, wall: WALLS.w, wallg: WALLS.g });
+const cabStates = () => Object.assign(Object.fromEntries(Object.entries(DPK).map(([k, v]) => ['dp:' + k, v])), { base: BASE, sink: SINK, dl: DL, bin: BIN, spo: SPO, bel: BEL, wine: WINE, crv: CRV, oven: OVEN, ff: FF, ohl: OHL, lc: LC, pan: PAN, spt: SPT, lpl: LPL, tlr: TLR, ldy: LDY, bro: BRO, dlw: DLW, dlr: DLR, mtm: MTM, corner: CORNER, lsh: LSH, robe: ROBE, dresser: DRS, mwall: MW, blwall: BL, panel: PNL, brg: BRG, cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, awall: AW, wall: WALLS.w, wallg: WALLS.g });
 let CAB_DEF = null;
 const cabSnap = () => { if (!CAB_DEF) try { CAB_DEF = clone(cabStates()); } catch (e) { console.error(e); } };
 const cabReset = () => { if (!CAB_DEF) return; const now = cabStates(); Object.entries(CAB_DEF).forEach(([k, def]) => { const s = now[k]; if (!s) return; Object.keys(s).forEach(x => delete s[x]); Object.assign(s, clone(def)); }); };
@@ -9296,7 +9297,8 @@ const legSpots = (w, d) => {                          // where the legs sit, fro
 const KITCHEN_OPTS = [
   { id: 'bases', name: 'All Bases', desc: 'Base units and drawer packs. Pick the width, door hand or drawer type.', icon: 'cube' },
   { id: 'walls', name: 'All Wall Units', desc: 'Wall units. Pick the width, door hand and options.', icon: 'layout' },
-  { id: 'larders', name: 'All Larders', desc: 'Tall larders and housings. Pick the width, height and door hand.', icon: 'cube' }
+  { id: 'larders', name: 'All Larders', desc: 'Tall larders and housings. Pick the width, height and door hand.', icon: 'cube' },
+  { id: 'panels', name: 'Panels', desc: 'End panels, plinths, fillers and cover panels. Pick the type, size and edging.', icon: 'panels' }
 ];
 const baseWidths = () => DB.items.filter(i => i.active !== false && /^HL\d+$/.test(i.code)).sort((a, b) => a.w - b.w);
 const baseShade = (hex, t) => {
@@ -12049,6 +12051,51 @@ function blDetails() {
 }
 const blRefresh = () => { if (UI.orderCat === 'blwalldetails') { const y = window.scrollY; render(); window.scrollTo(0, y); return; } const el = $('#bl'); if (el) el.outerHTML = blCard(); else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
 A.blMore = () => { UI.orderCat = 'blwalldetails'; render(); window.scrollTo(0, 0); };
+/* Kitchen > Panels (user, 21 Dec 2026): a loose 18mm panel in the cabinet colour, cut to size: base, wall or tall end panel, plinth, filler or cover panel.
+   Priced like a cabinet: the board by area at the colour's sheet price, the edging on the edged edges, labour (Labour hours per panel), overhead and markup. */
+const PNL_TYPES = [
+  { id: 'base', name: 'Base End Panel', short: 'Base end panel', pre: 'BEP', h: 900, w: 600, edge: 'all' },
+  { id: 'wall', name: 'Wall End Panel', short: 'Wall end panel', pre: 'WEP', h: 720, w: 330, edge: 'all' },
+  { id: 'tall', name: 'Tall End Panel', short: 'Tall end panel', pre: 'TEP', h: 2150, w: 600, edge: 'all' },
+  { id: 'plinth', name: 'Plinth', short: 'Plinth', pre: 'PLINTH', h: 150, w: 2750, edge: 'one' },
+  { id: 'filler', name: 'Filler', short: 'Filler', pre: 'FIL', h: 720, w: 100, edge: 'all' },
+  { id: 'cover', name: 'Cover Panel', short: 'Cover panel', pre: 'CP', h: 720, w: 600, edge: 'all' }
+];
+const PNL_EDGES = [['all', 'All 4 edges'], ['two', '2 long edges'], ['one', '1 long edge'], ['none', 'No edging']];
+const PNL_MAX_L = 2780, PNL_MAX_S = 2050, PNL_MIN = 50;                                  // a 2800 x 2070 sheet less 10 trim each side
+const PNL = { type: 'base', h: 900, w: 600, edge: 'all' };
+const pnlT = () => PNL_TYPES.find(t => t.id === PNL.type) || PNL_TYPES[0];
+const pnlClamp = () => { ['h', 'w'].forEach(k => { let x = Math.round(+PNL[k]); if (!isFinite(x)) x = pnlT()[k]; PNL[k] = Math.min(PNL_MAX_L, Math.max(PNL_MIN, x)); }); if (Math.min(PNL.h, PNL.w) > PNL_MAX_S) { if (PNL.h <= PNL.w) PNL.h = PNL_MAX_S; else PNL.w = PNL_MAX_S; } if (!PNL_EDGES.some(e => e[0] === PNL.edge)) PNL.edge = 'all'; };
+const pnlEdgeText = e => ({ all: 'edged all 4 edges', two: 'edged on the 2 long edges', one: 'edged on 1 long edge', none: 'no edging' })[e || PNL.edge] || '';
+const pnlCode = () => pnlT().pre + PNL.h + 'X' + PNL.w;
+function pnlArt() {
+  pnlClamp();
+  const W = 320, HH = 230, m = 36, s = Math.min((W - 2 * m) / PNL.w, (HH - 2 * m) / PNL.h), pw = Math.max(6, PNL.w * s), ph = Math.max(6, PNL.h * s), x = (W - pw) / 2, y = (HH - ph) / 2;
+  const col = ocHex(), ed = ocEdge(), eh = ed ? ed.hex : baseShade(col, -0.35), long = PNL.h >= PNL.w, ew = ocEdgeType() === '0.8mm' ? 2 : 3.5;
+  const sides = ({ all: ['t', 'r', 'b', 'l'], two: long ? ['l', 'r'] : ['t', 'b'], one: long ? ['r'] : ['t'], none: [] })[PNL.edge] || [];
+  const seg = { t: [x, y, x + pw, y], r: [x + pw, y, x + pw, y + ph], b: [x, y + ph, x + pw, y + ph], l: [x, y, x, y + ph] };
+  return `<svg viewBox="0 0 ${W} ${HH}" width="100%" height="100%" role="img" aria-label="${pnlT().name} ${PNL.h} x ${PNL.w} mm"><rect x="${x}" y="${y}" width="${pw}" height="${ph}" fill="${col}" stroke="${baseShade(col, -0.2)}" stroke-width="1"/>${sides.map(k => { const q = seg[k]; return `<line x1="${q[0]}" y1="${q[1]}" x2="${q[2]}" y2="${q[3]}" stroke="${eh}" stroke-width="${ew}" stroke-linecap="square"/>`; }).join('')}<text x="${W / 2}" y="${y - 10}" text-anchor="middle" font-size="12" fill="#666">${PNL.w}</text><text x="${x - 8}" y="${y + ph / 2}" text-anchor="end" dominant-baseline="middle" font-size="12" fill="#666">${PNL.h}</text></svg>`;
+}
+function pnlCard() {
+  pnlClamp();
+  const t = pnlT(), sel = on => on ? 'border-bottom:3px solid var(--ink)' : '';
+  const chip = (k, v) => `<span style="flex:1;text-align:center;padding:10px 4px;border-radius:6px;background:var(--surface-2,#2a2f2d);font-weight:700">${k} ${v}</span>`;
+  const num = (k, lbl) => `<label class="field" style="flex:1;min-width:0"><span class="lbl">${lbl} (mm)</span><input class="input" type="number" min="${PNL_MIN}" max="${PNL_MAX_L}" step="1" value="${PNL[k]}" data-chg="pnlDim" data-k="${k}"></label>`;
+  return `<article class="card card-pad stack" id="pnl" style="max-width:420px">
+    <div class="row" style="gap:8px">${chip('H', PNL.h)}${chip('W', PNL.w)}${chip('T', 18)}</div>
+    <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${pnlArt()}</div>
+    <div><h3 style="margin:0">${t.name}</h3><span class="mono">${pnlCode()}</span></div>
+    <div class="muted">Panel type:</div>${robeGrid(2, PNL_TYPES.map(x => robeBtn(sel, 'pnlType', 'v', x.id, x.short, x.id === PNL.type)).join(''))}
+    <div class="row" style="gap:8px">${num('h', 'Height')}${num('w', t.id === 'plinth' ? 'Length' : 'Width')}</div>
+    <div class="muted">Edging:</div>${robeGrid(2, PNL_EDGES.map(([v, tx]) => robeBtn(sel, 'pnlEdge', 'v', v, tx, PNL.edge === v)).join(''))}
+    <div class="muted" style="font-size:13px;line-height:1.5">18mm board in the cabinet colour, cut to size and supplied loose, ${pnlEdgeText()}${PNL.edge === 'none' ? '' : ' (' + ocEdgeType() + ' edging)'}. Largest size ${PNL_MAX_L} x ${PNL_MAX_S}.</div>
+    ${bkRow('panel')}
+  </article>`;
+}
+const pnlRefresh = () => { const el = $('#pnl'); if (el) el.outerHTML = pnlCard(); else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
+A.pnlType = t => { const x = PNL_TYPES.find(p => p.id === t.dataset.v); if (!x) return; Object.assign(PNL, { type: x.id, h: x.h, w: x.w, edge: x.edge }); pnlRefresh(); };
+A.pnlEdge = t => { PNL.edge = t.dataset.v; pnlRefresh(); };
+CH.pnlDim = t => { const v = Math.round(+t.value); if (isFinite(v)) PNL[t.dataset.k] = v; pnlClamp(); pnlRefresh(); };
 CH.blDepth = t => { let v = Math.round(+t.value); if (!isFinite(v)) v = BL.d; BL.d = v; blClamp(); blRefresh(); };
 /* Kitchen > All Wall Units: Dresser. A tall wall-hung unit with a full height door. The height is locked to 1065 (DS), 1210 (DM) or 1390 (DT),
    widths 300 to 1200, 300 or 330 deep, void 20 (editable). Code: prefix + width + number of doors + DR, then 33D for 330 deep
@@ -12730,6 +12777,8 @@ function bkLine(key) {
   } else if (key === 'brg') {
     brgClamp();
     l = { name: 'Bridging Unit', code: brgCode(), w: BRG.w, h: brgH(), d: BRG.d, v: BRG.v, opt: (brgGas() ? 'Gas stay lift up, 2 x gas stays, 2 x hinges' : 'HK lift up, 1 x HK Top lift-up fitting') + ', flap door ' + brgDoor().w + ' x ' + brgDoor().h + ' mm' + (brgHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 20)') };
+  } else if (key === 'panel') {
+    pnlClamp(); l = { name: pnlT().name, code: pnlCode(), w: PNL.w, h: PNL.h, d: 18, v: 0, opt: '18mm panel, ' + PNL.h + ' x ' + PNL.w + ' mm, ' + pnlEdgeText() + ', supplied loose' };
   } else if (key === 'blwall') {
     l = { name: 'Boiler Wall Housing', code: blCode(), w: blW(), h: blH(), d: BL.d, v: 0, opt: 'No back, supplied flat pack, ' + blFittings() + ', 2 x wall hangers, 2 x wall plates' + ', 2 x hinges supplied' + (BL.undrHinge ? '' : ', gable drilled for a ' + (BL.hinge === 'right' ? 'right' : 'left') + ' hinge door') };
   } else if (key === 'mwall') {
@@ -12777,7 +12826,7 @@ function bkLine(key) {
     l = { name: tp.name, code: dpCode(tp, s.w), w: s.w, d: s.d, v: s.v, opt: s.sys + ' drawers, ' + s.run + ' mm' + (s.sys === 'Legrabox' && (s.hd || LG_RUN[s.run] == null) ? ' 70 kg' : '') + ' runners' + (S ? ', heights ' + s.hts.map(hmm).join(' / ') + ' mm (top to bottom)' : '') + (s.inner ? ', internal front' + (S ? ' ' + hmm(s.inH) + ' mm' : '') : '') + (S && s.glass ? ', ' + (s.sys === 'Legrabox' ? s.gtype + ' glass sides on the C drawers' : 'glass sides on the D drawers') : '') + (s.ct && ctFor(s.w, s.sys, s.run) ? ', ' + ctText(ctFor(s.w, s.sys, s.run)) : '') + (tp.gola ? ', ' + dpGolaText(tp) : '') };
   }
   if (DRW_UNITS[key]) drwUSync(key);
-  { const st = ({ base: BASE, sink: SINK, dl: DL, bin: BIN, spo: SPO, bel: BEL, wine: WINE, crv: CRV, oven: OVEN, ff: FF, ohl: OHL, lc: LC, pan: PAN, spt: SPT, lpl: LPL, tlr: TLR, ldy: LDY, bro: BRO, dlw: DLW, dlr: DLR, mtm: MTM, corner: CORNER, lsh: LSH, robe: ROBE, dresser: DRS, mwall: MW, blwall: BL, brg: BRG, cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, awall: AW, wall: WALLS.w, wallg: WALLS.g })[key] || (key.slice(0, 3) === 'dp:' ? DPK[key.slice(3)] : null); l.spec = { k: key, s: JSON.parse(JSON.stringify(st || {})) }; const ee = ocEdge(); l.edgeType = ocEdgeType(); l.edgeColour = ee ? ee.name + ' · ' + ee.code : 'As cabinet colour'; }
+  { const st = ({ base: BASE, sink: SINK, dl: DL, bin: BIN, spo: SPO, bel: BEL, wine: WINE, crv: CRV, oven: OVEN, ff: FF, ohl: OHL, lc: LC, pan: PAN, spt: SPT, lpl: LPL, tlr: TLR, ldy: LDY, bro: BRO, dlw: DLW, dlr: DLR, mtm: MTM, corner: CORNER, lsh: LSH, robe: ROBE, dresser: DRS, mwall: MW, blwall: BL, panel: PNL, brg: BRG, cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, awall: AW, wall: WALLS.w, wallg: WALLS.g })[key] || (key.slice(0, 3) === 'dp:' ? DPK[key.slice(3)] : null); l.spec = { k: key, s: JSON.parse(JSON.stringify(st || {})) }; const ee = ocEdge(); l.edgeType = ocEdgeType(); l.edgeColour = ee ? ee.name + ' · ' + ee.code : 'As cabinet colour'; }
   if (GOLA_KEYS.includes(key) && (noState(key) || {}).gola) l.opt += ', Gola J profile cut-out ' + GOLA_CUT.d + ' x ' + GOLA_CUT.h + ' mm';
   if (grooveTopOn(key)) l.opt += ', ' + GROOVE_TOP_TXT;
   if (grooveOn(key)) l.opt += ', ' + GROOVE_BASE_TXT;
@@ -13255,7 +13304,8 @@ function poUnit0(u) {
     return r;
   }
   if (k === 'spo' && s.pull === false) return C({ top: 'rail', back: true, shelves: 0, doors: [[w - 4, H - 5]], legs: true });      // without the pull-out: a plain door cabinet, priced as the cabinet
-  if (k === 'spo') return sup(C({ top: 'rail', back: true, shelves: 0, doors: [[w - 4, H - 5]], hingesPerDoor: 0, legs: true }), 'spo', 'Slim pull-out set');
+  if (k === 'spo') { const r = C({ top: 'rail', back: true, shelves: 0, doors: [[w - 4, H - 5]], hingesPerDoor: 0, legs: true }), cc = costCfg(), big = w >= 300;   /* Proline Anthracite full extension soft-close pull-out (user, 21 Dec 2026): 150 = I560-010, 300 = I561-001; an MTM width takes the 300 set from 300 up */
+    r.binSet = big ? { name: 'Proline Anthracite 300mm Base Unit Pull-Out Full Ext S/C, I561-001', p: cc.spo300 } : { name: 'Proline Anthracite 150mm Full Ext. S/C Base Pull-Out, I560-010', p: cc.spo150 }; return r; }
   if (k === 'bel') { const pair = w > 600 || s.doors === 'double'; return C({ top: 'full', back: true, shelves: 1, doors: doorSet(w, H, pair), posts: pair ? 2 : 0, postLen: H - 2 * T, legs: true }); }
   if (k === 'crv' && s.shape === 'angle') {                                                             // angle end base: LH and RH gables of their own depth, angled top / base / shelf, full back, open or an angled door
     const dl = s.dl || 560, dr = s.dr || 300, D = Math.max(dl, dr), fr = Math.round(Math.hypot(w, dr - dl)), IW = w - 2 * T, hinged = s.door === 'hinged';
@@ -13443,6 +13493,8 @@ function poUnit0(u) {
     const r = wallBase({ shelves: 0, fixed: 1, backH: H - 3 * T - open, doors: kind === 'door' ? [[w - 4, frontH]] : [], extra: kind === 'door' ? [] : [{ name: kind === 'filler' ? 'Filler panel' : 'Top hung door', l: frontH, w: w - 4, q: 1, ef: 2 * (w - 4 + frontH), er: 0 }] });
     if (kind === 'tophung') { r.f.gas = 2; r.f.hinges += 2; } return r;
   }
+  if (k === 'panel') { const r = poCarcase({ w: 0, h: 0, d: 0, v: 0, fe, bottom: false }), L = Math.max(H, w), S = Math.min(H, w), e = ({ all: 2 * (L + S), two: 2 * L, one: L, none: 0 })[s.edge] || 0, tp = PNL_TYPES.find(x => x.id === s.type) || PNL_TYPES[0];   /* Panels (user, 21 Dec 2026): one 18mm piece, the edged edges take the chosen edging */
+    r.parts.push({ name: tp.name + ' (' + pnlEdgeText(s.edge) + ')', l: poR(L), w: poR(S), q: 1, ef: e, er: 0 }); return r; }
   if (k === 'blwall') { const r = C({ top: 'full', back: false, v: 0, hang: true, shelves: 0 }); r.f.mp = 8; r.f.wd = 8; r.f.hinges = 2; return r; }
   if (k === 'brg') {
     const r = wallBase({ shelves: 0, extra: [{ name: 'Flap door', l: H - 5, w: w - 4, q: 1, ef: 2 * (w - 4 + H - 5), er: 0 }] });
@@ -13507,12 +13559,12 @@ function poBuild(order) {
    board (by area, with waste) + edging (by metre) + hardware + labour, then overhead, then markup, then the MTM surcharge on made to measure.
    Doors and fronts are counted as board and edging too. Prices are typed in under Admin > Pricing and saved in the settings. */
 const COST_META = [
-  ['General', [['labourRate', 'Labour rate (£ per hour)', 12.71], ['labourHours', 'Labour hours per cabinet', 2], ['overhead', 'Overhead (% on materials and labour)', 5], ['markup', 'Markup (% on the cost)', 54], ['mtmSur', 'MTM surcharge (% on the price, 0 = none)', 0], ['waste', 'Board and edging waste (%)', 10], ['sheetL', 'Board sheet length (mm)', 2800], ['sheetW', 'Board sheet width (mm)', 2070], ['doorsOn', 'Include doors and fronts in the price (1 = yes, 0 = cabinets only)', 0]]],
+  ['General', [['labourRate', 'Labour rate (£ per hour)', 12.71], ['labourHours', 'Labour hours per cabinet', 2], ['labourPanel', 'Labour hours per panel (Panels: end panels, plinths, fillers, cover panels)', 0.25], ['overhead', 'Overhead (% on materials and labour)', 5], ['markup', 'Markup (% on the cost)', 54], ['mtmSur', 'MTM surcharge (% on the price, 0 = none)', 0], ['waste', 'Board and edging waste (%)', 10], ['sheetL', 'Board sheet length (mm)', 2800], ['sheetW', 'Board sheet width (mm)', 2070], ['doorsOn', 'Include doors and fronts in the price (1 = yes, 0 = cabinets only)', 0]]],
   ['Board and edging', [['board1', 'MFC sheet price used only if a colour has no price on the board sheet (£)', 48.10], ['board2', 'Spare MFC sheet price (not used now, £)', 64.00], ['edge1', '2mm edging per metre, standard (£)', 0.31], ['edge2', '2mm edging per metre, dearer colours (£)', 0.40], ['edge08_1', '0.8mm edging per metre, standard (£)', 0.31], ['edge08_2', '0.8mm edging per metre, dearer colours (£)', 0.40], ['dboard', 'Drawer bottom and back board, 16mm pre-edged sheet (£)', 33.60], ['dboardL', 'Drawer board sheet length (mm)', 2650], ['dboardW', 'Drawer board sheet width (mm)', 650]]],
-  ['Hardware', [['legTop', 'Leg top section 637.81.302 (each)', 0.20], ['legFoot', 'Leg 150mm foot shaft 637.81.375 (each)', 0.38], ['clip', 'Plinth clip 637.81.340 (each)', 0.02], ['peg', 'Shelf support 2-pin F0022546 (each)', 0.05], ['dowel100', 'Wooden dowel 8 x 35mm J66-417 (per box of 100)', 0.72], ['cam', '18mm cam J601-509 (each)', 0.03], ['mpin', '34mm metal pin J601-517 (each)', 0.04], ['hanger', 'Traser cabinet hanger I41-0400 (per pair)', 1.72], ['plate', 'Wall plate I40-184 (each)', 0.08], ['hinge', '107 degree hinge 75BB1550 (each)', 1.63], ['hingePlate', 'Hinge mounting plate 174H7100E (each)', 0.57], ['blindHinge', '9 x 9 blind corner hinge SYH060 (each)', 0.81], ['hinge155', 'Blum 155 CLIP top BLUMOTION hinge 71B7550, diagonal larder (each)', 4.53], ['hk', 'Blum AVENTOS HK top lift mechanism 22K2700, PF 1730-5200 (each set)', 36.79], ['hinge95', 'Blum 95 CLIP top BLUMOTION +45 angled hinge 79B9458, walk-in larder only (each)', 3.44], ['labourDlw', 'Labour hours, Diagonal Walk-in Larder (wine rack made separately)', 3.5], ['labourCrv', 'Labour hours, Curved End Base', 3.5], ['labourAw', 'Labour hours, Angle Wall Unit', 3.5], ['curvSur', 'Curved surcharge %, Curved End Base and Curved Wall Unit', 5], ['euroScrew', 'Euro screw for the runners (each)', 0.01], ['euroPerRunner', 'Euro screws per runner (a drawer has 2 runners)', 4], ['glassM2', 'Glass shelf (per square metre)', 100.50], ['glassPeg', 'Glass shelf peg 282.24.730 (each; 15.00 per 100)', 0.15], ['cap', 'Wall cover cap (each)', 0.40], ['gas', 'Gas stay, lift-up door (each)', 0.85], ['gasDrop', 'Drop down gas stay 365.65.700 (each)', 22.89], ['hingeAppl', 'Appliance hinge with plate (each)', 2.10]]],
+  ['Hardware', [['legTop', 'Leg top section 637.81.302 (each)', 0.20], ['legFoot', 'Leg 150mm foot shaft 637.81.375 (each)', 0.38], ['clip', 'Plinth clip 637.81.340 (each)', 0.02], ['peg', 'Shelf support 2-pin F0022546 (each)', 0.05], ['dowel100', 'Wooden dowel 8 x 35mm J66-417 (per box of 100)', 0.72], ['cam', '18mm cam J601-509 (each)', 0.03], ['mpin', '34mm metal pin J601-517 (each)', 0.04], ['hanger', 'Traser cabinet hanger I41-0400 (per pair)', 1.72], ['plate', 'Wall plate I40-184 (each)', 0.08], ['hinge', '107 degree hinge 75BB1550 (each)', 1.63], ['hingePlate', 'Hinge mounting plate 174H7100E (each)', 0.57], ['blindHinge', '9 x 9 blind corner hinge SYH060 (each)', 0.81], ['hinge155', 'Blum 155 CLIP top BLUMOTION hinge 71B7550, diagonal larder (each)', 4.53], ['hk', 'Blum AVENTOS HK top lift mechanism 22K2700, PF 1730-5200 (each set)', 36.79], ['hinge95', 'Blum 95 CLIP top BLUMOTION +45 angled hinge 79B9458, walk-in larder only (each)', 3.44], ['labourDlw', 'Labour hours, Diagonal Walk-in Larder (wine rack made separately)', 3.5], ['labourCrv', 'Labour hours, Curved End Base', 3.5], ['labourAw', 'Labour hours, Angle Wall Unit', 3.5], ['curvSur', 'Curved surcharge %, Curved End Base and Curved Wall Unit', 5], ['euroScrew', 'Euro screw for the runners (each)', 0.01], ['euroPerRunner', 'Euro screws per runner (a drawer has 2 runners)', 4], ['glassM2', 'Glass shelf (per square metre)', 100.50], ['glassPeg', 'Glass shelf peg 282.24.730 (each; 15.00 per 100)', 0.15], ['spo150', 'Slim pull-out set 150: Proline Anthracite 150mm Full Ext. S/C Base Pull-Out, I560-010 (each)', 50.85], ['spo300', 'Slim pull-out set 300: Proline Anthracite 300mm Base Unit Pull-Out Full Ext S/C, I561-001 (each)', 88.63], ['cap', 'Wall cover cap (each)', 0.40], ['gas', 'Gas stay, lift-up door (each)', 0.85], ['gasDrop', 'Drop down gas stay 365.65.700 (each)', 22.89], ['hingeAppl', 'Appliance hinge with plate (each)', 2.10]]],
   ['Still to be priced (blank = not priced)', [['runAntaro', 'Antaro runners and sides, per drawer', 0], ['runLegrabox', 'Legrabox runners and sides, per drawer', 0], ['runMerivo', 'Merivo runners and sides, per drawer', 0], ['runMFC', 'MFC drawer runners: Blum MOVENTO for wooden drawers, side mount, 40 kg, with locking devices and depth adjusters, 760H4500S.2 (per pair)', 28.69]]]
 ];
-const COST_NEWLY = ['glassPeg', 'cap', 'gas', 'gasDrop', 'hingeAppl', 'runMFC'];   /* priced 18 Dec 2026: an old saved 0 (not priced) gives way to these defaults */
+const COST_NEWLY = ['glassPeg', 'cap', 'gas', 'gasDrop', 'hingeAppl', 'runMFC', 'spo150', 'spo300'];   /* priced 18 Dec 2026: an old saved 0 (not priced) gives way to these defaults */
 const costCfg = () => { const c = {}, s = DB.settings.cost || {}; COST_META.forEach(([, l]) => l.forEach(([k, , d]) => { c[k] = s[k] != null && s[k] !== '' && isFinite(+s[k]) && !(+s[k] === 0 && COST_NEWLY.includes(k)) ? +s[k] : d; })); return c; };
 const COST_BLIND = ['lc', 'corner', 'cwall'];
 function costUnit(l) {
@@ -13557,7 +13609,7 @@ function costUnit(l) {
   if (f.glassPegs) { add('Glass shelf pegs', f.glassPegs, c.glassPeg); if (!c.glassPeg) miss.push('Glass shelf pegs not priced yet'); }
   const hwTotal = hw.reduce((a, x) => a + x[2], 0);
   hw.forEach(x => lines.push([x[0], 'x ' + x[1], x[2]]));
-  const lh = k === 'dlw' ? c.labourDlw : k === 'crv' ? (c.labourCrv > 0 ? c.labourCrv : 3.5) : k === 'awall' ? (c.labourAw > 0 ? c.labourAw : 3.5) : c.labourHours;                                             // the walk-in larder takes longer: its wine rack is made separately
+  const lh = k === 'panel' ? c.labourPanel : k === 'dlw' ? c.labourDlw : k === 'crv' ? (c.labourCrv > 0 ? c.labourCrv : 3.5) : k === 'awall' ? (c.labourAw > 0 ? c.labourAw : 3.5) : c.labourHours;                                             // the walk-in larder takes longer: its wine rack is made separately
   const labour = c.labourRate * lh; lines.push(['Labour', lh + ' h at ' + GBP(c.labourRate), labour]);
   const sub = board + edge + hwTotal + labour, overhead = sub * c.overhead / 100, cost = sub + overhead;
   lines.push(['Overhead', c.overhead + '%', overhead]);
@@ -14233,6 +14285,10 @@ function cOrders() {
   <div style="margin-bottom:16px">${ocSelect()}</div>
   ${catFilterBar('larder')}
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start">${catFilterCards('larder')}</div>`;
+  if (UI.orderCat === 'panels') return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Kitchen</button>
+  <div class="page-head"><div><h1>Panels</h1><p>End panels, plinths, fillers and cover panels, cut to size in the cabinet colour.</p></div></div>
+  <div style="margin-bottom:16px">${ocSelect()}</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start">${pnlCard()}</div>`;
   if (UI.orderCat === 'kitchen') return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Cabinets</button>
   <div class="page-head"><div><h1>Kitchen</h1><p>Choose a type of cabinet.</p></div></div>
   <div style="margin-bottom:16px">${ocSelect()}</div>
@@ -14249,7 +14305,7 @@ A.orderType = t => {
   if (o.id === 'cabinets') { UI.orderCat = 'cabinets'; render(); window.scrollTo(0, 0); return; }
   toast(o.name + ' ordering is coming soon');
 };
-A.orderBack = () => { UI.orderCat = ({ drawerdetails: 'bases', basedetails: 'bases', bases: 'kitchen', kitchen: 'cabinets', walls: 'kitchen', larders: 'kitchen', ffdetails: 'larders', ohldetails: 'larders', lcdetails: 'larders', pandetails: 'larders', sptdetails: 'larders', lpldetails: 'larders', tlrdetails: 'larders', ldydetails: 'larders', brodetails: 'larders', dlwdetails: 'larders', dlrdetails: 'larders',walldetails: 'walls', cwalldetails: 'walls', lwalldetails: 'walls', dwalldetails: 'walls', wwinedetails: 'walls', awalldetails: 'walls', mwalldetails: 'walls', blwalldetails: 'walls', brgdetails: 'walls', drsdetails: 'walls', sinkdetails: 'bases', dldetails: 'bases', bindetails: 'bases', spodetails: 'bases', beldetails: 'bases', winedetails: 'bases', crvdetails: 'bases', mtmdetails: 'bases', cornerdetails: 'bases', ovendetails: 'bases', lshdetails: 'bases', robedetails: 'robes', robes: 'bedroom', bedroom: 'cabinets' })[UI.orderCat] || null; render(); window.scrollTo(0, 0); };
+A.orderBack = () => { UI.orderCat = ({ drawerdetails: 'bases', basedetails: 'bases', bases: 'kitchen', kitchen: 'cabinets', walls: 'kitchen', larders: 'kitchen', panels: 'kitchen', ffdetails: 'larders', ohldetails: 'larders', lcdetails: 'larders', pandetails: 'larders', sptdetails: 'larders', lpldetails: 'larders', tlrdetails: 'larders', ldydetails: 'larders', brodetails: 'larders', dlwdetails: 'larders', dlrdetails: 'larders',walldetails: 'walls', cwalldetails: 'walls', lwalldetails: 'walls', dwalldetails: 'walls', wwinedetails: 'walls', awalldetails: 'walls', mwalldetails: 'walls', blwalldetails: 'walls', brgdetails: 'walls', drsdetails: 'walls', sinkdetails: 'bases', dldetails: 'bases', bindetails: 'bases', spodetails: 'bases', beldetails: 'bases', winedetails: 'bases', crvdetails: 'bases', mtmdetails: 'bases', cornerdetails: 'bases', ovendetails: 'bases', lshdetails: 'bases', robedetails: 'robes', robes: 'bedroom', bedroom: 'cabinets' })[UI.orderCat] || null; render(); window.scrollTo(0, 0); };
 A.kitchenOpt = t => { UI.orderCat = t.dataset.id; render(); window.scrollTo(0, 0); };
 const baseRefresh = () => { const el = $('#bc'); if (el) el.outerHTML = baseCard(); else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
 const dpRefresh = id => { const el = $('#dp-' + id); if (el) el.outerHTML = dpCard(id); else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
@@ -16240,7 +16296,7 @@ function newOrderInventory() {
 let NO_ITEMS = null;
 function noItems() { if (!NO_ITEMS) { try { NO_ITEMS = newOrderInventory().items; } catch (e) { NO_ITEMS = null; return []; } } return NO_ITEMS; }
 const noItem = id => noItems().find(i => i.id === id) || null;
-function noState(k) { return ({ base: BASE, sink: SINK, dl: DL, bin: BIN, spo: SPO, bel: BEL, wine: WINE, crv: CRV, oven: OVEN, ff: FF, ohl: OHL, lc: LC, pan: PAN, spt: SPT, lpl: LPL, tlr: TLR, ldy: LDY, bro: BRO, dlw: DLW, dlr: DLR, mtm: MTM, corner: CORNER, lsh: LSH, robe: ROBE, dresser: DRS, mwall: MW, blwall: BL, brg: BRG, cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, awall: AW, wall: WALLS.w, wallg: WALLS.g })[k] || (k && k.slice(0, 3) === 'dp:' ? DPK[k.slice(3)] : null); }
+function noState(k) { return ({ base: BASE, sink: SINK, dl: DL, bin: BIN, spo: SPO, bel: BEL, wine: WINE, crv: CRV, oven: OVEN, ff: FF, ohl: OHL, lc: LC, pan: PAN, spt: SPT, lpl: LPL, tlr: TLR, ldy: LDY, bro: BRO, dlw: DLW, dlr: DLR, mtm: MTM, corner: CORNER, lsh: LSH, robe: ROBE, dresser: DRS, mwall: MW, blwall: BL, panel: PNL, brg: BRG, cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, awall: AW, wall: WALLS.w, wallg: WALLS.g })[k] || (k && k.slice(0, 3) === 'dp:' ? DPK[k.slice(3)] : null); }
 /* the basket line for a planner unit: the row's settings, then the unit's own width, depth and hinge (a width or depth off the standard makes it MTM) */
 function noLine(it, u) {
   if (!it || !it.no) return null;
