@@ -13868,9 +13868,9 @@ const robeArt = (w, extra) => {
   const y0 = robeBaseH(), z = robeChestZone(), T = 18, n = robeShelfN(), sh = robeShelfRobe();
   const fs = robePair() ? ['l', 'r'] : [ROBE.hinge === 'right' && !mir ? 'r' : 'l'];          // the chest filler sits on the hinge side
   const o = { robe: !sh, clothes: !sh, fullTop: true, noRail: true, noPost: true, pair: robePair() };
-  if (robeDouble()) o.shelfAt = [y0 + robeH() - T - 300, y0 + Math.round(robeH() / 2)];
+  if (robeDouble()) o.shelfAt = [y0 + robeH() - T - 300, y0 + T + Math.round((robeH() - 3 * T - 300) / 2)];   /* double: the middle shelf splits the space under the top shelf equally; no bottom shelf */
   if (sh) Object.assign(o, { shelfN: n }, ROBE.chest ? { shelfFrom: y0 + z + T } : {});
-  else if (!ROBE.chest && n > 1) o.lowShelves = Array.from({ length: n - 1 }, (_, i) => y0 + T + 320 * (i + 1));
+  else if (!ROBE.chest && !robeDouble() && n > 1) o.lowShelves = Array.from({ length: n - 1 }, (_, i) => y0 + T + 320 * (i + 1));
   if (ROBE.chest) Object.assign(o, { fixedShelfAt: y0 + z + T, fillers: { w: ROBE_CH.fill, h: z, sides: fs }, drawers: { fronts: robeFronts(), open: [170, 0, 0], h: z - 4, bottom: true, insL: fs.includes('l') ? ROBE_CH.fill : 0, insR: fs.includes('r') ? ROBE_CH.fill : 0, scallop: ROBE.front !== 'slab' } });
   if (ROBE.grooveG && ROBE.grooveG !== 'none') o.gableGroove = ROBE.grooveG === 'both' ? ['l', 'r'] : [(ROBE.grooveG === 'left') !== mir ? 'l' : 'r'];
   if (ROBE.grooveTop) o.topGroove = true;
