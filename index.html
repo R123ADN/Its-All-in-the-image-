@@ -12828,7 +12828,7 @@ function bkLine(key) {
     l = { name: 'Single Sink Base Unit', code: sinkCode(SINK.w), w: SINK.w, d: SINK.d, v: SINK.v, opt: (SINK.w <= 600 ? hingeText(SINK.hinge, SINK.w) : 'Pair of doors') + ', ' + (SINK.rail === 'solid' ? 'solid top (full top panel)' : SINK.rail + ' front top rail') + (SINK.liner ? ', sink liner' : '') + (SINK.backOff ? ', removable back' : '') + (SINK.gola ? ', Gola J profile cut-out ' + GOLA_CUT.d + ' x ' + GOLA_CUT.h + ' mm' : '') };
   } else if (key === 'robe') {
     const it = robeWidths().find(i => i.w === ROBE.w) || robeWidths()[0]; if (!it) return;
-    l = { name: 'Single Hanging Robe', code: robeCodeNow(it), w: ROBE.mtm ? ROBE.w : +it.w, h: robeH(), d: ROBE.d, v: ROBE.v, opt: (ROBE.mtm ? 'MTM robe (made to measure), ' + ROBE.w + ' wide x ' + robeH() + ' high, ' : '') + 'Full top, ' + robeDoorText() + ', ' + robeInsideText() + ', ' + robeBaseText() };
+    l = { name: 'Single Hanging Robe', code: robeCodeNow(it), w: ROBE.mtm ? ROBE.w : +it.w, h: robeH(), d: ROBE.d, v: ROBE.v, opt: (ROBE.mtm ? 'MTM robe (made to measure), ' + ROBE.w + ' wide x ' + robeH() + ' high, ' : '') + 'Full top, ' + robeDoorText() + ', ' + robeInsideText() + ', ' + robeBaseText() + ', supplied flat pack' };   /* wardrobes always go flat pack (project rule, user 21 Dec 2026) */
   } else {
     const id = key.slice(3), tp = dpType(id), s = DPK[id]; if (!tp) return; dpSync(tp, s);
     const S = drwS(s.sys), hmm = h => h + ' ' + S.h[h].mm;
@@ -13818,7 +13818,8 @@ function robeDoorPick(sel) {
     + `<div class="muted">Shelves${robeDiv() ? ' (each side)' : ''}:</div>${robeGrid(6, [1, 2, 3, 4, 5, 6].map(n => b('robeShelves', n, String(n), robeShelves() === n)).join(''))}
     <div class="muted" style="font-size:12.5px">${esc(robeInsideText())}.</div>`;
 }
-const BEDROOM_OPTS = [{ id: 'robes', name: 'Single Hanging Robe', desc: 'Hanging rail and top shelf. Pick the width from 300 to 1200.', icon: 'cube' }];
+const BEDROOM_OPTS = [{ id: 'robes', name: 'Wardrobes',   /* user, 21 Dec 2026: the Bedroom tile just says Wardrobes */
+  desc: 'Hanging rail and top shelf. Pick the width from 300 to 1200.', icon: 'cube' }];
 const robeWidths = () => DB.items.filter(i => i.active !== false && /^(SR|DR)\d+B$/.test(i.code) && i.w >= 300 && i.w <= 1200).sort((a, b) => a.w - b.w);
 function robeCard() {
   const list = robeWidths(), it = list.find(i => i.w === ROBE.w) || list[0];
@@ -13837,6 +13838,7 @@ function robeCard() {
     ${robeBasePick(sel)}
     ${robeMtmBlock()}
     <div class="row" style="gap:10px">${num('d', 'Depth (mm)', ROBE.d)}${num('v', 'Void (mm)', ROBE.v)}</div>
+    <div class="muted" style="font-size:13px;line-height:1.5">Supplied <b>flat pack</b>.</div>
     ${bkRow('robe')}
   </article>`;
 }
@@ -13852,7 +13854,7 @@ function robeDetails() {
     <div class="stack">
       ${panel(robeArt(w, { doors: false }), 460)}
       <h3 style="margin:8px 0 0;letter-spacing:.08em">SPECIFICATION</h3>
-      <div>${row('Cabinet code', esc(robeCodeNow(it)))}${row('Width', w + ' mm')}${row('Height (overall)', (robeH() + robeBaseH()) + ' mm')}${row('Height (cabinet)', robeH() + ' mm')}${row('Depth', d + ' mm')}${row('Void', ROBE.v + ' mm')}${row('Base', robeBaseText())}</div>
+      <div>${row('Cabinet code', esc(robeCodeNow(it)))}${row('Width', w + ' mm')}${row('Height (overall)', (robeH() + robeBaseH()) + ' mm')}${row('Height (cabinet)', robeH() + ' mm')}${row('Depth', d + ' mm')}${row('Void', ROBE.v + ' mm')}${row('Base', robeBaseText())}${row('Supplied', 'Flat pack')}</div>
     </div>
     <div class="stack">
       <h1 style="margin:0">${w}MM SINGLE HANGING ROBE</h1>
@@ -13861,7 +13863,7 @@ function robeDetails() {
       <div class="muted">Available widths:</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px">${list.map(x => `<button class="btn btn-secondary btn-sm" style="${x.w === w ? 'border-bottom:3px solid var(--ink)' : ''}" data-act="robeW" data-w="${x.w}">${x.w}</button>`).join('')}</div>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
-      <div>${row('CABINET', 'Code: ' + esc(robeCodeNow(it)))}${row('TOP', 'Full top panel')}${row('INSIDE', robeInsideText())}${row('DOORS', robeDoorText())}${row(ROBE.base === 'plinth' ? 'PLINTH' : 'LEGS', ROBE.base === 'plinth' ? robeBaseText() : 'Quantity: ' + legQty(w) + ' x ' + robeBaseH() + ' mm legs')}${row('CABINET COMPONENT', robeDiv() ? '1 x full-height divider (18 mm)' : 'None (no centre posts)')}</div>
+      <div>${row('CABINET', 'Code: ' + esc(robeCodeNow(it)))}${row('SUPPLIED', 'Flat pack')}${row('TOP', 'Full top panel')}${row('INSIDE', robeInsideText())}${row('DOORS', robeDoorText())}${row(ROBE.base === 'plinth' ? 'PLINTH' : 'LEGS', ROBE.base === 'plinth' ? robeBaseText() : 'Quantity: ' + legQty(w) + ' x ' + robeBaseH() + ' mm legs')}${row('CABINET COMPONENT', robeDiv() ? '1 x full-height divider (18 mm)' : 'None (no centre posts)')}</div>
       ${robeDoorPick(on => on ? 'border-bottom:3px solid var(--ink)' : '')}
       ${robeBasePick(on => on ? 'border-bottom:3px solid var(--ink)' : '')}
       ${robeMtmBlock()}
@@ -14280,7 +14282,7 @@ function cOrders() {
   if (UI.orderCat === 'brgdetails') return brgDetails();
   if (UI.orderCat === 'drsdetails') return drsDetails();
   if (UI.orderCat === 'robes') return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Bedroom</button>
-  <div class="page-head"><div><h1>Hanging Robes</h1><p>Choose a width from 300 to 1200, then the door hand.</p></div></div>
+  <div class="page-head"><div><h1>Wardrobes</h1><p>Choose a width from 300 to 1200, then the door hand.</p></div></div>
   <div style="margin-bottom:16px">${ocSelect()}</div>
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start">${robeCard()}</div>`;
   if (UI.orderCat === 'bedroom') return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Cabinets</button>
