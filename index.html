@@ -12837,6 +12837,7 @@ function bkLine(key) {
     l = { name: 'Single Sink Base Unit', code: sinkCode(SINK.w), w: SINK.w, d: SINK.d, v: SINK.v, opt: (SINK.w <= 600 ? hingeText(SINK.hinge, SINK.w) : 'Pair of doors') + ', ' + (SINK.rail === 'solid' ? 'solid top (full top panel)' : SINK.rail + ' front top rail') + (SINK.liner ? ', sink liner' : '') + (SINK.backOff ? ', removable back' : '') + (SINK.gola ? ', Gola J profile cut-out ' + GOLA_CUT.d + ' x ' + GOLA_CUT.h + ' mm' : '') };
   } else if (key === 'robe') {
     const it = robeWidths().find(i => i.w === ROBE.w) || robeWidths()[0]; if (!it) return;
+    if (!ROBE_CHEST_ON) ROBE.chest = false;
     l = { name: robeName(), code: robeCodeNow(it), w: ROBE.mtm ? ROBE.w : +it.w, h: robeH(), d: ROBE.d, v: ROBE.v, chest: ROBE.chest ? { name: 'Internal Java (DTC) chest', opt: 'Internal chest: ' + robeChestTxt() } : null, opt: (ROBE.mtm ? 'MTM robe (made to measure), ' + ROBE.w + ' wide x ' + robeH() + ' high, ' : '') + 'Full top, ' + robeDoorText() + ', ' + robeInsideText() + (ROBE.chest ? ' (see the next line)' : '') + (robeGrooveTxt() ? ', ' + robeGrooveTxt() : '') + ', 30 x MP, 12 x WD, ' + robeBaseText() + ', supplied flat pack' };   /* wardrobe project rules (user, 21 Dec 2026); always flat pack */
   } else {
     const id = key.slice(3), tp = dpType(id), s = DPK[id]; if (!tp) return; dpSync(tp, s);
@@ -13445,7 +13446,7 @@ function poUnit0(u) {
     /* Wardrobe project rules (user, 21 Dec 2026): full top; shelves 70 back from the front; hanging robe = top shelf + rail (width - 36) + 0 to 2 bottom shelves;
        shelf robe = 5 shelves (3 above a chest); optional full depth shelf (depth - void - 18.2); optional Java (DTC) chest with a fixed full depth top and 32mm
        fillers; 30 MP, 12 WD, 4 hinges a door; legs 4 / 5 / 7 with stumps, or a fix plinth (gables to the floor) on 4 bedroom legs. */
-    const pl = s.base === 'plinth', ph = s.plinthH || 150, shelfR = s.type === 'shelf', chest = !!s.chest;
+    const pl = s.base === 'plinth', floor = pl && s.floor !== false, ph = s.plinthH || 150, shelfR = s.type === 'shelf', chest = !!s.chest;
     const pair = w > 600 || (w === 600 && s.doors === 'pair'), nd = pair ? 2 : 1, ns = robeShelfN(s), Dp = d - v - T - fe, inner = w - 2 * T;
     const extra = [];
     if (s.fullShelf) extra.push({ name: 'Shelf (extra, full depth)', l: inner - 1, w: poR(d - v - T), q: 1, ef: inner - 1, er: inner - 1 });
@@ -13454,9 +13455,9 @@ function poUnit0(u) {
       extra.push({ name: 'Internal chest top (fixed, full depth)', l: inner, w: Dp, q: 1, ef: inner, er: inner }, { name: 'Internal chest filler (32mm)', l: zh, w: ROBE_CH.fill, q: nf, ef: zh, er: 0 },
         ...robeFronts(s).map(fh => ({ name: 'Internal chest drawer front (' + (s.front === 'slab' ? 'slab' : 'scalloped') + ')', l: fh, w: fw, q: 1 })));
     }
-    if (pl) extra.push({ name: 'Fix plinth (2 pieces, face and back, between the gables)', l: inner, w: ph, q: 2, ef: inner, er: 0 });
+    if (pl) extra.push(floor ? { name: 'Fix plinth (2 pieces, face and back, between the gables)', l: inner, w: ph, q: 2, ef: inner, er: 0 } : { name: 'Fix plinth (face, full width, cabinet on the plinth)', l: w, w: ph, q: 1, ef: w, er: 0 });
     const r = C({ top: 'full', back: true, shelves: ns, setback: 70, doors: doorSet(w, H, pair), hingesPerDoor: 4, legs: !pl, extra });
-    if (pl) { const g = r.parts.find(p => p.name === 'Gable'); if (g) { g.l = poR(H + ph); g.ef = g.l; g.er = g.l + 2 * g.w; g.name = 'Gable (to the floor)'; } r.f.legs = 0; r.f.clips = 0; r.f.bedLegs = 4; }
+    if (pl) { const g = floor && r.parts.find(p => p.name === 'Gable'); if (g) { g.l = poR(H + ph); g.ef = g.l; g.er = g.l + 2 * g.w; g.name = 'Gable (to the floor)'; } r.f.legs = 0; r.f.clips = 0; r.f.bedLegs = 4; }
     else { r.f.legs = robeLegN(w); r.f.clips = w <= 600 ? 2 : clipQty(w); }
     r.f.mp = 30; r.f.wd = 12;
     if (s.fullShelf) r.f.pegs += 4;
@@ -13807,15 +13808,16 @@ const ROBE = { w: 600, hinge: 'left', d: 570, v: 15, mtm: false, h: 2150, doors:
    SR2-900 (1 = one full height door, 2 = a pair). No split doors. Shelves sit 70 back from the front; an extra full depth shelf is depth - void - 18.2.
    Internal chest: 3 Java (DTC) drawers, slab or scalloped fronts, a fixed full depth top, 32mm fillers to clear the hinges (1 on the hinge side, 2 on a pair).
    LED grooves 80 from the front (down the gables, inside the top). 30 MP and 12 WD. 4 hinges a door. Legs 4 / 5 / 7 with stumps, or a fix plinth on 4 bedroom legs. */
-const ROBE_CH = { dr: 160, n: 3, fill: 32 };                                                   // chest fronts of 160, as the pantry chest
+const ROBE_CH = { dr: 160, n: 3, fill: 32 };
+const ROBE_CHEST_ON = false;                                                                  /* user, 21 Dec 2026: no internal chest on this robe; a separate robe with a chest will be added */                                                   // chest fronts of 160, as the pantry chest
 const robeFronts = s => (s || ROBE).chestType === '2p1' ? [160, 283, 283] : [160, 160, 160];   /* 160 fronts on 88 Java drawers, 283 fronts on 172 (pan) drawers */
 const robeChestZone = s => robeFronts(s).reduce((a, b) => a + b, 0) + 2 * 3 + 4;
 const robeShelfRobe = s => (s || ROBE).type === 'shelf';
 const robeName = s => robeShelfRobe(s) ? 'Shelf Robe' : 'Single Hanging Robe';
 const robeBaseH = () => ROBE.base === 'plinth' ? (ROBE.plinthH || 150) : ROBE.base === 'legs100' ? 100 : 150;
 const robeLegN = w => w <= 600 ? 4 : w <= 1000 ? 5 : 7;
-const robeBaseText = () => ROBE.base === 'plinth' ? 'fix plinth ' + robeBaseH() + ' mm front and back, between the gables, gables to the floor, 4 x bedroom legs' : robeBaseH() + ' mm legs (' + robeLegN(ROBE.w) + ' x legs and ' + robeLegN(ROBE.w) + ' x stumps)';
-const robeBaseArt = () => ROBE.base === 'plinth' ? { plinth: { h: robeBaseH(), floor: true } } : { legH: robeBaseH() };
+const robeBaseText = () => ROBE.base === 'plinth' ? (ROBE.floor !== false ? 'fix plinth ' + robeBaseH() + ' mm front and back, between the gables, gables to the floor, 4 x bedroom legs' : 'fix plinth ' + robeBaseH() + ' mm at the front, full width, cabinet standing on the plinth, 4 x bedroom legs') : robeBaseH() + ' mm legs (' + robeLegN(ROBE.w) + ' x legs and ' + robeLegN(ROBE.w) + ' x stumps)';
+const robeBaseArt = () => ROBE.base === 'plinth' ? { plinth: { h: robeBaseH(), floor: ROBE.floor !== false } } : { legH: robeBaseH() };
 /* MTM robe (user, 27 Nov 2026): any width and any height, no surcharge; the code ends in -MTM */
 function robeMtmBlock() {
   const inp = (f, label, lo, hi) => `<label class="field" style="flex:1;min-width:110px"><span class="lbl">${label}</span><input class="input" type="number" min="${lo}" max="${hi}" step="1" value="${f === 'h' ? robeH() : ROBE.w}" data-chg="robeMtmSize" data-f="${f}"></label>`;
@@ -13830,6 +13832,7 @@ function robeBasePick(sel) {
   const pl = ROBE.base === 'plinth';
   return `<div class="muted">Base:</div>${robeGrid(3, b('robeBase', 'legs100', '100mm legs', ROBE.base === 'legs100') + b('robeBase', 'legs150', '150mm legs', ROBE.base === 'legs150' || !ROBE.base) + b('robeBase', 'plinth', 'Fix plinth', pl))}`
     + (pl ? `<div class="muted">Fix plinth height:</div>${robeGrid(2, b('robePlH', '100', '100mm', robeBaseH() === 100) + b('robePlH', '150', '150mm', robeBaseH() === 150))}
+    <div class="muted">Gables:</div>${robeGrid(2, b('robeFloor', 'yes', 'To the floor', ROBE.floor !== false) + b('robeFloor', 'no', 'On the plinth', ROBE.floor === false))}
 ` : '');
 }
 const robeH = () => ROBE.mtm ? ROBE.h : 2150;                     // 2150, or any height on an MTM robe (user, 27 Nov 2026: MTM robes carry no surcharge)
@@ -13871,9 +13874,9 @@ function robeDoorPick(sel) {
         + `<div class="muted">Shelf drilling:</div>${robeGrid(2, b('robeDrill', 'yes', 'Drilled', !ROBE.undrShelf) + b('robeDrill', 'no', 'Undrilled', !!ROBE.undrShelf))}`
       : ROBE.chest ? '' : `<div class="muted">Shelves at the bottom:</div>${robeGrid(3, [0, 1, 2].map(n => b('robeBot', n, n ? n + ' shel' + (n > 1 ? 'ves' : 'f') : 'None', (+ROBE.bot || 0) === n)).join(''))}`)
     + `<div class="muted">Extra full depth shelf:</div>${robeGrid(2, b('robeFull', 'no', 'No', !ROBE.fullShelf) + b('robeFull', 'yes', 'Yes, ' + robeFullD() + ' deep', !!ROBE.fullShelf))}`
-    + `<div class="muted">Internal chest:</div>${robeGrid(2, b('robeChest', 'no', 'No chest', !ROBE.chest) + b('robeChest', 'yes', 'Java (DTC) chest', !!ROBE.chest))}`
+    + (!ROBE_CHEST_ON ? '' : `<div class="muted">Internal chest:</div>${robeGrid(2, b('robeChest', 'no', 'No chest', !ROBE.chest) + b('robeChest', 'yes', 'Java (DTC) chest', !!ROBE.chest))}`
     + (ROBE.chest ? `<div class="muted">Chest drawers:</div>${robeGrid(2, b('robeCT', '3', '3 standard', ROBE.chestType !== '2p1') + b('robeCT', '2p1', '1 standard + 2 pan', ROBE.chestType === '2p1'))}
-      <div class="muted">Chest fronts:</div>${robeGrid(2, b('robeFront', 'scallop', 'Scalloped', ROBE.front !== 'slab') + b('robeFront', 'slab', 'Slab', ROBE.front === 'slab'))}` : '')
+      <div class="muted">Chest fronts:</div>${robeGrid(2, b('robeFront', 'scallop', 'Scalloped', ROBE.front !== 'slab') + b('robeFront', 'slab', 'Slab', ROBE.front === 'slab'))}` : ''))
     + `<div class="muted">Lighting groove down the gable:</div>${robeGrid(4, [['none', 'None'], ['left', 'Left'], ['right', 'Right'], ['both', 'Both']].map(([v, t]) => b('robeGG', v, t, (ROBE.grooveG || 'none') === v)).join(''))}`
     + `<div class="muted">Lighting groove inside the top:</div>${robeGrid(2, b('robeGT', 'no', 'No', !ROBE.grooveTop) + b('robeGT', 'yes', 'Yes', !!ROBE.grooveTop))}`
     + `<div class="muted" style="font-size:12.5px;line-height:1.5">${esc(robeInsideText().replace(/^./, c => c.toUpperCase()))}${ROBE.chest ? '. Chest: ' + esc(robeChestTxt()) : ''}${robeGrooveTxt() ? '. ' + esc(robeGrooveTxt().replace(/^l/, 'L')) : ''}.</div>`;
@@ -13891,6 +13894,7 @@ const BEDROOM_OPTS = [{ id: 'robes', name: 'Wardrobes',   /* user, 21 Dec 2026: 
   desc: 'Hanging rail and top shelf. Pick the width from 300 to 1200.', icon: 'cube' }];
 const robeWidths = () => DB.items.filter(i => i.active !== false && /^(SR|DR)\d+B$/.test(i.code) && i.w >= 300 && i.w <= 1200).sort((a, b) => a.w - b.w);
 function robeCard() {
+  if (!ROBE_CHEST_ON) ROBE.chest = false;
   const list = robeWidths(), it = list.find(i => i.w === ROBE.w) || list[0];
   if (!it) return '';
   const w = ROBE.mtm ? ROBE.w : +it.w;
@@ -13912,6 +13916,7 @@ function robeCard() {
   </article>`;
 }
 function robeDetails() {
+  if (!ROBE_CHEST_ON) ROBE.chest = false;
   const list = robeWidths(), it = list.find(i => i.w === ROBE.w) || list[0];
   if (!it) return '';
   const w = ROBE.mtm ? ROBE.w : +it.w, d = ROBE.d, pl = ROBE.base === 'plinth';
