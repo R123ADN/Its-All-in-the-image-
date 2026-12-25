@@ -14654,7 +14654,8 @@ A.baseOpen = t => { BASE.open = t.dataset.v === 'open'; baseRefresh(); };
 A.baseHinge = t => { BASE.hinge = t.dataset.h; baseRefresh(); };
 CH.baseGola = t => { BASE.gola = !!t.checked; baseRefresh(); };
 CH.baseDim = t => { const k = t.dataset.k; let v = Math.round(+t.value); if (!isFinite(v)) v = BASE[k]; if (k === 'd') v = Math.min(800, Math.max(BASE.mtm ? 200 : 300, v)); else v = Math.min(Math.max(0, v), BASE.d - 200); BASE[k] = v; baseRefresh(); };
-const robeRefresh = () => { if (ROBE_IN) { ROBE_PEND = true; return; } const a = $('#rc'), b = $('#rcd'), c = $('#rcs'); const e = $('#rcc'), x = $('#rce'), y = $('#rci'), z = $('#rcp'), zq = $('#rcq'), zh = $('#rch'); if (a || b || c || e || x || y || z || zq || zh) { if (a) a.outerHTML = robeCard(); if (b) b.outerHTML = robeCardD(); if (c) c.outerHTML = robeCardS(); if (e) e.outerHTML = robeCardC(); if (x) x.outerHTML = robeCardE(); if (y) y.outerHTML = robeCardI(); if (z) z.outerHTML = robeCardP(); if (zq) zq.outerHTML = robeCardQ(); if (zh) zh.outerHTML = robeCardH(); } else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
+let ROBE_CUR = 's';   /* speed (user, 25 Dec 2026: the site lagged): a change redraws only the card it was made on, not all the robe cards */
+const robeRefresh = () => { if (ROBE_IN) { ROBE_PEND = true; return; } const k = robeKindOf(ROBE_CUR); ROBE_CUR = 's'; const el = $(k === 's' ? '#rc' : '#' + ROBE_KINDS[k].id); if (el) el.outerHTML = k === 's' ? robeCard() : withRobe(ROBE_KINDS[k].st(), () => robeCard(k)); else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
 A.robeMore = t => { UI.robeKind = robeKindOf(t && t.dataset.rk); UI.orderCat = 'robedetails'; render(); window.scrollTo(0, 0); };
 A.robeW = t => { ROBE.w = +t.dataset.w; robeRefresh(); };
 A.robeHinge = t => { ROBE.hinge = t.dataset.h; robeRefresh(); };
@@ -14667,7 +14668,7 @@ A.robePlH = t => { ROBE.plinthH = +t.dataset.v === 100 ? 100 : 150; robeRefresh(
 A.robeFloor = t => { ROBE.floor = t.dataset.v !== 'no'; robeRefresh(); };
 CH.robeDim = t => { const k = t.dataset.k; let v = Math.round(+t.value); if (!isFinite(v)) v = ROBE[k]; if (k === 'd') v = Math.min(800, Math.max(300, v)); else v = Math.min(Math.max(0, v), ROBE.d - 200); ROBE[k] = v; robeRefresh(); };
 /* the double hanging card: its buttons and boxes change DROBE (swapped in), then both cards are redrawn */
-[A, CH].forEach(H => Object.keys(H).filter(k => /^robe/.test(k) && k !== 'robeMore').forEach(k => { const fn = H[k]; H[k] = t => { const el = t && t.closest && t.closest('[data-robe]'), kd = el ? robeKindOf(el.dataset.robe) : 's'; if (kd === 's') return fn(t); ROBE_PEND = false; withRobe(ROBE_KINDS[kd].st(), () => fn(t)); if (ROBE_PEND) { ROBE_PEND = false; robeRefresh(); } }; }));
+[A, CH].forEach(H => Object.keys(H).filter(k => /^robe/.test(k) && k !== 'robeMore').forEach(k => { const fn = H[k]; H[k] = t => { const el = t && t.closest && t.closest('[data-robe]'), kd = el ? robeKindOf(el.dataset.robe) : 's'; if (kd === 's') return fn(t); ROBE_PEND = false; withRobe(ROBE_KINDS[kd].st(), () => fn(t)); if (ROBE_PEND) { ROBE_PEND = false; ROBE_CUR = kd; robeRefresh(); } }; }));
 A.orders = () => { UI.orderCat = null; go(UI.route.startsWith('a-') ? 'a-orders' : 'c-orders'); };      // the Admin portal has its own New Orders and Basket pages, with the same cabinets
 A.cabRoom = t => {
   UI.orderRoom = t.dataset.id;
