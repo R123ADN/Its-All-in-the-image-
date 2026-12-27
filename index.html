@@ -13498,6 +13498,9 @@ function poUnit0(u) {
     if (pl) { r.f.legs = 0; r.f.clips = 0; r.f.bedLegs = 4; } else { r.f.legs = robeLegN(w); r.f.clips = w <= 600 ? 2 : clipQty(w); }
     r.f.mp = 30; r.f.wd = 12;
     if (lv) { r.f.railLen = w - 36; r.f.railN = lv; r.f.railCovers = 2 * lv; if (w > 1000) r.f.railSupport = lv; }
+    const agg = s.grooveG || 'none', agt = ' (lighting groove 4 x 10, inside, full height of the gable, 80 from the front)';   /* lighting grooves on the angle robe (user, 27 Dec 2026): LH gable, RH gable, inside the top */
+    r.parts.forEach(p => { if ((/^Gable left/.test(p.name) && (agg === 'left' || agg === 'both')) || (/^Gable right/.test(p.name) && (agg === 'right' || agg === 'both'))) p.name += agt; });
+    if (s.grooveTop) { const tq = r.parts.find(p => /^Top panel/.test(p.name)); if (tq) tq.name += ' (lighting groove 4 x 10, inside, along the slope, 80 from the front)'; }
     return r;
   }
   if (k === 'robe' && ['lsr', 'lshr', 'ldhr'].includes(s.type)) {          /* L shape robes (user, 25 Dec 2026): parts are an estimate, as the kitchen L corner */
@@ -13970,6 +13973,9 @@ function angArt(extra) {
   q([P(T, y0 + T, v), P(w - T, y0 + T, v), P(w - T, y0 + T, d), P(T, y0 + T, d)], baseShade(col, 0.04));            // floor
   q([P(T, y0 + T, v), P(w - T, y0 + T, v), P(w - T, yt(w - T) - T, v), P(T, yt(T) - T, v)], baseShade(col, -0.22));   // back, cut to the slope
   q([P(T, y0 + T, v), P(T, y0 + T, d), P(T, y0 + hl - T, d), P(T, y0 + hl - T, v)], baseShade(col, -0.1));            // left gable, inside face
+  const gG = ROBE.grooveG || 'none', gC = '#f3cf6b';
+  if (gG === 'left' || gG === 'both') q([P(T + 0.5, y0 + T, d - 85), P(T + 0.5, y0 + T, d - 75), P(T + 0.5, yt(T) - T, d - 75), P(T + 0.5, yt(T) - T, d - 85)], gC, 0.6);   // lighting groove on the LH gable
+  if (ROBE.grooveTop) q([P(T, yt(T) - T - 0.5, d - 85), P(w - T, yt(w - T) - T - 0.5, d - 85), P(w - T, yt(w - T) - T - 0.5, d - 75), P(T, yt(T) - T - 0.5, d - 75)], gC, 0.6);   // groove under the top
   const lo = y0 + Math.min(hl, hr), top = lo - 350, ty = robeAngTy(), nsh = robeAngShelves();
   const levels = ty === 'asr' ? Array.from({ length: nsh }, (_, i) => y0 + T + (lo - T - y0 - T) * (i + 1) / (nsh + 1) + T / 2) : ty === 'adhr' ? [y0 + T + (top - y0 - T) / 2, top] : [top];
   const zc = (v + d - sd) / 2, half = Math.min(200, (d - sd - v) / 2 - 10), pal = ['#5d6f8a', '#b59f7a', '#7a8a66', '#9c5f55', '#e4ded2', '#3d4656', '#c4b19c', '#8b7aa0'], lens = [980, 720, 1100, 760, 900, 680];
@@ -14156,7 +14162,9 @@ function robeDoorPick(sel) {
       + (robeAngLow() ? `<div class="muted">Shelves (under 1 m high, so no hanging):</div>${robeGrid(5, [1, 2, 3, 4, 5].map(n => robeBtn(sel, 'robeAngN', 'v', n, String(n), robeAngShelves() === n)).join(''))}` : '')
       + (w === 600 ? `<div class="muted">Doors:</div>${robeGrid(2, b('robeDoors', 'single', 'Single door', !pair) + b('robeDoors', 'pair', 'Pair of doors', pair))}` : '')
       + (!pair ? `<div class="muted">Hinge:</div>${robeGrid(2, ['left', 'right'].map(hd => robeBtn(sel, 'robeHinge', 'h', hd, hd === 'left' ? 'Left hinge' : 'Right hinge', ROBE.hinge === hd)).join(''))}` : w > 600 ? '<p class="muted" style="margin:0">Over 600mm wide, so it takes a pair of doors.</p>' : '')
-      + `<div class="muted" style="font-size:12.5px;line-height:1.5"><b>Door sizes:</b> ${esc(robeAngDoorTxt())}.<br>${esc(robeAngTxt().replace(/^./, c => c.toUpperCase()))}.</div>`; }
+      + `<div class="muted">Lighting groove down the gable:</div>${robeGrid(4, [['none', 'None'], ['left', 'LH gable'], ['right', 'RH gable'], ['both', 'Both']].map(([v, tx]) => robeBtn(sel, 'robeGG', 'v', v, tx, (ROBE.grooveG || 'none') === v)).join(''))}`
+      + `<div class="muted">Lighting groove inside the top:</div>${robeGrid(2, robeBtn(sel, 'robeGT', 'v', 'no', 'No', !ROBE.grooveTop) + robeBtn(sel, 'robeGT', 'v', 'yes', 'Yes', !!ROBE.grooveTop))}`
+      + `<div class="muted" style="font-size:12.5px;line-height:1.5"><b>Door sizes:</b> ${esc(robeAngDoorTxt())}.<br>${esc(robeAngTxt().replace(/^./, c => c.toUpperCase()))}.${robeGrooveTxt() ? ' ' + esc(robeGrooveTxt().replace(/^l/, 'L').replace(/, l/g, '; l')) + '.' : ''}</div>`; }
   if (robeL()) return `<div class="muted" style="font-size:12.5px;line-height:1.5">${esc(robeLTxt().replace(/^./, c => c.toUpperCase()))}. ${esc(robeLDoorTxt())}.</div>`;
   if (robeCdRobe()) return `<div class="muted">Drawers (${ROBE_CH_FRONT} fronts):</div>${robeGrid(5, [1, 2, 3, 4, 5].map(n => b('robeChN', n, String(n), robeChN() === n)).join(''))}
     <div class="muted">Drawer fronts:</div>${robeGrid(2, b('robeFront', 'scallop', 'Scalloped', ROBE.front !== 'slab') + b('robeFront', 'slab', 'Slab', ROBE.front === 'slab'))}
