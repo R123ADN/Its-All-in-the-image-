@@ -14313,7 +14313,7 @@ function robeCard(kind) {
   return `<article class="card card-pad stack" id="${kind === 's' ? 'rc' : ROBE_KINDS[kind].id}" data-robe="${kind}" style="max-width:420px">
     <div class="row" style="gap:8px">${chip('H', robeAng() ? ROBE.hl + '/' + ROBE.hr : robeH())}${chip('W', robeL() ? ROBE.rh + 'x' + ROBE.lh : robeAng() ? ROBE.w : w)}${chip('D', ROBE.d)}${chip('Void', ROBE.v)}</div>
     <div style="height:380px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${robeArt(w)}</div>
-    <div><h3 style="margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${robeName()}</h3><div class="row"><span class="mono">${esc(robeCodeNow(it))}</span><span class="spacer"></span>${robeL() || robeAng() ? '' : `<button class="btn btn-ghost btn-sm" data-act="robeMore" data-rk="${kind}">More Details ${ic('chevR', 14)}</button>`}</div></div>
+    <div><h3 style="margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${robeName()}</h3><div class="row"><span class="mono">${esc(robeCodeNow(it))}</span><span class="spacer"></span>${robeL() ? '' : `<button class="btn btn-ghost btn-sm" data-act="robeMore" data-rk="${kind}">More Details ${ic('chevR', 14)}</button>`}</div></div>
     ${robeL() ? robeLPick(sel) : robeAng() ? '' : `<div class="muted">Width:</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${list.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x.w === w)}" data-act="robeW" data-w="${x.w}">${x.w}</button>`).join('')}</div>`}
     ${robeBasePick(sel)}
@@ -14325,9 +14325,98 @@ function robeCard(kind) {
   </article>`;
 }
 function robeDetails() { const k = robeKindOf(UI.robeKind); return k === 's' ? robeDetails0('s') : withRobe(ROBE_KINDS[k].st(), () => robeDetails0(k)); }
+/* Angle robe More Details (user, 27 Dec 2026): inside view, specification, cabinet elevation and a separate door diagram with every size. */
+const angSvgKit = (fs) => {
+  const out = [], f1 = n => (+n).toFixed(1), ink = '#2b2a28', mute = '#6d6a66';
+  const line = (x1, y1, x2, y2, c, sw, dash) => out.push(`<line x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}" stroke="${c || ink}" stroke-width="${sw || fs * 0.06}"${dash ? ` stroke-dasharray="${fs * 0.4} ${fs * 0.3}"` : ''}/>`);
+  const text = (x, y, s, o) => { o = o || {}; out.push(`<text x="${f1(x)}" y="${f1(y)}" font-size="${f1(o.fs || fs)}" font-family="Inter,Arial,sans-serif" font-weight="${o.b ? 700 : 500}" fill="${o.c || ink}" text-anchor="${o.a || 'middle'}" dominant-baseline="middle"${o.rot ? ` transform="rotate(${o.rot} ${f1(x)} ${f1(y)})"` : ''}>${esc(String(s))}</text>`); };
+  const poly = (pts, fill, sw) => out.push(`<polygon points="${pts.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ')}" fill="${fill}" stroke="${ink}" stroke-width="${sw || fs * 0.07}" stroke-linejoin="round"/>`);
+  const tick = (x, y, vert) => vert ? line(x - fs * 0.35, y, x + fs * 0.35, y, mute, fs * 0.05) : line(x, y - fs * 0.35, x, y + fs * 0.35, mute, fs * 0.05);
+  const hdim = (x1, x2, y, s, yFrom) => { if (yFrom != null) { line(x1, yFrom, x1, y + fs * 0.3, mute, fs * 0.03, 1); line(x2, yFrom, x2, y + fs * 0.3, mute, fs * 0.03, 1); } line(x1, y, x2, y, mute, fs * 0.05); tick(x1, y); tick(x2, y); text((x1 + x2) / 2, y + fs * 0.9, s, { b: 1 }); };
+  const vdim = (x, y1, y2, s, xFrom, left) => { if (xFrom != null) { line(xFrom, y1, x, y1, mute, fs * 0.03, 1); line(xFrom, y2, x, y2, mute, fs * 0.03, 1); } line(x, y1, x, y2, mute, fs * 0.05); tick(x, y1, 1); tick(x, y2, 1); text(x + (left ? -fs * 0.9 : fs * 0.9), (y1 + y2) / 2, s, { b: 1, rot: -90 }); };
+  return { out, line, text, poly, hdim, vdim, mute };
+};
+const angDeg = (a, b, w) => (Math.atan(Math.abs(a - b) / w) * 180 / Math.PI).toFixed(1);
+function angDoorSvg() {
+  const dd = robeAngDoors(), pair = dd.length > 1, H = Math.max(...dd.map(x => Math.max(x.a, x.b))), fs = Math.max(42, H * 0.03), gap = fs * 9;
+  const k = angSvgKit(fs), tw = dd.reduce((a, x) => a + x.w, 0) + gap * (dd.length - 1); let x = 0;
+  dd.forEach((dr, i) => {
+    const hs = pair ? (i ? 'right' : 'left') : (ROBE.hinge === 'right' ? 'right' : 'left');
+    k.poly([[x, H], [x + dr.w, H], [x + dr.w, H - dr.b], [x, H - dr.a]], '#f4f1ea');
+    const he = hs === 'left' ? dr.a : dr.b, hx = hs === 'left' ? x + fs * 1.2 : x + dr.w - fs * 1.2;
+    [0.08, 0.36, 0.64, 0.92].forEach(fr => k.out.push(`<circle cx="${hx.toFixed(1)}" cy="${(H - he * fr).toFixed(1)}" r="${(fs * 0.55).toFixed(1)}" fill="none" stroke="#9c5f55" stroke-width="${(fs * 0.08).toFixed(1)}"/>`));
+    const mid = H - Math.min(dr.a, dr.b) / 2, f2 = Math.min(fs, dr.w / 7.5);   /* labels shrink to fit a narrow door */
+    k.text(x + dr.w / 2, mid - f2 * 2.1, pair ? (i ? 'RIGHT DOOR' : 'LEFT DOOR') : 'DOOR', { b: 1, fs: f2 });
+    k.text(x + dr.w / 2, mid - f2 * 0.7, hs + ' hinge', { c: k.mute, fs: f2 });
+    k.text(x + dr.w / 2, mid + f2 * 0.7, '4 x hinges', { c: k.mute, fs: f2 });
+    k.text(x + dr.w / 2, mid + f2 * 2.1, 'top cut ' + angDeg(dr.a, dr.b, dr.w) + '°', { c: k.mute, fs: f2 });
+    k.hdim(x, x + dr.w, H + fs * 1.6, dr.w + ' wide', H);
+    k.vdim(x - fs * 1.6, H, H - dr.a, dr.a, x, true);
+    k.vdim(x + dr.w + fs * 1.6, H, H - dr.b, dr.b, x + dr.w);
+    x += dr.w + gap; });
+  const pad = fs * 4;
+  return `<svg viewBox="${-pad} ${-pad} ${tw + 2 * pad} ${H + pad * 2.2}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">${k.out.join('')}</svg>`;
+}
+function angElevSvg() {
+  const w = +ROBE.w, hl = +ROBE.hl, hr = +ROBE.hr, T = 18, pl = ROBE.base === 'plinth', b = robeBaseH(), H = Math.max(hl, hr) + b, fs = Math.max(42, H * 0.03), k = angSvgKit(fs), Y = v => H - v;
+  const yt = x => b + hl + (hr - hl) * x / w, g0 = pl ? 0 : b;
+  k.poly([[0, Y(g0)], [T, Y(g0)], [T, Y(yt(T))], [0, Y(yt(0))]], '#e6e1d6');
+  k.poly([[w - T, Y(g0)], [w, Y(g0)], [w, Y(yt(w))], [w - T, Y(yt(w - T))]], '#e6e1d6');
+  k.poly([[T, Y(yt(T))], [w - T, Y(yt(w - T))], [w - T, Y(yt(w - T) - T)], [T, Y(yt(T) - T)]], '#d9d3c6');
+  k.poly([[T, Y(b)], [w - T, Y(b)], [w - T, Y(b + T)], [T, Y(b + T)]], '#d9d3c6');
+  if (pl) k.poly([[T, Y(0)], [w - T, Y(0)], [w - T, Y(b)], [T, Y(b)]], '#bdb6a8');
+  else [fs * 2, w - fs * 2].forEach(lx => k.poly([[lx - fs * 0.6, Y(0)], [lx + fs * 0.6, Y(0)], [lx + fs * 0.6, Y(b)], [lx - fs * 0.6, Y(b)]], '#9a948a'));
+  const lo = Math.min(hl, hr), ty = robeAngTy(), top = b + lo - 350, ns = robeAngShelves();
+  const levels = ty === 'asr' ? Array.from({ length: ns }, (_, i) => b + T + (lo - 2 * T) * (i + 1) / (ns + 1)) : ty === 'adhr' ? [b + T + (top - b - T) / 2, top] : [top];
+  levels.forEach(ys => { k.poly([[T, Y(ys)], [w - T, Y(ys)], [w - T, Y(ys + T)], [T, Y(ys + T)]], '#efeae0', fs * 0.04); if (ty !== 'asr') k.line(T + 20, Y(ys - 70), w - T - 20, Y(ys - 70), '#6d6a66', fs * 0.18); });
+  if (ty !== 'asr') k.vdim(w / 2, Y(b + lo), Y(top), '350', null);
+  k.hdim(0, w, H + fs * 1.8, w + ' wide', H);
+  k.vdim(-fs * 1.8, Y(0), Y(b + hl), 'LH ' + hl + (b ? ' + ' + b + ' base' : ''), 0, true);
+  k.vdim(w + fs * 1.8, Y(0), Y(b + hr), 'RH ' + hr + (b ? ' + ' + b + ' base' : ''), w);
+  if (b) k.vdim(w + fs * 4.4, Y(0), Y(b), b, w);
+  k.text(w / 2, Y(b + Math.max(hl, hr)) - fs * 1.4, 'top slope ' + angDeg(hl, hr, w) + '°', { c: k.mute });
+  const pad = fs * 5;
+  return `<svg viewBox="${-pad} ${-pad} ${w + 2 * pad + fs * 2} ${H + pad * 2}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">${k.out.join('')}</svg>`;
+}
+function angDetails(kind) {
+  const bk = ROBE_KINDS[kind].bk, it = (robeWidths() || []).find(i => +i.w === +ROBE.w) || { w: ROBE.w }, w = +ROBE.w, d = ROBE.d, pl = ROBE.base === 'plinth', dd = robeAngDoors();
+  const row = (k, v) => `<div class="row" style="padding:12px 0;border-bottom:1px solid var(--line,#ffffff14)"><b style="flex:0 0 210px">${k}</b><span class="muted">${v}</span></div>`;
+  const num = (k, label, v) => `<label class="field" style="flex:1"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="1" value="${v}" data-chg="robeDim" data-k="${k}"></label>`;
+  const panel = (svg, hgt) => `<div style="height:${hgt}px;border-radius:12px;padding:10px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${svg}</div>`;
+  const sel = on => on ? 'border-bottom:3px solid var(--ink)' : '';
+  const th = s => `<th style="text-align:left;padding:8px 10px;border-bottom:2px solid var(--line,#0002)">${s}</th>`, td = s => `<td style="padding:8px 10px;border-bottom:1px solid var(--line,#0001)">${s}</td>`;
+  const doorRows = dd.map((x, i) => `<tr>${td(dd.length > 1 ? (i ? 'Right door' : 'Left door') : 'Door')}${td(x.w + ' mm')}${td(x.a + ' mm')}${td(x.b + ' mm')}${td(angDeg(x.a, x.b, x.w) + '°')}${td(dd.length > 1 ? (i ? 'Right' : 'Left') : (ROBE.hinge === 'right' ? 'Right' : 'Left'))}${td('4')}</tr>`).join('');
+  return `<div data-robe="${kind}"><button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Wardrobes</button>
+  <div class="two-col" style="align-items:start">
+    <div class="stack">
+      ${panel(angArt({ doors: false }), 460)}
+      <h3 style="margin:8px 0 0;letter-spacing:.08em">SPECIFICATION</h3>
+      <div>${row('Cabinet code', esc(robeCodeNow(it)))}${row('Width', w + ' mm')}${row('LH height (cabinet)', ROBE.hl + ' mm')}${row('RH height (cabinet)', ROBE.hr + ' mm')}${row('Top slope', angDeg(+ROBE.hl, +ROBE.hr, w) + '°')}${row('Depth', d + ' mm')}${row('Void', ROBE.v + ' mm')}${row('Base', esc(robeBaseText()))}${row('Supplied', robeSupplied())}</div>
+    </div>
+    <div class="stack">
+      <h1 style="margin:0">${w}MM ${robeName().toUpperCase()}</h1>
+      <span class="mono">${esc(robeCodeNow(it))}</span>
+      <p class="muted" style="margin:0">${w}mm wide angle robe, ${ROBE.hl} high on the left and ${ROBE.hr} high on the right, ${d} deep, sloped full top, supplied ${robeSupplied().toLowerCase()}.</p>
+      <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
+      <div>${row('CABINET', 'Code: ' + esc(robeCodeNow(it)))}${row('SUPPLIED', robeSupplied())}${row('TOP', 'Sloped full top panel' + (ROBE.grooveTop ? ', lighting groove inside, along the slope, 80 mm from the front' : ''))}${row('INSIDE', esc(robeAngTxt().replace(/^.*?; /, '').replace(/^./, c => c.toUpperCase())))}${row('DOORS', esc(robeAngDoorTxt()))}${ROBE.grooveG && ROBE.grooveG !== 'none' ? row('LIGHTING GROOVE', 'Down ' + (ROBE.grooveG === 'both' ? 'both gables' : 'the ' + (ROBE.grooveG === 'left' ? 'LH' : 'RH') + ' gable') + ', full height, 80 mm from the front') : ''}${row('FITTINGS', 'Quantity: 30 x MP, 12 x WD, ' + (4 * dd.length) + ' x hinges and back plates')}${row(pl ? 'FIX PLINTH' : 'LEGS', pl ? esc(robeBaseText()) : 'Quantity: ' + robeLegN(w) + ' x ' + robeBaseH() + ' mm legs and ' + robeLegN(w) + ' x stumps')}</div>
+      ${robeDoorPick(sel)}
+      ${robeBasePick(sel)}
+      ${ocDetail(null)}
+      <div class="row" style="gap:10px">${num('d', 'Depth (mm)', d)}${num('v', 'Void (mm)', ROBE.v)}</div>
+      ${bkRow(bk)}
+    </div>
+  </div>
+  <h3 style="margin:24px 0 8px;letter-spacing:.08em">TECHNICAL IMAGE</h3>
+  <div style="max-width:620px">${panel(angElevSvg(), 560)}</div>
+  <h3 style="margin:24px 0 8px;letter-spacing:.08em">DOOR DIAGRAM</h3>
+  <p class="muted" style="margin:0 0 8px">Doors seen from the front: 5 mm off the cabinet height at each end, ${dd.length > 1 ? '(width - 7) / 2 each for a pair' : 'width - 4'}; the top of each door is cut on the slope. Circles show the hinge side.</p>
+  <div style="max-width:${dd.length > 1 ? 820 : 620}px">${panel(angDoorSvg(), 520)}</div>
+  <div style="overflow-x:auto;margin-top:10px;max-width:820px"><table style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr>${th('Door')}${th('Width')}${th('Height, left edge')}${th('Height, right edge')}${th('Top cut')}${th('Hinge side')}${th('Hinges')}</tr></thead><tbody>${doorRows}</tbody></table></div></div>`;
+}
 function robeDetails0(kind) {
   kind = robeKindOf(kind); if (kind === 's') ROBE.type = 'hang';
   robeRules();
+  if (robeAng()) return angDetails(kind);
   const bk = kind === 's' ? 'robe' : ROBE_KINDS[kind].bk;
   const list = robeWidths(), it = list.find(i => i.w === ROBE.w) || list[0];
   if (!it) return '';
@@ -14354,7 +14443,7 @@ function robeDetails0(kind) {
       ${robeDoorPick(sel)}
       ${robeBasePick(sel)}
       ${robeMtmBlock()}
-      ${ocDetail(it)}
+      ${ocDetail(null)}
       <div class="row" style="gap:10px">${num('d', 'Depth (mm)', d)}${num('v', 'Void (mm)', ROBE.v)}</div>
       ${bkRow(bk)}
     </div>
