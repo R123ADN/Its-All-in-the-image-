@@ -16766,7 +16766,7 @@ async function cloudPull() {                                                    
   if (changed && !cloudTyping() && !document.querySelector('#modal-root .modal')) { const y = window.scrollY; render(); window.scrollTo(0, y); }
 }
 async function cloudStart(user) {
-  CLOUD.user = user; cloudSync('load');
+  idleMark(true); CLOUD.user = user; cloudSync('load');
   try { await cloudLoadAll(); }
   catch (e) { console.error(e); toast('Could not load your account: ' + (e.message || 'no connection'), { err: 1 }); }
   UI.session.adminId = CLOUD.staff ? CLOUD.staff.id : null;
@@ -16800,12 +16800,31 @@ async function cloudBoot() {
   window.addEventListener('focus', () => cloudPull());
   window.addEventListener('beforeunload', e => { if (CLOUD.user && (CLOUD.pushing || CLOUD.failed)) { e.preventDefault(); e.returnValue = ''; } });
   CLOUD.booting = true; render();
-  try { const s = await CLOUD.sb.auth.getSession(); if (s.data && s.data.session) await cloudStart(s.data.session.user); }
+  try { const s = await CLOUD.sb.auth.getSession(); if (s.data && s.data.session) { if (idleTooLong()) { await CLOUD.sb.auth.signOut(); UI.route = UI.route.startsWith('a-') ? 'admin-login' : 'home'; setTimeout(() => toast(IDLE_MSG), 400); } else await cloudStart(s.data.session.user); } }
   catch (e) { console.error(e); }
   CLOUD.booting = false;
   if (UI.route.startsWith('a-') && !UI.session.adminId) UI.route = 'admin-login';
   render();
 }
+/* idle logout (user, 27 Dec 2026): anyone logged in (customer, staff, sales user) is logged out after 1 hour without using the site.
+   The last activity time is kept in this browser, shared by all its tabs, so working in one tab keeps the others logged in too.
+   Coming back after more than an hour (laptop shut, tab closed) also logs out on the next visit. Uses the normal logout, so open changes are saved first. */
+const IDLE_MS = 60 * 60 * 1000, IDLE_KEY = 'ecb-last-active', IDLE_MSG = 'You were logged out after 1 hour without activity. Please log in again.';
+let idleLast = 0, idleBusy = false;
+function idleMark(force) { const n = Date.now(); if (!force && n - idleLast < 15000) return; idleLast = n; try { localStorage.setItem(IDLE_KEY, String(n)); } catch (e) { } }
+function idleTooLong() { let t = 0; try { t = +localStorage.getItem(IDLE_KEY) || 0; } catch (e) { } t = Math.max(t, idleLast); return t > 0 && Date.now() - t > IDLE_MS; }
+const idleIn = () => !!((CLOUD.on && CLOUD.user) || UI.session.customerId || UI.session.adminId);
+async function idleCheck() {
+  if (idleBusy || !idleIn() || !idleTooLong()) return;
+  idleBusy = true;
+  try { const admin = !!UI.session.adminId || UI.route.startsWith('a-'); if (typeof closeModal === 'function') try { closeModal(); } catch (e) { } await (admin ? A.alogout() : A.logout()); if (admin) go('admin-login'); toast(IDLE_MSG); }
+  catch (e) { console.error(e); }
+  idleBusy = false;
+}
+['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll', 'mousemove'].forEach(ev => window.addEventListener(ev, () => idleMark(), { passive: true, capture: true }));
+setInterval(idleCheck, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) idleCheck(); });
+window.addEventListener('focus', idleCheck);
 /* staff, once: copy what this browser has saved (customers, quotes, orders, catalogue, settings) up to the shared database */
 A.cloudImport = () => {
   let local = null; try { local = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { }
