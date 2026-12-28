@@ -14209,7 +14209,8 @@ A.robeSplitN = t => { ROBE.splitN = Math.min(6, Math.max(1, +t.dataset.v || 4));
 CH.robeSplitL = t => { ROBE.splitL = Math.round(+t.value) || 0; ROBE.splitL = robeSplitL(); robeRefresh(); };
 A.robeGT = t => { ROBE.grooveTop = t.dataset.v === 'yes'; robeRefresh(); };
 const BEDROOM_OPTS = [{ id: 'robes', name: 'Wardrobes',   /* user, 21 Dec 2026: the Bedroom tile just says Wardrobes */
-  desc: 'Hanging rail and top shelf. Pick the width from 300 to 1200.', icon: 'cube' }];
+  desc: 'All robes, top boxes, angle robes and corner robes.', icon: 'cube' },   /* user, 28 Dec 2026 */
+  { id: 'bpanels', name: 'Panels', desc: 'End panels, plinths, fillers and cover panels. Pick the type, size and edging.', icon: 'panels' }];   /* user, 28 Dec 2026: the same Panels page as the Kitchen, next to Wardrobes */
 const robeWidths = () => DB.items.filter(i => i.active !== false && /^(SR|DR)\d+B$/.test(i.code) && i.w >= (robeSplit() ? 600 : 300) && i.w <= 1200).sort((a, b) => a.w - b.w);
 /* Double Hanging Robe: its own card with its own settings (user, 21 Dec 2026, project rule: the code is the single code with S replaced by D, e.g. DHR1-600).
    The double card keeps its settings in DROBE; while it is drawn or changed, DROBE is swapped into ROBE so every robe function works unchanged. */
@@ -14897,7 +14898,7 @@ function cOrders() {
   <div style="margin-bottom:16px">${ocSelect()}</div>
   ${catFilterBar('larder')}
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start">${catFilterCards('larder')}</div>`;
-  if (UI.orderCat === 'panels') return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Kitchen</button>
+  if (UI.orderCat === 'panels' || UI.orderCat === 'bpanels') return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} ${UI.orderCat === 'bpanels' ? 'Bedroom' : 'Kitchen'}</button>
   <div class="page-head"><div><h1>Panels</h1><p>End panels, plinths, fillers and cover panels, cut to size in the cabinet colour.</p></div></div>
   <div style="margin-bottom:16px">${ocSelect(true)}</div>
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start">${pnlCard()}</div>`;
@@ -14917,7 +14918,7 @@ A.orderType = t => {
   if (o.id === 'cabinets') { UI.orderCat = 'cabinets'; render(); window.scrollTo(0, 0); return; }
   toast(o.name + ' ordering is coming soon');
 };
-A.orderBack = () => { UI.orderCat = ({ drawerdetails: 'bases', basedetails: 'bases', bases: 'kitchen', kitchen: 'cabinets', walls: 'kitchen', larders: 'kitchen', panels: 'kitchen', ffdetails: 'larders', ohldetails: 'larders', lcdetails: 'larders', pandetails: 'larders', sptdetails: 'larders', lpldetails: 'larders', tlrdetails: 'larders', ldydetails: 'larders', brodetails: 'larders', dlwdetails: 'larders', dlrdetails: 'larders',walldetails: 'walls', cwalldetails: 'walls', lwalldetails: 'walls', dwalldetails: 'walls', wwinedetails: 'walls', awalldetails: 'walls', mwalldetails: 'walls', blwalldetails: 'walls', brgdetails: 'walls', drsdetails: 'walls', sinkdetails: 'bases', dldetails: 'bases', bindetails: 'bases', spodetails: 'bases', beldetails: 'bases', winedetails: 'bases', crvdetails: 'bases', mtmdetails: 'bases', cornerdetails: 'bases', ovendetails: 'bases', lshdetails: 'bases', robedetails: 'robes', robes: 'bedroom', bedroom: 'cabinets' })[UI.orderCat] || null; render(); window.scrollTo(0, 0); };
+A.orderBack = () => { UI.orderCat = ({ drawerdetails: 'bases', basedetails: 'bases', bases: 'kitchen', kitchen: 'cabinets', walls: 'kitchen', larders: 'kitchen', panels: 'kitchen', ffdetails: 'larders', ohldetails: 'larders', lcdetails: 'larders', pandetails: 'larders', sptdetails: 'larders', lpldetails: 'larders', tlrdetails: 'larders', ldydetails: 'larders', brodetails: 'larders', dlwdetails: 'larders', dlrdetails: 'larders',walldetails: 'walls', cwalldetails: 'walls', lwalldetails: 'walls', dwalldetails: 'walls', wwinedetails: 'walls', awalldetails: 'walls', mwalldetails: 'walls', blwalldetails: 'walls', brgdetails: 'walls', drsdetails: 'walls', sinkdetails: 'bases', dldetails: 'bases', bindetails: 'bases', spodetails: 'bases', beldetails: 'bases', winedetails: 'bases', crvdetails: 'bases', mtmdetails: 'bases', cornerdetails: 'bases', ovendetails: 'bases', lshdetails: 'bases', robedetails: 'robes', robes: 'bedroom', bpanels: 'bedroom', bedroom: 'cabinets' })[UI.orderCat] || null; render(); window.scrollTo(0, 0); };
 A.kitchenOpt = t => { UI.orderCat = t.dataset.id; render(); window.scrollTo(0, 0); };
 const baseRefresh = () => { const el = $('#bc'); if (el) el.outerHTML = baseCard(); else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
 const dpRefresh = id => { const el = $('#dp-' + id); if (el) el.outerHTML = dpCard(id); else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
