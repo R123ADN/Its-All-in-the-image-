@@ -8524,7 +8524,7 @@ function toast(msg, opt = {}) {
    Render root
    ========================================================= */
 /* after an order is submitted every cabinet goes back to its standard size and options (user, 18 Dec 2026): a copy of each cabinet's settings is taken at the first screen */
-const cabStates = () => Object.assign(Object.fromEntries(Object.entries(DPK).map(([k, v]) => ['dp:' + k, v])), { base: BASE, sink: SINK, dl: DL, bin: BIN, spo: SPO, bel: BEL, wine: WINE, crv: CRV, oven: OVEN, ff: FF, ohl: OHL, lc: LC, pan: PAN, spt: SPT, lpl: LPL, tlr: TLR, ldy: LDY, bro: BRO, dlw: DLW, dlr: DLR, mtm: MTM, corner: CORNER, lsh: LSH, robe: ROBE, drobe: DROBE, srobe: SROBE, crobe: CROBE, erobe: EROBE, irobe: IROBE, probe: PROBE, qrobe: QROBE, cdrobe: CDROBE, larobe: LAROBE, lbrobe: LBROBE, lcrobe: LCROBE, aarobe: AAROBE, abrobe: ABROBE, acrobe: ACROBE, bwall: BWU, tbox: TBX, dresser: DRS, mwall: MW, blwall: BL, panel: PNL, brg: BRG, cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, awall: AW, wall: WALLS.w, wallg: WALLS.g });
+const cabStates = () => Object.assign(Object.fromEntries(Object.entries(DPK).map(([k, v]) => ['dp:' + k, v])), { base: BASE, sink: SINK, dl: DL, bin: BIN, spo: SPO, bel: BEL, wine: WINE, crv: CRV, oven: OVEN, ff: FF, ohl: OHL, lc: LC, pan: PAN, spt: SPT, lpl: LPL, tlr: TLR, ldy: LDY, bro: BRO, dlw: DLW, dlr: DLR, mtm: MTM, corner: CORNER, lsh: LSH, robe: ROBE, drobe: DROBE, srobe: SROBE, crobe: CROBE, erobe: EROBE, irobe: IROBE, probe: PROBE, qrobe: QROBE, cdrobe: CDROBE, larobe: LAROBE, lbrobe: LBROBE, lcrobe: LCROBE, aarobe: AAROBE, abrobe: ABROBE, acrobe: ACROBE, bwall: BWU, tbox: TBX, khole: KHL, dresser: DRS, mwall: MW, blwall: BL, panel: PNL, brg: BRG, cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, awall: AW, wall: WALLS.w, wallg: WALLS.g });
 let CAB_DEF = null;
 const cabSnap = () => { if (!CAB_DEF) try { CAB_DEF = clone(cabStates()); } catch (e) { console.error(e); } };
 const cabReset = () => { if (!CAB_DEF) return; const now = cabStates(); Object.entries(CAB_DEF).forEach(([k, def]) => { const s = now[k]; if (!s) return; Object.keys(s).forEach(x => delete s[x]); Object.assign(s, clone(def)); }); };
@@ -12874,6 +12874,8 @@ function bkLine(key) {
     l = { name: 'Single Sink Base Unit', code: sinkCode(SINK.w), w: SINK.w, d: SINK.d, v: SINK.v, opt: (SINK.w <= 600 ? hingeText(SINK.hinge, SINK.w) : 'Pair of doors') + ', ' + (SINK.rail === 'solid' ? 'solid top (full top panel)' : SINK.rail + ' front top rail') + (SINK.liner ? ', sink liner' : '') + (SINK.backOff ? ', removable back' : '') + (SINK.gola ? ', Gola J profile cut-out ' + GOLA_CUT.d + ' x ' + GOLA_CUT.h + ' mm' : '') };
   } else if (key === 'bwall') {
     l = { name: 'Bedroom Wall Unit', code: bwuCode(), w: BWU.w, h: BWU.h, d: BWU.d, v: BWU.v, opt: (BWU.mtm ? 'MTM (made to measure), ' + BWU.w + ' wide x ' + BWU.h + ' high, ' : '') + 'Full top, ' + bedDoorTxt(BWU) + ', ' + bwuHinges() + ' hinges a door, ' + bwuShelves() + ' x adjustable shelves, ' + (BWU.v >= 20 ? '2 x wall hangers' : 'no wall hangers (void under 20)') + ', supplied built up' };
+  } else if (key === 'khole') {
+    l = { name: 'Knee Hole', code: khCode(), w: KHL.w, h: KHL.h, d: KHL.d, v: KHL.v, opt: (KHL.mtm ? 'MTM (made to measure), ' + KHL.w + ' wide x ' + KHL.h + ' high, ' : '') + khTxt() + ', supplied built up' };
   } else if (key === 'tbox') {
     l = { name: 'Top Box', code: tbxCode(), w: TBX.w, h: TBX.h, d: TBX.d, v: TBX.v, opt: (TBX.mtm ? 'MTM (made to measure), ' + TBX.w + ' wide x ' + TBX.h + ' high, ' : '') + 'Full top, ' + (tbGas() ? 'lift up flap door ' + (TBX.w - 4) + ' x ' + (TBX.h - 5) + ' on 2 gas stays' : bedDoorTxt(TBX) + ', 2 hinges a door') + ', sits on top of the wardrobe, supplied built up' };
   } else if (key === 'robe') {
@@ -12886,7 +12888,7 @@ function bkLine(key) {
     l = { name: tp.name, code: dpCode(tp, s.w), w: s.w, d: s.d, v: s.v, opt: s.sys + ' drawers, ' + s.run + ' mm' + (s.sys === 'Legrabox' && (s.hd || LG_RUN[s.run] == null) ? ' 70 kg' : '') + ' runners' + (S ? ', heights ' + s.hts.map(hmm).join(' / ') + ' mm (top to bottom)' : '') + (s.inner ? ', internal front' + (S ? ' ' + hmm(s.inH) + ' mm' : '') : '') + (S && s.glass ? ', ' + (s.sys === 'Legrabox' ? s.gtype + ' glass sides on the C drawers' : 'glass sides on the D drawers') : '') + (s.ct && ctFor(s.w, s.sys, s.run) ? ', ' + ctText(ctFor(s.w, s.sys, s.run)) : '') + (tp.gola ? ', ' + dpGolaText(tp) : '') };
   }
   if (DRW_UNITS[key]) drwUSync(key);
-  { const st = ({ base: BASE, sink: SINK, dl: DL, bin: BIN, spo: SPO, bel: BEL, wine: WINE, crv: CRV, oven: OVEN, ff: FF, ohl: OHL, lc: LC, pan: PAN, spt: SPT, lpl: LPL, tlr: TLR, ldy: LDY, bro: BRO, dlw: DLW, dlr: DLR, mtm: MTM, corner: CORNER, lsh: LSH, robe: ROBE, drobe: DROBE, srobe: SROBE, crobe: CROBE, erobe: EROBE, irobe: IROBE, probe: PROBE, qrobe: QROBE, cdrobe: CDROBE, larobe: LAROBE, lbrobe: LBROBE, lcrobe: LCROBE, aarobe: AAROBE, abrobe: ABROBE, acrobe: ACROBE, bwall: BWU, tbox: TBX, dresser: DRS, mwall: MW, blwall: BL, panel: PNL, brg: BRG, cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, awall: AW, wall: WALLS.w, wallg: WALLS.g })[key] || (key.slice(0, 3) === 'dp:' ? DPK[key.slice(3)] : null); l.spec = { k: key, s: JSON.parse(JSON.stringify(st || {})) }; const ee = ocEdge(); l.edgeType = ocEdgeType(); l.edgeColour = ee ? ee.name + ' · ' + ee.code : 'As cabinet colour'; }
+  { const st = ({ base: BASE, sink: SINK, dl: DL, bin: BIN, spo: SPO, bel: BEL, wine: WINE, crv: CRV, oven: OVEN, ff: FF, ohl: OHL, lc: LC, pan: PAN, spt: SPT, lpl: LPL, tlr: TLR, ldy: LDY, bro: BRO, dlw: DLW, dlr: DLR, mtm: MTM, corner: CORNER, lsh: LSH, robe: ROBE, drobe: DROBE, srobe: SROBE, crobe: CROBE, erobe: EROBE, irobe: IROBE, probe: PROBE, qrobe: QROBE, cdrobe: CDROBE, larobe: LAROBE, lbrobe: LBROBE, lcrobe: LCROBE, aarobe: AAROBE, abrobe: ABROBE, acrobe: ACROBE, bwall: BWU, tbox: TBX, khole: KHL, dresser: DRS, mwall: MW, blwall: BL, panel: PNL, brg: BRG, cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, awall: AW, wall: WALLS.w, wallg: WALLS.g })[key] || (key.slice(0, 3) === 'dp:' ? DPK[key.slice(3)] : null); l.spec = { k: key, s: JSON.parse(JSON.stringify(st || {})) }; const ee = ocEdge(); l.edgeType = ocEdgeType(); l.edgeColour = ee ? ee.name + ' · ' + ee.code : 'As cabinet colour'; }
   if (GOLA_KEYS.includes(key) && (noState(key) || {}).gola) l.opt += ', Gola J profile cut-out ' + GOLA_CUT.d + ' x ' + GOLA_CUT.h + ' mm';
   if (grooveTopOn(key)) l.opt += ', ' + GROOVE_TOP_TXT;
   if (grooveOn(key)) l.opt += ', ' + GROOVE_BASE_TXT;
@@ -12894,7 +12896,7 @@ function bkLine(key) {
   { const ds = noState(key); if (ds && (ds.undrShelf || ds.undrHinge)) { const dh = drlProbe(l); if (ds.undrShelf && dh.shelf) l.opt += ', ' + DRL_SHELF_TXT; if (ds.undrHinge && dh.hinge) l.opt += ', ' + DRL_HINGE_TXT; } }   /* undrilled options */
   if (DRW_UNITS[key]) { try { const r = poUnit(l); if (r && r.drw && r.drw.length) { const g = {}; r.drw.forEach(x => { const n = dpDrawerName(x); g[n] = (g[n] || 0) + 1; }); (l.chest || l).opt += ', ' + Object.entries(g).map(([n, c]) => c + ' x ' + n).join(', '); } if (r && r.ct) l.opt += ', ' + ctText(r.ct); } catch (e) { } }   // the drawer boxes the customer picked
   { const mk = key === 'robe' ? null : key, mc = mk && mtmCfg(mk); if (mc && mc.s.mtm) l.opt = 'MTM cabinet (made to measure), ' + l.w + ' wide x ' + (mtmFull(mc) ? bh(mc.s) + ' high x ' : '') + l.d + ' deep' + (mtmFull(mc) ? ', void ' + (l.v || 0) : '') + ', ' + l.opt; }
-  { const dp = key === 'panel' ? null : doorPick(UI.orderDoors); if (dp) l.doors = Object.assign(dp, { type: ['robe', 'bwall', 'tbox'].includes(key) ? 'Bedroom' : 'Kitchen' }); }   // OS: robes take the bedroom list, everything else the kitchen list                                      // the doors chosen go with every cabinet
+  { const dp = key === 'panel' ? null : doorPick(UI.orderDoors); if (dp) l.doors = Object.assign(dp, { type: ['robe', 'bwall', 'tbox', 'khole'].includes(key) ? 'Bedroom' : 'Kitchen' }); }   // OS: robes take the bedroom list, everything else the kitchen list                                      // the doors chosen go with every cabinet
   Object.assign(l, { colourId: col ? col.id : null, colour: col ? col.name + ' · ' + col.code : 'No colour', group: accentLabel(), pgrp: col ? ocGroup(col) : 1, edging: ocEdgeText() });
   return l;
 }
@@ -13626,6 +13628,10 @@ function poUnit0(u) {
     r.parts.push({ name: tp.name + ' (' + pnlEdgeText(s.edge) + ')', l: poR(L), w: poR(S), q: 1, ef: e, er: 0 }); return r; }
   if (k === 'blwall') { const r = C({ top: 'full', back: false, v: 0, hang: true, shelves: 0 }); r.f.mp = 8; r.f.wd = 8; r.f.hinges = 2; return r; }
   if (k === 'bwall') return wallBase({ shelves: bwuShelves({ h: H }), doors: doorSet(w, H, bedPair(s)), hingesPerDoor: bwuHinges({ h: H }) });   /* bedroom wall unit, built up */
+  if (k === 'khole') {                                                                                                                           /* knee hole (user, 28 Dec 2026): 2 gables, a front top rail, 1 Java drawer; the 760 adds a back; never a base */
+    const r = C({ top: 'rail', bottom: false, back: !khLow(s), shelves: 0, fronts: [[w - 4, khFront(s)]] });
+    r.java = [{ h: 88, L: cdRunner(s), lw: w - 2 * T }]; return r;
+  }
   if (k === 'tbox') {                                                                                                                            /* top box, built up: a gas stay flap or hinged doors */
     if (s.lift === 'gas') { const r = C({ top: 'full', back: true, shelves: 0, extra: [{ name: 'Flap door', l: H - 5, w: w - 4, q: 1, ef: 0, er: 0 }] }); r.f.gas = 2; r.f.hinges += 2; return r; }
     return C({ top: 'full', back: true, shelves: 0, doors: doorSet(w, H, bedPair(s)) });
@@ -14302,6 +14308,40 @@ const bedRefresh = k => { const el = $('#bu-' + k); if (el) el.outerHTML = bedUn
 });
 A.bedH = t => { BWU.h = +t.dataset.v || 720; BWU.mtm = false; bedRefresh('bwall'); };
 A.tbLift = t => { TBX.lift = t.dataset.v === 'doors' ? 'doors' : 'gas'; bedRefresh('tbox'); };
+/* Knee Hole (user, 28 Dec 2026): in the Wardrobes section next to the chest of drawers, built up like the chest. Gable height 145 (standard) or 760, or any size on MTM.
+   145: 2 gables, a front top rail, runners and 1 drawer; no back, no base. 760: 2 gables to the floor, a front top rail and a back; no base, the drawer under the top, the knee space open.
+   ALWAYS 1 drawer: Java (DTC), standard on a 450 runner (the runner the depth allows, like the chest). Widths 600-1200. Code KH{height}-{width}, e.g. KH760-1000; MTM adds the MTM suffix.
+   My choices (to confirm): drawer front 140 high (145 - 5; the same 140 front on the 760), Java 88 drawer, 500 deep with a 15 void, no legs. */
+const KHL = { w: 1000, h: 145, d: 500, v: 15, mtm: false };
+const KH_WIDTHS = [600, 700, 800, 900, 1000, 1100, 1200], KH_HEIGHTS = [145, 760];
+const khLow = s => +(s || KHL).h <= 300;                                   // the low drawer box: no back
+const khFront = s => { s = s || KHL; return khLow(s) ? Math.max(100, +s.h - 5) : 140; };
+const khCode = () => 'KH' + KHL.h + '-' + KHL.w + (KHL.mtm ? MTM_SUFFIX : '');
+const khTxt = () => '2 gables, front top rail' + (khLow() ? ', no back' : ', back') + ', no base, 1 x Java (DTC) drawer on a ' + cdRunner(KHL) + ' mm runner, drawer front ' + (KHL.w - 4) + ' x ' + khFront() + (khLow() ? '' : ' under the top, knee space open');
+const khArt = extra => baseArt(KHL.w, KHL.d, KHL.h, 'left', KHL.v, Object.assign({ noLegs: true, noFloor: true, noShelf: true, noPost: true, doors: false, noBack: khLow(), drawers: khLow() ? { fronts: [1], open: [0] } : { h: khFront() + 4, fronts: [1], open: [0] } }, extra));
+function khCard() {
+  const sel = on => on ? 'border-bottom:3px solid var(--ink)' : '', b = (act, v, tx, on) => robeBtn(sel, act, 'v', v, tx, on);
+  const chip = (kk, v) => `<span style="flex:1;text-align:center;padding:10px 4px;border-radius:6px;background:var(--surface-2,#2a2f2d);font-weight:700">${kk} ${v}</span>`;
+  const num = (f, label, v) => `<label class="field" style="flex:1;min-width:110px"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="1" value="${v}" data-chg="khDim" data-f="${f}"></label>`;
+  return `<article class="card card-pad stack" id="bu-khole" style="max-width:420px">
+    <div class="row" style="gap:8px">${chip('H', KHL.h)}${chip('W', KHL.w)}${chip('D', KHL.d)}${chip('Void', KHL.v)}</div>
+    <div style="height:${khLow() ? 220 : 320}px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${khArt()}</div>
+    <div><h3 style="margin:0">Knee Hole</h3><span class="mono">${esc(khCode())}</span></div>
+    <div class="muted">Width:</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${KH_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(!KHL.mtm && x === KHL.w)}" data-act="khW" data-w="${x}">${x}</button>`).join('')}</div>
+    <div class="muted">Gable height:</div>${robeGrid(2, KH_HEIGHTS.map(h => b('khH', h, h + ' high', !KHL.mtm && KHL.h === h)).join(''))}
+    <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="khMtm" ${KHL.mtm ? 'checked' : ''}><span><b>MTM</b> (made to measure)</span></label>
+    ${KHL.mtm ? `<div class="row" style="gap:10px;flex-wrap:wrap">${num('w', 'Width (mm)', KHL.w)}${num('h', 'Gable height (mm)', KHL.h)}</div><div class="muted" style="font-size:13px">Any width and height. Up to 300 high it is the drawer box with no back. The code ends in ${MTM_SUFFIX}.</div>` : ''}
+    <div class="row" style="gap:10px">${num('d', 'Depth (mm)', KHL.d)}${num('v', 'Void (mm)', KHL.v)}</div>
+    <div class="muted" style="font-size:12.5px;line-height:1.5">${esc(khTxt().replace(/^./, c => c.toUpperCase()))}. Always comes with the drawer.</div>
+    <div class="muted" style="font-size:13px;line-height:1.5">Supplied <b>built up</b>.</div>
+    ${bkRow('khole')}
+  </article>`;
+}
+A.khW = t => { KHL.w = +t.dataset.w || 1000; KHL.mtm = false; if (!KH_HEIGHTS.includes(KHL.h)) KHL.h = 145; bedRefresh('khole'); };
+A.khH = t => { KHL.h = +t.dataset.v === 760 ? 760 : 145; KHL.mtm = false; if (!KH_WIDTHS.includes(KHL.w)) KHL.w = mtmNearest(KH_WIDTHS, KHL.w); bedRefresh('khole'); };
+CH.khMtm = t => { KHL.mtm = !!t.checked; if (!KHL.mtm) { KHL.w = mtmNearest(KH_WIDTHS, KHL.w); KHL.h = mtmNearest(KH_HEIGHTS, KHL.h); } bedRefresh('khole'); };
+CH.khDim = t => { const f = t.dataset.f; let v = Math.round(+t.value); if (!isFinite(v)) return;
+  if (f === 'w') KHL.w = Math.min(1500, Math.max(300, v)); else if (f === 'h') KHL.h = Math.min(900, Math.max(120, v)); else if (f === 'd') KHL.d = Math.min(800, Math.max(300, v)); else if (f === 'v') KHL.v = Math.min(100, Math.max(0, v)); bedRefresh('khole'); };
 function robeCard(kind) {
   kind = robeKindOf(kind); if (kind === 's') ROBE.type = 'hang';
   robeRules();
@@ -14828,7 +14868,7 @@ const ROBE_GROUPS = [['all', 'All'],   /* wardrobes page filter (user, 27 Dec 20
   ['split', 'Split robes', () => robeCardP() + robeCardQ()],
   ['lshape', 'L shape robes', () => robeCardL('la') + robeCardL('lb') + robeCardL('lc')],
   ['angle', 'Angle robes', () => robeCardL('aa') + robeCardL('ab') + robeCardL('ac')],
-  ['chest', 'Chest of drawers', () => robeCardH()],
+  ['chest', 'Chest of drawers & knee holes', () => robeCardH() + khCard()],
   ['units', 'Wall units & top boxes', () => bedUnitCard('bwall') + bedUnitCard('tbox')]];
 const CAT_FILTERS = { base: BASE_GROUPS, wall: WALL_GROUPS, larder: LARDER_GROUPS, robe: ROBE_GROUPS };
 const catFilterNow = p => { const v = p === 'base' ? UI.baseFilter : (UI.catFilter || {})[p]; return CAT_FILTERS[p].some(g => g[0] === v) ? v : 'all'; };
@@ -16931,7 +16971,7 @@ function newOrderInventory() {
 let NO_ITEMS = null;
 function noItems() { if (!NO_ITEMS) { try { NO_ITEMS = newOrderInventory().items; } catch (e) { NO_ITEMS = null; return []; } } return NO_ITEMS; }
 const noItem = id => noItems().find(i => i.id === id) || null;
-function noState(k) { return ({ base: BASE, sink: SINK, dl: DL, bin: BIN, spo: SPO, bel: BEL, wine: WINE, crv: CRV, oven: OVEN, ff: FF, ohl: OHL, lc: LC, pan: PAN, spt: SPT, lpl: LPL, tlr: TLR, ldy: LDY, bro: BRO, dlw: DLW, dlr: DLR, mtm: MTM, corner: CORNER, lsh: LSH, robe: ROBE, drobe: DROBE, srobe: SROBE, crobe: CROBE, erobe: EROBE, irobe: IROBE, probe: PROBE, qrobe: QROBE, cdrobe: CDROBE, larobe: LAROBE, lbrobe: LBROBE, lcrobe: LCROBE, aarobe: AAROBE, abrobe: ABROBE, acrobe: ACROBE, bwall: BWU, tbox: TBX, dresser: DRS, mwall: MW, blwall: BL, panel: PNL, brg: BRG, cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, awall: AW, wall: WALLS.w, wallg: WALLS.g })[k] || (k && k.slice(0, 3) === 'dp:' ? DPK[k.slice(3)] : null); }
+function noState(k) { return ({ base: BASE, sink: SINK, dl: DL, bin: BIN, spo: SPO, bel: BEL, wine: WINE, crv: CRV, oven: OVEN, ff: FF, ohl: OHL, lc: LC, pan: PAN, spt: SPT, lpl: LPL, tlr: TLR, ldy: LDY, bro: BRO, dlw: DLW, dlr: DLR, mtm: MTM, corner: CORNER, lsh: LSH, robe: ROBE, drobe: DROBE, srobe: SROBE, crobe: CROBE, erobe: EROBE, irobe: IROBE, probe: PROBE, qrobe: QROBE, cdrobe: CDROBE, larobe: LAROBE, lbrobe: LBROBE, lcrobe: LCROBE, aarobe: AAROBE, abrobe: ABROBE, acrobe: ACROBE, bwall: BWU, tbox: TBX, khole: KHL, dresser: DRS, mwall: MW, blwall: BL, panel: PNL, brg: BRG, cwall: CW, lwall: LW, dwall: DW, wwine: WWINE, awall: AW, wall: WALLS.w, wallg: WALLS.g })[k] || (k && k.slice(0, 3) === 'dp:' ? DPK[k.slice(3)] : null); }
 /* the basket line for a planner unit: the row's settings, then the unit's own width, depth and hinge (a width or depth off the standard makes it MTM) */
 function noLine(it, u) {
   if (!it || !it.no) return null;
