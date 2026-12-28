@@ -14381,7 +14381,7 @@ function bedUnitCard(k) {
   return `<article class="card card-pad stack" id="bu-${k}" style="max-width:420px">
     <div class="row" style="gap:8px">${chip('H', S.h)}${chip('W', S.w)}${chip('D', S.d)}${chip('Void', S.v)}</div>
     <div style="height:${wall ? 320 : 240}px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${wall ? bwuArt() : tbxArt()}</div>
-    <div><h3 style="margin:0">${wall ? 'Bedroom Wall Unit' : 'Top Box'}</h3><span class="mono">${esc(wall ? bwuCode() : tbxCode())}</span></div>
+    <div class="row"><div><h3 style="margin:0">${wall ? 'Bedroom Wall Unit' : 'Top Box'}</h3><span class="mono">${esc(wall ? bwuCode() : tbxCode())}</span></div><span class="spacer"></span>${bedMoreBtn(k)}</div>
     <div class="muted">Width:</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${BED_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(!S.mtm && x === S.w)}" data-act="bedW_${k}" data-w="${x}">${x}</button>`).join('')}</div>
     ${wall ? `<div class="muted">Height:</div>${robeGrid(4, BWU_HEIGHTS.map(h => b('bedH', h, String(h), !BWU.mtm && BWU.h === h)).join(''))}` : `<div class="muted">Opening:</div>${robeGrid(2, b('tbLift', 'gas', 'Gas stay', gas) + b('tbLift', 'doors', 'Hinged doors', !gas))}`}
     ${doorsUi}
@@ -14393,7 +14393,7 @@ function bedUnitCard(k) {
     ${bkRow(k)}
   </article>`;
 }
-const bedRefresh = k => { const el = $('#bu-' + k); if (el) el.outerHTML = k === 'khole' ? khCard() : k === 'ichest' ? icCard() : k === 'frobe' ? frCard() : bedUnitCard(k);   /* each card redraws as itself (fix 28 Dec 2026: the knee hole was redrawn as a top box) */ else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
+const bedRefresh = k => { const el = /details$/.test(UI.orderCat || '') ? null : $('#bu-' + k); if (el) el.outerHTML = k === 'khole' ? khCard() : k === 'ichest' ? icCard() : k === 'frobe' ? frCard() : bedUnitCard(k);   /* each card redraws as itself (fix 28 Dec 2026: the knee hole was redrawn as a top box) */ else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
 ['bwall', 'tbox'].forEach(k => { const S = () => k === 'bwall' ? BWU : TBX;
   A['bedW_' + k] = t => { S().w = +t.dataset.w || 600; S().mtm = false; bedRefresh(k); };
   A['bedDoors_' + k] = t => { S().doors = t.dataset.v === 'pair' ? 'pair' : 'single'; bedRefresh(k); };
@@ -14422,7 +14422,7 @@ function khCard() {
   return `<article class="card card-pad stack" id="bu-khole" style="max-width:420px">
     <div class="row" style="gap:8px">${chip('H', KHL.h)}${chip('W', KHL.w)}${chip('D', KHL.d)}${chip('Void', KHL.v)}</div>
     <div style="height:${khLow() ? 220 : 320}px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${khArt()}</div>
-    <div><h3 style="margin:0">Knee Hole</h3><span class="mono">${esc(khCode())}</span></div>
+    <div class="row"><div><h3 style="margin:0">Knee Hole</h3><span class="mono">${esc(khCode())}</span></div><span class="spacer"></span>${bedMoreBtn('khole')}</div>
     <div class="muted">Width:</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${KH_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(!KHL.mtm && x === KHL.w)}" data-act="khW" data-w="${x}">${x}</button>`).join('')}</div>
     <div class="muted">Gable height:</div>${robeGrid(2, KH_HEIGHTS.map(h => b('khH', h, h + ' high', !KHL.mtm && KHL.h === h)).join(''))}
     <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="khMtm" ${KHL.mtm ? 'checked' : ''}><span><b>MTM</b> (made to measure)</span></label>
@@ -14450,7 +14450,7 @@ function icCard() {
   return `<article class="card card-pad stack" id="bu-ichest" style="max-width:420px">
     <div class="row" style="gap:8px">${chip('H', robeChestZone(ICH))}${chip('Robe', ICH.w)}${chip('D', ICH.d)}${chip('Void', ICH.v)}</div>
     <div style="height:${120 + n * 50}px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${icArt()}</div>
-    <div><h3 style="margin:0">Internal Chest</h3><span class="mono">${esc(icCode())}</span></div>
+    <div class="row"><div><h3 style="margin:0">Internal Chest</h3><span class="mono">${esc(icCode())}</span></div><span class="spacer"></span>${bedMoreBtn('ichest')}</div>
     <div class="muted">To suit a robe this wide:</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${IC_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x === ICH.w)}" data-act="icW" data-w="${x}">${x}</button>`).join('')}</div>
     <div class="muted">Drawers (${ROBE_CH_FRONT} fronts):</div>${robeGrid(5, [1, 2, 3, 4, 5].map(k => b('icN', k, String(k), n === k)).join(''))}
     <div class="muted">Fronts:</div>${robeGrid(2, b('icFront', 'scallop', 'Scalloped', ICH.front !== 'slab') + b('icFront', 'slab', 'Slab', ICH.front === 'slab'))}
@@ -14482,7 +14482,7 @@ function frCard() {
   return `<article class="card card-pad stack" id="bu-frobe" style="max-width:420px">
     <div class="row" style="gap:8px">${chip('H', FRB.h)}${chip('W', FRB.w)}${chip('D', FRB.d)}${chip('Back', 'none')}</div>
     <div style="height:480px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${frArt()}</div>
-    <div><h3 style="margin:0">Frame Robe</h3><span class="mono">${esc(frCode())}</span></div>
+    <div class="row"><div><h3 style="margin:0">Frame Robe</h3><span class="mono">${esc(frCode())}</span></div><span class="spacer"></span>${bedMoreBtn('frobe')}</div>
     <div class="muted">Width:</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${BED_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(!FRB.mtm && x === FRB.w)}" data-act="frW" data-w="${x}">${x}</button>`).join('')}</div>
     <div class="muted">Base:</div>${robeGrid(3, b('frBase', 'legs100', '100mm legs', FRB.base === 'legs100') + b('frBase', 'legs150', '150mm legs', FRB.base === 'legs150') + b('frBase', 'plinth', 'Fix plinth', frPl()))}
     <div class="muted">Hinge drilling:</div>${robeGrid(frHdOpts().length, frHdOpts().map(v => b('frHd', v, ({ none: 'None', left: 'LH gable', right: 'RH gable', both: 'Both' })[v], frHd() === v)).join(''))}
@@ -14495,6 +14495,49 @@ function frCard() {
     ${(DRL_HB.frobe = true, bkRow('frobe'))}
   </article>`;
 }
+/* UNIVERSAL RULE (user, 28 Dec 2026): every cabinet has a More Details page. One page for the standalone bedroom cards:
+   the inside picture, the specification, every part with its size, the technical drawing, and the card itself to change and add it. */
+const BED_DET = {
+  bwall: { name: 'Bedroom Wall Unit', S: () => BWU, art: x => bwuArt(x), card: () => bedUnitCard('bwall'), h: () => BWU.h, base: () => 'None, hangs on the wall', sup: 'Built up' },
+  tbox: { name: 'Top Box', S: () => TBX, art: x => tbxArt(x), card: () => bedUnitCard('tbox'), h: () => TBX.h, base: () => 'None, sits on top of the wardrobe', sup: 'Built up' },
+  khole: { name: 'Knee Hole', S: () => KHL, art: x => khArt(x), card: () => khCard(), h: () => KHL.h, base: () => 'None, fits between two cabinets', sup: 'Built up' },
+  ichest: { name: 'Internal Chest', S: () => ICH, art: x => icArt(x), card: () => icCard(), h: () => robeChestZone(ICH), base: () => 'None, fits between the robe gables', sup: 'Built up' },
+  frobe: { name: 'Frame Robe', S: () => FRB, art: x => frArt(x), card: () => frCard(), h: () => FRB.h, base: () => frPl() ? 'Fix plinth ' + frBaseH() + ' mm' : frBaseH() + ' mm legs', sup: 'Flat pack' }
+};
+function bedDetails(k) {
+  const D = BED_DET[k]; if (!D) return '';
+  const S = D.S(); let L = null, pu = null; try { L = bkLine(k); pu = poUnit(L); } catch (e) { console.error(e); }
+  const code = L ? L.code : '', w = k === 'ichest' ? S.w : +S.w;
+  const row = (a, b) => `<div class="row" style="padding:12px 0;border-bottom:1px solid var(--line,#ffffff14)"><b style="flex:0 0 210px">${a}</b><span class="muted">${b}</span></div>`;
+  const panel = (svg, hgt) => `<div style="height:${hgt}px;border-radius:12px;padding:10px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${svg}</div>`;
+  const inside = { doors: false, mwFront: null, noFronts: true }, tall = D.h() > 1200;
+  const r1 = n => Math.round(n * 10) / 10, pf = (pu && pu.f) || {};
+  const FIT = [['hinges', 'Hinges and back plates'], ['mp', 'Metal pins (MP)'], ['wd', 'Wooden dowels (WD)'], ['pegs', 'Shelf pegs'], ['hangers', 'Wall hangers'], ['plates', 'Wall plates'], ['caps', 'Hanger cover caps'], ['gas', 'Gas stays'], ['hk', 'HK lift up fittings'], ['legs', 'Legs'], ['clips', 'Plinth clips'], ['bedLegs', 'Bedroom legs']];
+  const parts = ((pu && pu.parts) || []).map(p => row(esc(p.name), (p.q || 1) + ' x ' + r1(p.l) + ' x ' + r1(p.w) + ' mm')).join('')
+    + ((pu && pu.faces) || []).map(f => row(esc(f.kind || 'Front'), (f.q || 1) + ' x ' + r1(f.w) + ' wide x ' + r1(f.l) + ' high')).join('')
+    + ((pu && pu.java) || []).map(j => row('Java (DTC) drawer box', 1 + ' x ' + j.h + ' high, ' + j.L + ' runner, ' + r1(j.lw) + ' between the gables')).join('')
+    + FIT.filter(([x]) => +pf[x] > 0).map(([x, n]) => row(n, String(pf[x]))).join('');
+  return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Wardrobes</button>
+  <div class="two-col" style="align-items:start">
+    <div class="stack">
+      ${panel(D.art(inside), tall ? 520 : 380)}
+      <h3 style="margin:8px 0 0;letter-spacing:.08em">SPECIFICATION</h3>
+      <div>${row('Cabinet code', esc(code))}${row(k === 'ichest' ? 'To suit a robe' : 'Width', w + ' mm wide')}${row('Height', D.h() + ' mm')}${row('Depth', S.d + ' mm')}${S.v != null && k !== 'frobe' ? row('Void', S.v + ' mm') : ''}${row('Base', esc(D.base()))}${row('Supplied', D.sup)}</div>
+      <h3 style="margin:8px 0 0;letter-spacing:.08em">PARTS AND FITTINGS</h3>
+      <div>${parts || row('Parts', 'Not available')}</div>
+    </div>
+    <div class="stack">
+      <h1 style="margin:0">${esc(D.name.toUpperCase())}</h1>
+      <span class="mono">${esc(code)}</span>
+      <p class="muted" style="margin:0">${esc(L && L.opt ? L.opt : '')}</p>
+      ${D.card()}
+    </div>
+  </div>
+  <h3 style="margin:24px 0 8px;letter-spacing:.08em">TECHNICAL IMAGE</h3>
+  <div style="max-width:620px">${panel(D.art(Object.assign({ dims: true }, inside)), tall ? 620 : 420)}</div>`;
+}
+A.bedMore = t => { UI.orderCat = t.dataset.k + 'details'; render(); window.scrollTo(0, 0); };
+const bedMoreBtn = k => UI.orderCat === k + 'details' ? '' : `<button class="btn btn-ghost btn-sm" data-act="bedMore" data-k="${k}">More Details ${ic('chevR', 14)}</button>`;
 A.frW = t => { FRB.w = +t.dataset.w || 600; FRB.mtm = false; FRB.h = 2150; bedRefresh('frobe'); };
 A.frBase = t => { FRB.base = ['legs100', 'legs150', 'plinth'].includes(t.dataset.v) ? t.dataset.v : 'plinth'; bedRefresh('frobe'); };
 A.frHd = t => { FRB.hd = ['none', 'left', 'right', 'both'].includes(t.dataset.v) ? t.dataset.v : 'none'; bedRefresh('frobe'); };
@@ -15121,6 +15164,7 @@ function cOrders() {
   if (UI.orderCat === 'mwalldetails') return mwDetails();
   if (UI.orderCat === 'blwalldetails') return blDetails();
   if (UI.orderCat === 'brgdetails') return brgDetails();
+  if (/^(bwall|tbox|khole|ichest|frobe)details$/.test(UI.orderCat || '')) return bedDetails(UI.orderCat.replace(/details$/, ''));
   if (UI.orderCat === 'drsdetails') return drsDetails();
   if (UI.orderCat === 'robes') return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Bedroom</button>
   <div class="page-head"><div><h1>Wardrobes</h1><p>Choose a width from 300 to 1200, then the door hand.</p></div></div>
@@ -15166,7 +15210,7 @@ A.orderType = t => {
   if (o.id === 'cabinets') { UI.orderCat = 'cabinets'; render(); window.scrollTo(0, 0); return; }
   toast(o.name + ' ordering is coming soon');
 };
-A.orderBack = () => { UI.orderCat = ({ drawerdetails: 'bases', basedetails: 'bases', bases: 'kitchen', kitchen: 'cabinets', walls: 'kitchen', larders: 'kitchen', panels: 'kitchen', ffdetails: 'larders', ohldetails: 'larders', lcdetails: 'larders', pandetails: 'larders', sptdetails: 'larders', lpldetails: 'larders', tlrdetails: 'larders', ldydetails: 'larders', brodetails: 'larders', dlwdetails: 'larders', dlrdetails: 'larders',walldetails: 'walls', cwalldetails: 'walls', lwalldetails: 'walls', dwalldetails: 'walls', wwinedetails: 'walls', awalldetails: 'walls', mwalldetails: 'walls', blwalldetails: 'walls', brgdetails: 'walls', drsdetails: 'walls', sinkdetails: 'bases', dldetails: 'bases', bindetails: 'bases', spodetails: 'bases', beldetails: 'bases', winedetails: 'bases', crvdetails: 'bases', mtmdetails: 'bases', cornerdetails: 'bases', ovendetails: 'bases', lshdetails: 'bases', robedetails: 'robes', robes: 'bedroom', bpanels: 'bedroom', bedroom: 'cabinets' })[UI.orderCat] || null; render(); window.scrollTo(0, 0); };
+A.orderBack = () => { UI.orderCat = ({ drawerdetails: 'bases', basedetails: 'bases', bases: 'kitchen', kitchen: 'cabinets', walls: 'kitchen', larders: 'kitchen', panels: 'kitchen', ffdetails: 'larders', ohldetails: 'larders', lcdetails: 'larders', pandetails: 'larders', sptdetails: 'larders', lpldetails: 'larders', tlrdetails: 'larders', ldydetails: 'larders', brodetails: 'larders', dlwdetails: 'larders', dlrdetails: 'larders',walldetails: 'walls', cwalldetails: 'walls', lwalldetails: 'walls', dwalldetails: 'walls', wwinedetails: 'walls', awalldetails: 'walls', mwalldetails: 'walls', blwalldetails: 'walls', brgdetails: 'walls', drsdetails: 'walls', sinkdetails: 'bases', dldetails: 'bases', bindetails: 'bases', spodetails: 'bases', beldetails: 'bases', winedetails: 'bases', crvdetails: 'bases', mtmdetails: 'bases', cornerdetails: 'bases', ovendetails: 'bases', lshdetails: 'bases', robedetails: 'robes', bwalldetails: 'robes', tboxdetails: 'robes', kholedetails: 'robes', ichestdetails: 'robes', frobedetails: 'robes', robes: 'bedroom', bpanels: 'bedroom', bedroom: 'cabinets' })[UI.orderCat] || null; render(); window.scrollTo(0, 0); };
 A.kitchenOpt = t => { UI.orderCat = t.dataset.id; render(); window.scrollTo(0, 0); };
 const baseRefresh = () => { const el = $('#bc'); if (el) el.outerHTML = baseCard(); else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
 const dpRefresh = id => { const el = $('#dp-' + id); if (el) el.outerHTML = dpCard(id); else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
