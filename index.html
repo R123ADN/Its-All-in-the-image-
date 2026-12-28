@@ -9383,7 +9383,8 @@ function baseArt(w, d, h, hinge, vd, opts) {
   q(notched(T, y0 + T, y1 - T, vd, zL), baseShade(col, -0.1));                                                              // inside of the left side (with any Gola notches)
   const zfl = o.golaWall ? d - GOLA_WALL_SB : d;                                                                        // a Gola wall unit has its base set back from the front
   if (!o.noFloor) q([P(T, y0 + T, vd), P(w - T, y0 + T, vd), P(w - T, y0 + T, zfl), P(T, y0 + T, zfl)], baseShade(col, 0.04));            // floor (a dresser without a base has none)
-  const ym = (y0 + y1) / 2, zs = d - 22, LVL = [], RAILS = [];             /* LVL: every horizontal panel drawn ([bottom, top]); RAILS: hanging rail heights; both for the technical drawing */
+  const DS = o.dims ? artShelfInfo(d, vd) : null;                          /* technical drawing: the real shelf set back, holes and fixing of the cabinet on this More Details page */
+  const ym = (y0 + y1) / 2, zs = DS && DS.sb != null ? d - DS.sb : d - 22, LVL = [], RAILS = [];             /* LVL: every horizontal panel drawn ([bottom, top]); RAILS: hanging rail heights; both for the technical drawing */
   const shelf = (xa, xb) => {
     // a robe keeps its shelf near the top, above the hanging rail; a made-to-measure unit spaces o.shelfN shelves evenly
     const ysList = o.shelfAt != null ? [].concat(o.shelfAt) : o.shelfN != null ? Array.from({ length: o.shelfN }, (_, i) => (o.shelfFrom != null ? o.shelfFrom : y0 + T) + (y1 - T - (o.shelfFrom != null ? o.shelfFrom : y0 + T)) * (i + 1) / (o.shelfN + 1)) : [o.robe ? y1 - T - 300 : ym];
@@ -9759,12 +9760,24 @@ function baseArt(w, d, h, hinge, vd, opts) {
     uniq.forEach((u, i) => chain(u.k, i ? w : 0, i ? 1 : -1));
     if (y0 > 0) dim(P(0, y0, d), P(0, y1, d), -off * 2.3, 0, h + 'mm cabinet');
     dim(P(0, 0, d), P(0, y1, d), -off * (y0 > 0 ? 3.6 : 2.3), 0, y1 + (y0 > 0 ? 'mm overall' : 'mm'));
+    /* the shelf holes on the left gable (1, 3 or 5 rows 32 apart, front and back) and how far the first shelf sits back from the front */
+    const shelvesL = LVL.filter(p => !p[4]).sort((p, r) => p[0] - r[0]);
+    if (DS && shelvesL.length) {
+      const nh = DS.mode === 'fixed' ? 0 : DS.mode === 'one' ? 1 : DS.mode === 'five' ? 5 : 3, rr = Math.max(7, fs * 0.16);
+      shelvesL.forEach(([a]) => { for (let i = 0; i < nh; i++) { const yh = a - 9 + (i - (nh - 1) / 2) * 32; [zs - 40, vd + 40].forEach(zh => { const c = P(T + 0.5, yh, zh); out.push(`<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${rr.toFixed(1)}" fill="#fff" stroke="${ink}" stroke-width="${(1.4 * sk).toFixed(1)}"/>`); }); } });
+      if (DS.mode === 'fixed' && !DS.undr) shelvesL.forEach(([a, b]) => { const c = P(T, (a + b) / 2, (vd + zs) / 2); out.push(`<text x="${(c.x + fs * 0.3).toFixed(1)}" y="${(c.y + fs * 0.3).toFixed(1)}" font-size="${(fs * 0.62).toFixed(1)}" fill="${ink}" font-family="sans-serif">fixed</text>`); });
+      const [a0, b0] = shelvesL[shelvesL.length - 1];
+      if (DS.sb > 2.5) dim(P(w - T, b0, zs), P(w - T, b0, d), 0, -fs * 0.9, DS.sb + ' set back', true);
+      else { const c = P(w - T, b0, d); out.push(`<text x="${(c.x - fs * 0.2).toFixed(1)}" y="${(c.y - fs * 0.8).toFixed(1)}" font-size="${(fs * 0.7).toFixed(1)}" fill="${ink}" stroke="#f4f4f2" stroke-width="${(6 * sk).toFixed(1)}" paint-order="stroke" text-anchor="end" font-family="sans-serif">flush with the front</text>`); }
+    }
     /* the width inside the gables, and the depth of the void and shelves */
     dim(P(T, y1 - T, d), P(w - T, y1 - T, d), 0, fs * 1.6, (w - 2 * T) + ' inside');
     RAILS.forEach(([yr, xa, xb]) => { out.push(`<text x="${P((xa + xb) / 2, yr, (vd + zs) / 2).x.toFixed(1)}" y="${(P(0, yr, (vd + zs) / 2).y - 14 * sk).toFixed(1)}" font-size="${(fs * 0.72).toFixed(1)}" fill="${ink}" stroke="#f4f4f2" stroke-width="${(6 * sk).toFixed(1)}" paint-order="stroke" text-anchor="middle" font-family="sans-serif">rail ${Math.round(yr - y0 - T)} up</text>`); });
     const notes = ['Side sizes, floor up: ' + (y0 > 0 ? (o.plinth ? 'plinth' : 'legs') + ', ' : '') + 'open spaces and 18 panels',
       'All panels 18mm thick', o.noBack ? '' : 'Back set in ' + vd + 'mm from the wall (void)',
-      LVL.some(p => !p[4]) ? 'Shelves ' + Math.round(zs - vd) + ' deep, 22 back from the front' : '', LVL.some(p => p[4]) ? 'Fixed shelf full depth' : '',
+      LVL.some(p => !p[4]) ? (DS && DS.depth ? 'Shelves ' + DS.depth + ' deep, ' + (DS.sb <= 2.5 ? 'flush with the front' : 'set back ' + DS.sb + ' from the front') : 'Shelves ' + Math.round(zs - vd) + ' deep') : '', LVL.some(p => p[4]) ? 'Fixed shelf full depth' : '',
+      DS && LVL.some(p => !p[4]) ? 'Shelf holes: ' + (DS.mode === 'fixed' ? 'none, fixed shelf (dowelled and pinned)' : DS.mode === 'one' ? 'one position for each shelf' : (DS.mode === 'five' ? 5 : 3) + ' adjustment holes, 32 apart') : '',
+      DS && DS.undr && DS.mode !== 'fixed' && LVL.some(p => !p[4]) ? 'Shelf undrilled: sits on plain shelf pegs (the gables are still drilled)' : DS && DS.mode !== 'fixed' && LVL.some(p => !p[4]) ? 'Shelf drilled underneath for pin shelf supports' : '',
       y0 > 0 ? (o.plinth ? 'Plinth ' + y0 + ' high' : 'Legs ' + y0 + ' high (adjustable)') : '',
       RAILS.length ? 'Rail ' + Math.round(RAILS[0][2] - RAILS[0][1]) + ' long, 80 under the shelf' : '', RAILS.length ? '"rail X up" = height above the bottom panel' : ''].filter(Boolean);
     const nb = P(0, 0, d), nx = nb.x - off * 3.6, ny = Math.max(...pts.map(p => p.y)) + fs * 1.8;
@@ -12802,12 +12815,24 @@ function bkDoorNote(key) {
 }
 /* Undrilled options on every cabinet (user, 18 Dec 2026): a loose shelf with no shelf peg holes in the gables, and gables with no hinge holes.
    Each shows only on a cabinet that has a shelf / hinges. Base, sink, door-and-drawer and wall units have UNDRILLED next to LEFT / RIGHT / BOTH instead of a tick box. */
-const DRL_SHELF_TXT = 'loose shelf, undrilled (no shelf peg holes in the gables)';
+const DRL_SHELF_TXT = 'undrilled shelf, sits on plain shelf pegs (gables drilled as normal)';
+/* Shelf supports (user, 28 Dec 2026): a drilled shelf sits on supports WITH a pin that goes up into the shelf's holes; an undrilled shelf has no holes and sits on plain pegs.
+   The gables are drilled with the shelf peg rows in BOTH cases, so the undrilled shelf only changes the shelf, never the gables. */
 /* UNIVERSAL RULE (user, 28 Dec 2026): every cabinet's shelves: fixed shelf, one-position holes, 3 adjustment holes (the standard, 3 rows 32 apart as in Cabinet Vision)
-   or 5 adjustment holes; plus a shelf flush with the front. The "Loose shelf, undrilled" box stays. A fixed shelf is dowelled and pinned like the base panel (my reading). */
+   or 5 adjustment holes; plus a shelf flush with the front. The "Undrilled shelf (plain pegs)" box stays and works with 1/3/5 holes. A fixed shelf is dowelled and pinned like the base panel (my reading). */
 const SHELF_HOLES = [['fixed', 'Fixed shelf'], ['one', 'One-position holes'], ['three', '3 adjustment holes'], ['five', '5 adjustment holes']];
 const shelfHoles = s => ['fixed', 'one', 'five'].includes(s && s.shelfHoles) ? s.shelfHoles : 'three';
 const SHELF_HOLES_TXT = { fixed: 'fixed shelves (dowelled and pinned to the gables, no peg holes)', one: 'shelf holes at one position only', three: '3 adjustment holes for each shelf (32 mm apart)', five: '5 adjustment holes for each shelf (32 mm apart)' };
+/* the cabinet shown on the open More Details page (the same key the "with your doors" view uses) */
+const detailsKey = () => { const oc = UI.orderCat || ''; if (!/details$/.test(oc)) return null; const cat = oc.replace(/details$/, ''); return cat === 'drawer' ? 'dp:' + UI.dpId : cat === 'drs' ? 'dresser' : cat === 'wall' && WK === 'g' ? 'wallg' : cat; };
+/* for the technical drawing (user, 28 Dec 2026): how far the shelf really sits back from the front, its depth, the hole option and the fixing, read from the parts list */
+function artShelfInfo(d) {
+  const key = detailsKey(); if (!key) return null;
+  let l, pu; try { l = bkLine(key); pu = poUnit(l); } catch (e) { return null; } if (!pu) return null;
+  const st = noState(key) || {}, sh = (pu.parts || []).find(x => /^Shelf\b/.test(x.name)), back = (pu.parts || []).some(x => /^Back/.test(x.name)), v = l.v == null ? 0 : +l.v;
+  const sb = sh ? Math.max(0, Math.round((d - v - (back ? PO_T : 0) - sh.w) * 10) / 10) : null;
+  return { sb, depth: sh ? sh.w : null, mode: shelfHoles(st), flush: !!st.shelfFlush, undr: !!st.undrShelf, has: !!sh || drlHas(pu).shelf };
+}
 A.shelfHoles = t => { const s = noState(t.dataset.k); if (!s) return; s.shelfHoles = t.dataset.v; if (s.shelfHoles === 'fixed') s.undrShelf = false; const y = window.scrollY; render(); window.scrollTo(0, y); };
 const DRL_HINGE_TXT = 'undrilled for hinges (no hinge holes in the gables, hinges supplied)';
 const DRL_HB = {}, DRL_SB = {};
@@ -12818,9 +12843,9 @@ function drlBlock(key) {
   let h; try { h = drlProbe(bkLine(key)); } catch (e) { return ''; }
   const box = (f, on, label, note) => `<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="drlTog" data-k="${key}" data-f="${f}" ${on ? 'checked' : ''}><span>${label}</span></label>${on ? `<div class="muted" style="font-size:13px;line-height:1.5">${note}.</div>` : ''}`;
   const mode = shelfHoles(s), hb2 = (v, tx) => `<button class="btn btn-secondary btn-sm" style="width:100%;min-width:0;padding:0 6px;font-size:12px;white-space:nowrap;${mode === v ? 'border-bottom:3px solid var(--ink)' : ''}" data-act="shelfHoles" data-k="${key}" data-v="${v}">${mode === v ? '&#9745;' : '&#9744;'} ${tx}</button>`;
-  const opts = h.shelf && !s.undrShelf ? `<div class="muted">Shelf holes:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${SHELF_HOLES.map(([v, tx]) => hb2(v, tx)).join('')}</div>`
+  const opts = h.shelf ? `<div class="muted">Shelf holes:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${SHELF_HOLES.map(([v, tx]) => hb2(v, tx)).join('')}</div>`
     + `<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="drlTog" data-k="${key}" data-f="shelfFlush" ${s.shelfFlush ? 'checked' : ''}><span>Shelf flush with the front</span></label>` : '';
-  return opts + (h.shelf && !sb && mode !== 'fixed' ? box('undrShelf', !!s.undrShelf, 'Loose shelf, undrilled', 'The shelf comes loose and the gables have no shelf peg holes, so the shelf height is set on site') : '')
+  return opts + (h.shelf && !sb && mode !== 'fixed' ? box('undrShelf', !!s.undrShelf, 'Undrilled shelf (sits on plain pegs)', 'The shelf has no holes and sits on plain shelf pegs. The gables are still drilled with the shelf peg holes as normal') : '')
     + (h.hinge && !hb ? box('undrHinge', !!s.undrHinge, 'Undrilled for hinges', 'No hinge holes in the gables, so the hinges are fitted on site. The hinges still come with the cabinet') : '')
     + (h.hinge && hb && s.undrHinge ? `<div class="muted" style="font-size:13px;line-height:1.5">Undrilled: no hinge holes in the gables, so the hinges are fitted on site. The hinges still come with the cabinet.</div>` : '');
 }
@@ -12962,7 +12987,7 @@ function bkLine(key) {
   if (grooveOn(key)) l.opt += ', ' + GROOVE_BASE_TXT;
   if (!l.h) { if (['base', 'sink', 'dl', 'bin', 'spo', 'wine', 'crv', 'oven', 'corner', 'lsh'].includes(key) || key.slice(0, 3) === 'dp:') l.h = bh(noState(key)); else if (key === 'bel') l.h = BEL.h; }
   { const ds = noState(key); if (ds && (ds.undrShelf || ds.undrHinge)) { const dh = drlProbe(l); if (ds.undrShelf && dh.shelf) l.opt += ', ' + DRL_SHELF_TXT; if (ds.undrHinge && dh.hinge) l.opt += ', ' + DRL_HINGE_TXT; } }   /* undrilled options */
-  { const ds = noState(key); if (ds && !ds.undrShelf && (shelfHoles(ds) !== 'three' || ds.shelfFlush) && drlProbe(l).shelf) l.opt += ', ' + [shelfHoles(ds) !== 'three' ? SHELF_HOLES_TXT[shelfHoles(ds)] : '', ds.shelfFlush ? 'shelves flush with the front' : ''].filter(Boolean).join(', '); }   /* shelf options (universal rule, 28 Dec 2026) */
+  { const ds = noState(key); if (ds && (shelfHoles(ds) !== 'three' || ds.shelfFlush) && drlProbe(l).shelf) l.opt += ', ' + [shelfHoles(ds) !== 'three' ? SHELF_HOLES_TXT[shelfHoles(ds)] : '', ds.shelfFlush ? 'shelves flush with the front' : ''].filter(Boolean).join(', '); }   /* shelf options (universal rule, 28 Dec 2026) */
   if (DRW_UNITS[key]) { try { const r = poUnit(l); if (r && r.drw && r.drw.length) { const g = {}; r.drw.forEach(x => { const n = dpDrawerName(x); g[n] = (g[n] || 0) + 1; }); (l.chest || l).opt += ', ' + Object.entries(g).map(([n, c]) => c + ' x ' + n).join(', '); } if (r && r.ct) l.opt += ', ' + ctText(r.ct); } catch (e) { } }   // the drawer boxes the customer picked
   { const mk = key === 'robe' ? null : key, mc = mk && mtmCfg(mk); if (mc && mc.s.mtm) l.opt = 'MTM cabinet (made to measure), ' + l.w + ' wide x ' + (mtmFull(mc) ? bh(mc.s) + ' high x ' : '') + l.d + ' deep' + (mtmFull(mc) ? ', void ' + (l.v || 0) : '') + ', ' + l.opt; }
   { const dp = key === 'panel' ? null : doorPick(UI.orderDoors); if (dp) l.doors = Object.assign(dp, { type: ['robe', 'bwall', 'tbox', 'khole', 'ichest', 'frobe'].includes(key) ? 'Bedroom' : 'Kitchen' }); }   // OS: robes take the bedroom list, everything else the kitchen list                                      // the doors chosen go with every cabinet
@@ -13292,11 +13317,13 @@ function pdfLogo(doc, cx, y) {
   // every cabinet on its own row, laid out like the KBB order sheet: Pos, Qty, Code, L/R, Description, W, H, D, Notes, Price
   const desc = u => { const m = String(u.opt || '').match(/right hand(?: width)? (\d+) mm, left hand(?: width)? (\d+) mm/i); return (m ? u.name + ' - Right Hand Width ' + m[1] + ', Left Hand Width ' + m[2] : u.w + ' ' + u.name) + ' - ' + (u.h ? u.h + ' High ' : '') + u.d + ' Deep'; };
   const lr = u => { const o = u.opt || ''; if (/drawers/i.test(o) && !/hinge/i.test(o)) return 'Drawers'; const m = o.match(/^(left|right)\b/i) || o.match(/\b(left|right)\s+(?:door\s+)?hinge/i); return m ? m[1][0].toUpperCase() : ''; };
+  /* the Notes column (fix 28 Dec 2026): when the door hand is in the L/R column, only the leading hand words are dropped, the rest of the options (shelves etc.) still show */
+  const noteOf = u => { const o = String(u.opt || ''); if (!lr(u)) return o; return o.replace(/^(left|right)\b[^,]*\bhinge\b[^,]*(,\s*|$)/i, ''); };
   const unitTable = (title, list) => { if (y > 250) { doc.addPage(); y = 20; } T(title, M, y + 2, { b: 1, s: 11.5 }); y += 6;
   doc.autoTable({
     startY: y, margin: { left: M, right: M, bottom: 22 }, theme: 'plain',
     head: [['Pos', 'Qty', 'Code', 'L/R', 'Description', 'W', 'H', 'D', 'Notes', 'Price']],
-    body: [].concat(...list.map(u => [[String(u.n), '1', u.code, lr(u), desc(u), String(u.w), u.h ? String(u.h) : '', String(u.d), (/^(left|right)\b/i.test(u.opt || '') || /drawers/i.test(u.opt || '')) && lr(u) ? '' : (u.opt || ''), u.price != null ? GBP(u.price) : 'TBC'].map(pdfTxt)].concat(u.chest ? [[u.n + '.1', '1', '', '', u.chest.name, '', '', '', u.chest.opt, 'incl.'].map(pdfTxt)] : []).concat((u.doorRows || []).map((r, i) => [u.n + '.' + (i + 1 + (u.chest ? 1 : 0)), String(r.q), '', '', r.kind + ': ' + doorText(u.doors, r.kind), String(r.w), String(r.h), '', 'Door size, height x width ' + r.h + ' x ' + r.w + (doorNoteC(r.cost) ? '. ' + doorNoteC(r.cost) : ''), r.cost && r.cost.txt ? r.cost.txt : 'TBC'].map(pdfTxt))))),
+    body: [].concat(...list.map(u => [[String(u.n), '1', u.code, lr(u), desc(u), String(u.w), u.h ? String(u.h) : '', String(u.d), noteOf(u), u.price != null ? GBP(u.price) : 'TBC'].map(pdfTxt)].concat(u.chest ? [[u.n + '.1', '1', '', '', u.chest.name, '', '', '', u.chest.opt, 'incl.'].map(pdfTxt)] : []).concat((u.doorRows || []).map((r, i) => [u.n + '.' + (i + 1 + (u.chest ? 1 : 0)), String(r.q), '', '', r.kind + ': ' + doorText(u.doors, r.kind), String(r.w), String(r.h), '', 'Door size, height x width ' + r.h + ' x ' + r.w + (doorNoteC(r.cost) ? '. ' + doorNoteC(r.cost) : ''), r.cost && r.cost.txt ? r.cost.txt : 'TBC'].map(pdfTxt))))),
     styles: { font: 'helvetica', fontSize: 8.4, cellPadding: { top: 1.8, bottom: 1.8, left: 1, right: 1 }, textColor: [0, 0, 0], lineColor: [120, 120, 120], lineWidth: 0, valign: 'top', overflow: 'linebreak' },
     headStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: 'bold', fontSize: 8.6, lineWidth: { bottom: .35 } },
     bodyStyles: { lineWidth: { bottom: .2 } },
@@ -13320,7 +13347,7 @@ function pdfLogo(doc, cx, y) {
   doc.autoTable({
     startY: y, margin: { left: M, right: M, bottom: 22 }, theme: 'plain',
     head: [['Pos', 'Qty', 'Code', 'L/R', 'Description', 'W', 'H', 'D', 'Notes']],
-    body: [].concat(...s.types.map((t, ti) => { const lrv = lr(t), noteOnly = (/^(left|right)\b/i.test(t.opt || '') || /drawers/i.test(t.opt || '')) && lrv; return [[String(ti + 1), String(t.count), t.code, lrv, desc(t), String(t.w), t.h ? String(t.h) : '', String(t.d), noteOnly ? '' : (t.opt || '')].map(pdfTxt)].concat(t.chest ? [[(ti + 1) + '.1', String(t.count), '', '', t.chest.name, '', '', '', t.chest.opt].map(pdfTxt)] : []); })),   /* an internal chest gets its own line under its cabinet, e.g. 1.1 (user, 21 Dec 2026) */
+    body: [].concat(...s.types.map((t, ti) => { const lrv = lr(t); return [[String(ti + 1), String(t.count), t.code, lrv, desc(t), String(t.w), t.h ? String(t.h) : '', String(t.d), noteOf(t)].map(pdfTxt)].concat(t.chest ? [[(ti + 1) + '.1', String(t.count), '', '', t.chest.name, '', '', '', t.chest.opt].map(pdfTxt)] : []); })),   /* an internal chest gets its own line under its cabinet, e.g. 1.1 (user, 21 Dec 2026) */
     foot: [['', String(s.total), 'Total cabinets', '', '', '', '', '', '']],
     styles: { font: 'helvetica', fontSize: 8.4, cellPadding: { top: 1.8, bottom: 1.8, left: 1, right: 1 }, textColor: [0, 0, 0], lineColor: [120, 120, 120], lineWidth: 0, valign: 'top', overflow: 'linebreak' },
     headStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: 'bold', fontSize: 8.6, lineWidth: { bottom: .35 } },
@@ -13396,10 +13423,10 @@ function poUnit(u) {                                            /* the lighting 
   if (r && sp && sp.s && sp.s.nsf && NSF_KEYS.includes(sp.k)) (r.parts || []).forEach(x => {          /* no seen fixing: the base panel's metal pins become wooden dowels */
     if (!/^(Base panel|Triangular bottom)/i.test(x.name)) return; const n = Math.max(2, Math.ceil(x.w / 200)), m = Math.min(r.f.mp, 2 * n * x.q); r.f.mp -= m; r.f.wd += m; x.name += ' (no seen fixing: wooden dowels only)'; });
   if (r && sp && sp.s && (sp.s.undrShelf || sp.s.undrHinge)) {                  /* undrilled: the loose shelf and the gables (and a hinge blank) say so on the parts list */
-    const h = drlHas(r), sh = sp.s.undrShelf && h.shelf, hi = sp.s.undrHinge && h.hinge, no = [sh ? 'shelf peg' : '', hi ? 'hinge' : ''].filter(Boolean).join(' or ');
-    if (no) (r.parts || []).forEach(x => { if (sh && /^Shelf\b/.test(x.name)) x.name += ' (loose)'; if (/^Gable/.test(x.name)) x.name += ' (undrilled: no ' + no + ' holes)'; else if (hi && /blank/i.test(x.name)) x.name += ' (undrilled: no hinge holes)'; });
+    const h = drlHas(r), sh = sp.s.undrShelf && h.shelf, hi = sp.s.undrHinge && h.hinge;
+    (r.parts || []).forEach(x => { if (sh && /^Shelf\b/.test(x.name) && !/loose/.test(x.name)) x.name += ' (undrilled, sits on plain pegs)'; if (hi && /^Gable/.test(x.name)) x.name += ' (undrilled: no hinge holes)'; else if (hi && /blank/i.test(x.name)) x.name += ' (undrilled: no hinge holes)'; });
   }
-  if (r && sp && sp.s && !sp.s.undrShelf && (shelfHoles(sp.s) !== 'three' || sp.s.shelfFlush)) {   /* shelf options (universal rule, user 28 Dec 2026) */
+  if (r && sp && sp.s && (shelfHoles(sp.s) !== 'three' || sp.s.shelfFlush)) {   /* shelf options (universal rule, user 28 Dec 2026) */
     const mode = shelfHoles(sp.s), full = (r.parts || []).find(x => /^(Base panel|Top panel)/.test(x.name));
     (r.parts || []).forEach(x => {
       if (!/^Shelf\b/.test(x.name) || /loose/.test(x.name)) return;
@@ -14626,7 +14653,9 @@ const angChain = (k, fs, Y, x, panels, top, left) => {
     else k.text(x + (left ? -fs * 0.45 : fs * 0.45), (y1 + y2) / 2, s, { fs: f, a: left ? 'end' : 'start' }); }
 };
 const angNotes = (k, fs, x, y, lines) => { lines.filter(Boolean).forEach((s, i) => k.text(x, y + i * fs * 1.2, s, { fs: fs * 0.72, a: 'start', c: k.mute })); return lines.filter(Boolean).length * fs * 1.2; };
-const angNoteLines = (b, pl, v, sd, inner, rails) => ['Side sizes, from the floor up:', (b ? (pl ? 'plinth' : 'legs') + ', ' : '') + 'open spaces and 18 panels', 'All panels 18mm thick', 'Back set in ' + v + 'mm from the wall', 'Shelves ' + sd + ' deep, 70 back from front',
+const angSB = () => ROBE.shelfFlush ? 0 : 70;                                   /* angle robe shelves sit 70 back from the front, or flush (shelf option) */
+const angHolesTxt = () => 'Shelf holes: ' + ({ fixed: 'none, fixed shelf (dowelled and pinned)', one: 'one position for each shelf', three: '3 adjustment holes, 32 apart', five: '5 adjustment holes, 32 apart' })[shelfHoles(ROBE)] + (shelfHoles(ROBE) === 'fixed' ? '' : ROBE.undrShelf ? '. Shelf undrilled, sits on plain pegs (gables still drilled)' : '. Shelf drilled for pin supports');
+const angNoteLines = (b, pl, v, sd, inner, rails) => ['Side sizes, from the floor up:', (b ? (pl ? 'plinth' : 'legs') + ', ' : '') + 'open spaces and 18 panels', 'All panels 18mm thick', 'Back set in ' + v + 'mm from the wall', 'Shelves ' + sd + ' deep, ' + (angSB() ? angSB() + ' back from the front' : 'flush with the front'), angHolesTxt(),
   b ? (pl ? 'Fix plinth ' + b + ' high' : 'Legs ' + b + ' high (adjustable)') : '', rails ? 'Rail ' + inner + ' long, 70 under its shelf' : '', rails ? '"rail X up" = above the bottom panel' : ''];
 function angDoorSvg() {
   const dd = robeAngDoors(), pair = dd.length > 1, H = Math.max(...dd.map(x => Math.max(x.a, x.b))), fs = Math.max(42, H * 0.03), gap = fs * 9;
@@ -14650,7 +14679,7 @@ function angDoorSvg() {
 }
 function angSideSvg() {                                                          /* front-to-back angle robe: the gable seen from the side (back on the left, front on the right) */
   const d = +ROBE.d, v = +ROBE.v, hf = +ROBE.hl, hb = +ROBE.hr, T = 18, pl = ROBE.base === 'plinth', b = robeBaseH(), H = Math.max(hf, hb) + b, fs = Math.max(42, H * 0.03), k = angSvgKit(fs), Y = y => H - y, g0 = pl ? 0 : b;
-  const ta = z => b + hb + (hf - hb) * z / d;
+  const ta = z => b + hb + (hf - hb) * z / d, ASB = angSB();
   k.poly([[0, Y(g0)], [d, Y(g0)], [d, Y(ta(d))], [0, Y(ta(0))]], '#e6e1d6');
   k.poly([[0, Y(ta(0))], [d, Y(ta(d))], [d, Y(ta(d) - T)], [0, Y(ta(0) - T)]], '#d9d3c6');
   k.poly([[v, Y(b)], [v + T, Y(b)], [v + T, Y(ta(v + T) - T)], [v, Y(ta(v) - T)]], '#cfc8ba');
@@ -14659,18 +14688,18 @@ function angSideSvg() {                                                         
   const lo = Math.min(hf, hb), ty = robeAngTy(), top = b + angTopY() - T, ns = robeAngShelves();
   const levels = ty === 'asr' ? Array.from({ length: ns }, (_, i) => b + T + (angTopY() - 2 * T) * (i + 1) / ns) : ty === 'adhr' ? [b + T + (top - b - T) / 2, top] : [top];
   const bots = Array.from({ length: angBotN() }, (_, i) => b + ANG_BOT_GAP * (i + 1));
-  bots.forEach(ys => k.poly([[v + T, Y(ys)], [d - 70, Y(ys)], [d - 70, Y(ys + T)], [v + T, Y(ys + T)]], '#efeae0', fs * 0.04));   /* bottom shelves */
-  levels.forEach(ys => { k.poly([[v + T, Y(ys)], [d - 70, Y(ys)], [d - 70, Y(ys + T)], [v + T, Y(ys + T)]], '#efeae0', fs * 0.04); if (ty !== 'asr') { k.out.push(`<circle cx="${((v + d - 70) / 2).toFixed(1)}" cy="${Y(ys - 70).toFixed(1)}" r="${(fs * 0.4).toFixed(1)}" fill="#6d6a66"/>`); k.text((v + d - 70) / 2 + fs * 0.7, Y(ys - 70), 'rail ' + Math.round(ys - 70 - b - T) + ' up', { fs: fs * 0.62, a: 'start', c: k.mute }); } });
+  bots.forEach(ys => k.poly([[v + T, Y(ys)], [d - ASB, Y(ys)], [d - ASB, Y(ys + T)], [v + T, Y(ys + T)]], '#efeae0', fs * 0.04));   /* bottom shelves */
+  levels.forEach(ys => { k.poly([[v + T, Y(ys)], [d - ASB, Y(ys)], [d - ASB, Y(ys + T)], [v + T, Y(ys + T)]], '#efeae0', fs * 0.04); if (ty !== 'asr') { k.out.push(`<circle cx="${((v + d - ASB) / 2).toFixed(1)}" cy="${Y(ys - 70).toFixed(1)}" r="${(fs * 0.4).toFixed(1)}" fill="#6d6a66"/>`); k.text((v + d - ASB) / 2 + fs * 0.7, Y(ys - 70), 'rail ' + Math.round(ys - 70 - b - T) + ' up', { fs: fs * 0.62, a: 'start', c: k.mute }); } });
   const pan = [[b, b + T]].concat(levels.concat(bots).map(ys => [ys, ys + T]));
   angChain(k, fs, Y, -fs * 1.8, pan.concat([[b + hb - T, b + hb]]), b + hb, true);       // the back, floor up
   angChain(k, fs, Y, d + fs * 1.8, pan.concat([[b + hf - T, b + hf]]), b + hf, false);   // the front, floor up
   k.hdim(0, d, H + fs * 1.8, d + ' deep', H);
-  k.hdim(v + T, d - 70, Y(b + T) - fs * 1.2, (d - 70 - v - T) + ' shelf');
+  k.hdim(v + T, d - ASB, Y(b + T) - fs * 1.2, (d - ASB - v - T) + ' shelf');
   k.vdim(-fs * 4.6, Y(0), Y(b + hb), 'Back ' + hb + (b ? ' + ' + b + ' base' : ''), 0, true);
   k.vdim(d + fs * 4.6, Y(0), Y(b + hf), 'Front ' + hf + (b ? ' + ' + b + ' base' : ''), d);
   k.text(d / 2, Y(b + Math.max(hf, hb)) - fs * 1.4, 'top slope ' + angDeg(hf, hb, d) + '°', { c: k.mute });
   k.text(0, H + fs * 4.2, 'BACK', { c: k.mute }); k.text(d, H + fs * 4.2, 'FRONT', { c: k.mute });
-  const pad = fs * 7.5, nh = angNotes(k, fs, -pad + fs, H + fs * 6, angNoteLines(b, pl, v, d - 70 - v - T, +ROBE.w - 36, ty !== 'asr'));
+  const pad = fs * 7.5, nh = angNotes(k, fs, -pad + fs, H + fs * 6, angNoteLines(b, pl, v, d - ASB - v - T, +ROBE.w - 36, ty !== 'asr'));
   return `<svg viewBox="${-pad} ${-fs * 5} ${d + 2 * pad} ${H + fs * 11 + nh}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">${k.out.join('')}</svg>`;
 }
 function angElevSvg() {
@@ -14694,7 +14723,7 @@ function angElevSvg() {
   k.vdim(-fs * 4.6, Y(0), Y(b + hl), 'LH ' + hl + (b ? ' + ' + b + ' base' : ''), 0, true);
   k.vdim(w + fs * 4.6, Y(0), Y(b + hr), 'RH ' + hr + (b ? ' + ' + b + ' base' : ''), w);
   k.text(w / 2, Y(b + Math.max(hl, hr)) - fs * 1.4, 'top slope ' + angDeg(hl, hr, w) + '°', { c: k.mute });
-  const pad = fs * 7.5, nh = angNotes(k, fs, -pad + fs, H + fs * 4.5, angNoteLines(b, pl, +ROBE.v, +ROBE.d - 70 - +ROBE.v - T, w - 36, ty !== 'asr'));
+  const pad = fs * 7.5, nh = angNotes(k, fs, -pad + fs, H + fs * 4.5, angNoteLines(b, pl, +ROBE.v, +ROBE.d - angSB() - +ROBE.v - T, w - 36, ty !== 'asr'));
   return `<svg viewBox="${-pad} ${-fs * 5} ${w + 2 * pad} ${H + fs * 9.5 + nh}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">${k.out.join('')}</svg>`;
 }
 function angDetails(kind) {
@@ -15124,7 +15153,8 @@ const BASE_GROUPS = [
   ['base', 'Bases', () => baseCard() + mtmCard()],
   ['sink', 'Sink bases', () => sinkCard() + belCard()],
   ['dl', 'Drawerline', () => dlCard()],
-  ['dp', 'Drawer packs', () => DP_TYPES.filter(t => !t.gola).map(t => dpCard(t.id)).join('') + dpCard(golaDpId())],   /* the two Gola packs share one card (user, 28 Dec 2026) */
+  ['dp', 'Drawer packs', () => DP_TYPES.filter(t => !t.gola).map(t => dpCard(t.id)).join('')],
+  ['gola', 'Gola', () => dpCard(golaDpId())],   /* the two Gola packs share one card, under their own Gola tab (user, 28 Dec 2026) */
   ['po', 'Pull-outs', () => binCard() + spoCard()],
   ['corner', 'Corners', () => cornerCard() + lshCard()],
   ['other', 'Oven, wine & end', () => ovenCard() + wineCard() + crvCard()]
