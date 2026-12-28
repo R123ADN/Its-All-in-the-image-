@@ -9343,7 +9343,7 @@ function baseArt(w, d, h, hinge, vd, opts) {
   const q = (a, fill, sw) => out.push(`<polygon points="${a.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ')}" fill="${fill}" stroke="${baseShade(col, -0.55)}" stroke-width="${sw || 1.2}" stroke-linejoin="round"/>`);
   const ln = (a, b, c, sw) => out.push(`<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="${c}" stroke-width="${sw}" stroke-linecap="round"/>`);
   const qg = (a, op) => out.push(`<polygon points="${a.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ')}" fill="#bcd9e2" fill-opacity="${op}" stroke="#5f8794" stroke-width="1.1" stroke-linejoin="round"/>`);   // clear glass
-  /* drawer heights in 3D: a = { s: side height, top: rail or glass top, glass }. Antaro D is an 84 side with a gallery rail (or glass) up to 203; Legrabox C with glass is an M side plus glass up to 177 */
+  /* drawer heights in 3D: a = { s: side height, top: rail or glass top, glass }. Antaro D is an 84 side with a gallery rail (or glass) up to 199 (Cabinet Vision); Legrabox C with glass is an M side plus glass up to 177 */
   /* a Blum inner front (internal front), grey metal: an end cap each side, a low panel, and on C / D heights a top rail with a gap below it */
   const innerFront = (xl, xr, yf, z, a) => {
     const s = (a && a.s) || 84, top = (a && a.top) || (s > 150 ? s : null), hh = top || s, low = top && s > 150 ? 90 : s, cw = 16, zc = z + 3;
@@ -9936,7 +9936,7 @@ function dlCard() {
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${DL_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x === w)}" data-act="dlW" data-w="${x}">${x}</button>`).join('')}</div>
     ${single ? `<div class="row" style="gap:8px">${hingeButtons('dlHinge', hinge, w, sel)}</div>` : '<p class="muted" style="margin:0">Over 600mm wide, so it takes a pair of doors, two drawers side by side and a centre divider (18mm) for the drawer runners.</p>'}
     <div class="muted">Drawer type:</div>
-    <div class="row" style="gap:6px">${DP_SYSTEMS.map(x => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;padding:0 4px;font-size:12px;white-space:nowrap;${sel(DL.sys === x)}" data-act="dlSys" data-sys="${x}">${DL.sys === x ? '&#9745;' : '&#9744;'} ${x}</button>`).join('')}</div>
+    <div class="row" style="gap:6px">${dpSystems().map(x => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;padding:0 4px;font-size:12px;white-space:nowrap;${sel(DL.sys === x)}" data-act="dlSys" data-sys="${x}">${DL.sys === x ? '&#9745;' : '&#9744;'} ${x}</button>`).join('')}</div>
     ${drwPick('dl')}
     
     ${mtmBlock('dl')}
@@ -9964,7 +9964,7 @@ function dlDetails() {
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px">${DL_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x === w)}" data-act="dlW" data-w="${x}">${x}</button>`).join('')}</div>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
       <div>${row('CABINET', 'Code: ' + dlCode(w))}${row('DRAWER TYPE', DL.sys)}${row('DRAWERS', dlDouble() ? 'Double: 2 drawers side by side' : 'Single drawer')}${row('HINGES', 'Quantity: ' + (posts ? 4 : 2) + ' x hinges')}${row('LEGS', 'Quantity: ' + legQty(w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + clipQty(w) + ' x plinth clips')}${row('CABINET COMPONENT', posts ? 'Quantity: 2 x centre support post (70 x 18 mm) below the drawer, between the pair of doors' : 'None')}</div>
-      <div class="row" style="gap:6px">${DP_SYSTEMS.map(x => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;${sel(DL.sys === x)}" data-act="dlSys" data-sys="${x}">${DL.sys === x ? '&#9745;' : '&#9744;'} ${x}</button>`).join('')}</div>
+      <div class="row" style="gap:6px">${dpSystems().map(x => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;${sel(DL.sys === x)}" data-act="dlSys" data-sys="${x}">${DL.sys === x ? '&#9745;' : '&#9744;'} ${x}</button>`).join('')}</div>
       ${drwPick('dl')}
       ${ocDetail(null)}
       
@@ -10370,7 +10370,7 @@ const ovenArt = (extra, bare) => baseArt(OVEN.w, OVEN.d, BASE_H, 'left', OVEN.v,
   : { doors: false, noBack: true, shelfN: 0, fixedShelfAt: 150 + 4 + OVEN_DRAWER_H + 14 }, extra));      // an oven housing has no back; the fixed shelf the oven stands on is always supplied, at the same height with or without the drawer
 function ovenPick(sel) {
   const opt = (act, v, text, on) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${text}</button>`;
-  return `<div class="muted">Drawer type:</div><div class="row" style="gap:6px;flex-wrap:wrap">${[['none', 'No drawer', !OVEN.drawer]].concat(DP_SYSTEMS.map(x => [x, x + ' drawer', OVEN.drawer && OVEN.sys === x])).map(([v, t, on]) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 auto;min-width:max-content;padding:0 10px;font-size:12px;white-space:nowrap;${sel(on)}" data-act="ovenType" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${t}</button>`).join('')}</div>`;
+  return `<div class="muted">Drawer type:</div><div class="row" style="gap:6px;flex-wrap:wrap">${[['none', 'No drawer', !OVEN.drawer]].concat(dpSystems().map(x => [x, x + ' drawer', OVEN.drawer && OVEN.sys === x])).map(([v, t, on]) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 auto;min-width:max-content;padding:0 10px;font-size:12px;white-space:nowrap;${sel(on)}" data-act="ovenType" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${t}</button>`).join('')}</div>`;
 
 }
 function ovenCard() {
@@ -10513,7 +10513,7 @@ function ohlPOf(s) {                                                            
   const dr = n ? (Array.isArray(s.drs) && s.drs.length === n ? s.drs : def.dr).map((v, i) => ohlSz(v, def.dr[i], 90, 900)) : null;
   return { id: lay, lay, h, ov: 's', mw: 0, open: lay === 'open1', top: ohlSz(s.top, def.top, 100, 1200), bot: n ? null : ohlSz(s.bot, def.bot, 100, 1200), dr };
 }
-const ohlP = () => { if (!DP_SYSTEMS.includes(OHL.sys)) OHL.sys = 'Antaro'; return ohlPOf(OHL); };   // older settings said 'none' for no drawers: the layout decides that now
+const ohlP = () => { if (!dpSystems().includes(OHL.sys)) OHL.sys = 'Antaro'; return ohlPOf(OHL); };   // older settings said 'none' for no drawers: the layout decides that now
 const ohlOpening = p => Math.round((p.h - p.top - 5 - ohlZone(p) - 5 - 2 * 18) * 10) / 10;   // clear height between the two fixed shelves, where the oven goes
 const ohlCode = () => { const p = ohlP(), hc = p.h >= 2060 ? 'T' : 'M', sc = OHL.sys === 'Legrabox' ? 'L' : 'A', fr = p.dr ? (p.dr.every(x => x === p.dr[0]) ? p.dr[0] + 'B' : p.dr.join('X')) : p.bot + 'B';   // follows the supplier pattern, e.g. OHM645TX715B, OHMA2DRW645TX355B
   return lgG(OHL) + 'OH' + hc + (p.dr ? sc + p.dr.length + 'DRW' : '') + (p.open ? 'OPEN' : p.top + 'T') + 'X' + fr + mtmTag('ohl'); };
@@ -10550,7 +10550,7 @@ function ohlPick(sel) {
     <div class="muted">Layout:</div>${grid(OHL_LAYS.map(([v, t]) => btn('ohlLay', v, t, p.lay === v)), 1)}
     <div class="muted">Sizes (mm), height of each door and front:</div>${grid(sizes)}
     <div class="muted" style="font-size:13px;line-height:1.5">Oven opening between the shelves: <b>${op} mm</b>${op < 560 ? ' <span style="color:var(--bad);font-weight:700">· too small for most built-in ovens (about 560 to 600 needed)</span>' : ''}</div>
-    ${p.dr ? `<div class="muted">Drawer type:</div>${grid(DP_SYSTEMS.map(v => btn('ohlSys', v, v, OHL.sys === v)))}${drwPick('ohl')}` : ''}
+    ${p.dr ? `<div class="muted">Drawer type:</div>${grid(dpSystems().map(v => btn('ohlSys', v, v, OHL.sys === v)))}${drwPick('ohl')}` : ''}
     ${p.open && p.dr ? '' : `<div class="muted">Door hinge:</div>${grid(['left', 'right'].map(h => btn('ohlHinge', h, h === 'left' ? 'Left hinge' : 'Right hinge', OHL.hinge === h)))}`}
     ${lgPick('ohlGola', OHL, sel)}`;
 }
@@ -10715,7 +10715,7 @@ function panPick(sel) {
     <div class="muted">Internal chest:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('panChest', 'yes', 'With internal chest', PAN.chest)}${btn('panChest', 'no', 'Without chest', !PAN.chest)}</div>
     ${PAN.chest ? `<div class="muted">Chest drawers:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('panType', '3', '3 drawers', !panPanType())}${btn('panType', '2p1', '2 pan + 1 standard', panPanType())}</div><div class="muted">Drawer fronts:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('panFront', 'scallop', 'Scalloped', !panSlab())}${btn('panFront', 'slab', 'Slab', panSlab())}</div>` : ''}
     ${panW() > 600 ? `<div class="muted">Supplied:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('panSupply', 'flat', 'Flat pack', PAN.supply === 'flat')}${btn('panSupply', 'built', 'Built up', PAN.supply === 'built')}</div>${PAN.supply ? '' : '<div class="muted" style="font-size:13px;line-height:1.5">Over 600 wide: please choose flat pack or built up.</div>'}` : ''}
-    ${PAN.chest ? `<div class="muted">Drawer type:</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${DP_SYSTEMS.concat(['MFC']).map(s => btn('panSys', s, s, PAN.sys === s)).join('')}</div>${PAN.sys === 'MFC' ? '<div class="muted" style="font-size:13px;line-height:1.5">MFC: the same internal chest, with the drawer boxes made from the cabinet board in the same colour.</div>' : ''}${drwPick('pan')}` : ''}
+    ${PAN.chest ? `<div class="muted">Drawer type:</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${dpSystems().filter(x => x !== 'Java').concat(['MFC']).map(s => btn('panSys', s, s, PAN.sys === s)).join('')}</div>${PAN.sys === 'MFC' ? '<div class="muted" style="font-size:13px;line-height:1.5">MFC: the same internal chest, with the drawer boxes made from the cabinet board in the same colour.</div>' : ''}${drwPick('pan')}` : ''}
 `;
 }
 function panCard() {
@@ -12976,7 +12976,7 @@ function bkLine(key) {
     l = { name: robeName(), code: robeCodeNow(it), w: robeL() ? ROBE.rh : robeAng() ? +ROBE.w : ROBE.mtm ? ROBE.w : +it.w, h: robeH(), d: ROBE.d, v: ROBE.v, chest: ROBE.chest ? { name: 'Internal Java (DTC) chest', opt: 'Internal chest: ' + robeChestTxt() } : robeExtRobe() ? { name: 'External Java (DTC) drawers', opt: 'External drawers: ' + robeExtTxt() } : robeSplitInt() ? { name: 'Internal Java (DTC) chest', opt: 'Internal chest: ' + robeSplitChestTxt() } : null, opt: (robeAng() ? (angFB() ? 'Angle robe, sloping front to back: front height ' + ROBE.hl + ' mm, back height ' + ROBE.hr + ' mm, ' : 'Angle robe: LH height ' + ROBE.hl + ' mm, RH height ' + ROBE.hr + ' mm, ') + ROBE.w + ' wide x ' + ROBE.d + ' deep, ' : '') + (ROBE.mtm ? (robeCdRobe() ? 'MTM chest' : 'MTM robe') + ' (made to measure), ' + (robeL() ? 'RH ' + ROBE.rh + ' x LH ' + ROBE.lh : ROBE.w) + ' wide x ' + robeH() + ' high, ' : '') + 'Full top, ' + robeDoorText() + ', ' + robeInsideText() + (ROBE.chest ? ' (see the next line)' : '') + (robeGrooveTxt() ? ', ' + robeGrooveTxt() : '') + (robeCdRobe() ? ', ' : robeL() ? ', 46 x MP, 28 x WD, ' : ', 30 x MP, 12 x WD, ') + robeBaseText() + ', supplied ' + robeSupplied().toLowerCase() };   /* wardrobe project rules (user, 21 Dec 2026); always flat pack */
   } else {
     const id = key.slice(3), tp = dpType(id), s = DPK[id]; if (!tp) return; dpSync(tp, s);
-    const S = drwS(s.sys), hmm = h => h + ' ' + S.h[h].mm;
+    const S = drwS(s.sys), hmm = h => String(h) === String(S.h[h].mm) ? String(h) : h + ' ' + S.h[h].mm;
     l = { name: tp.name, code: dpCode(tp, s.w), w: s.w, d: s.d, v: s.v, opt: s.sys + ' drawers, ' + s.run + ' mm' + (s.sys === 'Legrabox' && (s.hd || LG_RUN[s.run] == null) ? ' 70 kg' : '') + ' runners' + (S ? ', heights ' + s.hts.map(hmm).join(' / ') + ' mm (top to bottom)' : '') + (s.inner ? ', internal front' + (S ? ' ' + hmm(s.inH) + ' mm' : '') : '') + (S && s.glass ? ', ' + (s.sys === 'Legrabox' ? s.gtype + ' glass sides on the C drawers' : 'glass sides on the D drawers') : '') + (s.ct && ctFor(s.w, s.sys, s.run) ? ', ' + ctText(ctFor(s.w, s.sys, s.run)) : '') + (tp.gola ? ', ' + dpGolaText(tp) : '') };
   }
   if (DRW_UNITS[key]) drwUSync(key);
@@ -13089,7 +13089,7 @@ function orderReview() {
   const ncf = (k, l, type, full) => `<label class="field"${full ? ' style="grid-column:1/-1"' : ''}><span class="lbl">${l}</span><input class="input" type="${type || 'text'}" data-chg="ordNc" data-k="${k}" value="${esc(nc[k] || '')}"></label>`;
   const form = `<div class="stack" style="gap:12px">
     ${adm && !so ? ordAdminFields(o, 'draft') : ''}
-    ${adm ? `<label class="field"><span class="lbl">Order for customer</span><select class="input" data-chg="ordCust"><option value="">${so ? 'Choose the customer' : 'Internal order (no customer)'}</option><option value="__new" ${isNew ? 'selected' : ''}>+ New customer (type in their details)</option>${DB.customers.map(c => `<option value="${c.id}" ${d.customerId === c.id ? 'selected' : ''}>${esc(c.company)}</option>`).join('')}</select></label>` : ''}
+    ${adm ? `<label class="field"><span class="lbl">Order for customer</span><select class="input" data-chg="ordCust"><option value="">${so ? 'Choose the customer' : 'Internal order (no customer)'}</option><option value="__new" ${isNew ? 'selected' : ''}>+ New customer (type in their details)</option>${DB.customers.map(c => `<option value="${c.id}" ${d.customerId === c.id ? 'selected' : ''}>${esc(c.company)}</option>`).join('')}</select></label>${basketHasJava() && !javaKitchen() ? '<div style="font-size:13px;line-height:1.5;font-weight:700;color:var(--danger,#b42828)">The basket has Java (DTC) kitchen drawers. Java in the kitchen is only for Fineline and New Edition: change the customer, or change those drawers to Antaro.</div>' : ''}` : ''}
     ${isNew ? `<div class="stack" style="gap:10px;padding:14px;border-radius:12px;border:1px solid var(--line,#ddd)"><b>New customer</b><div class="grid2">${ncf('company', 'Company name')}${ncf('contact', 'Contact name')}${ncf('email', 'Email', 'email')}${ncf('phone', 'Telephone', 'tel')}${ncf('address', 'Address', 'text', 1)}${ncf('postcode', 'Postcode')}</div><p class="muted" style="margin:0;font-size:13px">Saved as a customer when you submit. If they sign up on the website later with the same email, their login links to this account.</p></div>` : ''}
     <label class="field"><span class="lbl">Delivery address (optional)</span><textarea class="input" rows="2" data-chg="ordDeliver" placeholder="Leave empty to deliver to the customer's address">${esc(d.deliverTo || '')}</textarea></label>
     <label class="field"><span class="lbl">Delivery date${dReq ? '' : ' (optional)'}</span><input class="input" type="date" data-chg="ordDate" ${dReq ? 'min="' + minD + '"' : ''} value="${esc(d.deliveryDate || '')}" style="max-width:240px"></label>
@@ -14000,7 +14000,9 @@ const rptSize = u => [u.w, u.h, u.d].map(v => v == null || v === '' ? '-' : Stri
 function rptDrawers(u) {
   let r; try { r = poUnit(u); } catch (e) { r = null; } if (!r) return [];
   const out = [];
-  (r.drw || []).forEach(x => out.push({ name: dpDrawerName(x), sys: x.sys, h: x.h, L: x.L, lw: x.lw, panels: drwPanels(x), hw: x.fo ? [] : [[x.sys + ' runners (pair)' + (x.L ? ', ' + x.L + ' mm' : ''), 1], ['Euro screws for the runners', 2 * (costCfg().euroPerRunner == null ? 4 : costCfg().euroPerRunner)]] }));
+  const javaHw = (h, L) => { const set = (JAVA_SETS[h] || {})[L], fb = String(h) === '172' ? JAVA_FIX.fb172 : JAVA_FIX.fb88; return [[(set ? set[0] + ' - ' : '') + 'Java (DTC) runners and sides, ' + h + ' high, ' + L + ' mm (pair)', 1], [fb[0] + ' - front bracket', 2], [JAVA_FIX.back[0] + ' - back bracket', 2], [JAVA_FIX.cap[0] + ' - cover cap', 2], ['Runner screws', 8]]; };
+  (r.drw || []).filter(x => x.sys === 'Java').forEach(x => out.push({ name: dpDrawerName(x), sys: 'Java', h: x.h, L: x.L, lw: x.lw, panels: drwPanels(x), hw: x.fo ? [] : javaHw(x.h, x.L) }));
+  (r.drw || []).filter(x => x.sys !== 'Java').forEach(x => out.push({ name: dpDrawerName(x), sys: x.sys, h: x.h, L: x.L, lw: x.lw, panels: drwPanels(x), hw: x.fo ? [] : [[x.sys + ' runners (pair)' + (x.L ? ', ' + x.L + ' mm' : ''), 1], ['Euro screws for the runners', 2 * (costCfg().euroPerRunner == null ? 4 : costCfg().euroPerRunner)]] }));
   (r.java || []).forEach(x => { const set = (JAVA_SETS[x.h] || {})[x.L], fb = x.h === 172 ? JAVA_FIX.fb172 : JAVA_FIX.fb88;
     out.push({ name: 'Java (DTC) drawer ' + x.h + ' high, ' + x.L + ' mm runners', sys: 'Java', h: x.h, L: x.L, lw: x.lw, panels: drwPanels({ sys: 'Java', h: x.h, L: x.L, lw: x.lw }),
       hw: [[(set ? set[0] + ' - ' : '') + 'Java (DTC) runners and sides, ' + x.h + ' high, ' + x.L + ' mm (pair)', 1], [fb[0] + ' - front bracket', 2], [JAVA_FIX.back[0] + ' - back bracket', 2], [JAVA_FIX.cap[0] + ' - cover cap', 2], ['Runner screws', 8]] }); });
@@ -14072,7 +14074,7 @@ function cBasket() {
       <div class="row" style="gap:6px"><button class="btn btn-secondary btn-sm" data-act="bkQty" data-id="${l.id}" data-d="-1" aria-label="Fewer">−</button><b style="min-width:28px;text-align:center">${l.qty}</b><button class="btn btn-secondary btn-sm" data-act="bkQty" data-id="${l.id}" data-d="1" aria-label="More">+</button>
       <button class="btn btn-ghost btn-sm" data-act="bkDel" data-id="${l.id}" aria-label="Remove">${ic('trash', 16)}</button></div></div></article>`; }).join('')}
     <div class="row" style="flex-wrap:wrap;gap:8px"><span class="muted">${basketCount()} unit${basketCount() === 1 ? '' : 's'} in the basket · <b class="tnum">${GBP(sum)}</b> ex VAT${unpr ? ' (' + unpr + ' line' + (unpr === 1 ? '' : 's') + ' not priced yet or not fully priced)' : ''}.</span><span class="spacer"></span><button class="btn btn-ghost" data-act="bkClear">Empty basket</button><button class="btn btn-secondary" data-act="draftSaveAsk">${ic('download', 16)} ${UI.basketDraftId ? 'Update draft' : 'Save as draft'}</button><button class="btn btn-primary" data-act="orderFinalise">${ic('check', 16)} Finalise order</button></div></div>`;
-  return `<div class="page-head"><div><h1>Basket</h1><p>The cabinets you have added from New Orders.${UI.basketDraftId && draftById(UI.basketDraftId) ? ' Working on draft <b>' + esc(draftById(UI.basketDraftId).name) + '</b>.' : ''}</p></div></div>${body}${draftsCard()}`;
+  return `<div class="page-head"><div><h1>Basket</h1><p>The cabinets you have added from New Orders.${UI.basketDraftId && draftById(UI.basketDraftId) ? ' Working on draft <b>' + esc(draftById(UI.basketDraftId).name) + '</b>.' : ''}</p></div><div class="actions"><button class="btn btn-primary" data-act="contShop">${ic('cube', 17)} Continue shopping</button></div></div>${body}${draftsCard()}`;
 }
 /* ---------- Saved drafts (user, 18 Dec 2026): a basket can be saved and finished later. Each login sees only its own drafts.
    Shared database: the "drafts" table (supabase/drafts.sql); without it, drafts stay in this browser. ---------- */
@@ -14898,7 +14900,7 @@ const DP_TYPES = [
   { id: 'gd3', name: 'Gola 3 Drawer Base Unit (2 x 160 + 325)', code: 'GBD3', gola: true, hs: [160, 160, 325], cGaps: [1], fronts: [160, 160, 325], open: [170, 0, 0], plain: true },   // user, 9 Nov 2026: 2 x 160 (M drawers) + 325 (D Antaro / C Legrabox)
   { id: 'gd2', name: 'Gola 2 Drawer Base Unit (2 x 325)', code: 'GBD2', gola: true, hs: [325, 325], cGaps: [0], fronts: [325, 325], open: [170, 0], plain: true }       // 2 x 325, D Antaro / C Legrabox
 ];
-const DP_SYSTEMS = ['Antaro', 'Legrabox'];                                   // Merivo hidden until its prices come in (user, 16 Dec 2026)
+const dpSystems = () => typeof javaKitchen === 'function' && javaKitchen() ? ['Java', 'Antaro', 'Legrabox'] : ['Antaro', 'Legrabox'];   // Merivo hidden until its prices come in (user, 16 Dec 2026); Java only for Fineline / New Edition (user, 28 Dec 2026)
 const DP_WIDTHS = Array.from({ length: 19 }, (_, i) => 300 + i * 50);          // 300 to 1200 in 50s
 const DPK = {}; DP_TYPES.forEach(t => DPK[t.id] = { w: 600, sys: 'Antaro', d: 570, v: 50, mtm: false });
 const dpGolaText = t => 'Gola: J profile cut-out ' + GOLA_CUT.d + ' x ' + GOLA_CUT.h + ' mm at the top, and ' + t.cGaps.length + ' x C profile cut-out ' + GOLA_C.d + ' x ' + GOLA_C.h + ' mm ' + (t.hs.length === 3 ? 'between the 160 and the 325 drawer (none between the two 160s)' : 'between the two 325 drawers') + '. Fronts: ' + t.hs.join(' + ') + ' mm';
@@ -14918,7 +14920,7 @@ const dpArt = (t, s, extra) => {
   return baseArt(s.w, s.d, bh(s), 'left', s.v, Object.assign({ doors: false, gola: !!t.gola }, ex));
 };
 const dpLegs = w => [legQty(w), clipQty(w)];
-/* Antaro drawers (price list given 20 Nov 2026), per pair. Runner lengths 270 to 650, standard 450. Heights: M 84, N 68.5, K 116, D 203.
+/* Antaro drawers (price list given 20 Nov 2026), per pair. Runner lengths 270 to 650, standard 450. Heights: M 84, N 68.5, K 116, D 199 (Cabinet Vision, 28 Dec 2026; was 203).
    D drawers carry a gallery rail, or glass sides instead of it. An internal drawer takes an internal front and internal front clips instead of the front fixing clips.
    The sheet lists the last D length as 600; it is read as 650, the same length as the runners and the M sides, at the same price. */
 const ANT_LENS = [270, 350, 400, 450, 500, 550, 650];
@@ -14928,7 +14930,7 @@ const ANT_H = {
   N: { mm: 68.5, sides: { 450: 13.12, 500: 14.30 }, back: 1.31, clip: 0.29, inF: null, inC: null },
   M: { mm: 84, sides: ANT_MD, back: 0.99, clip: 0.29, inF: 5, inC: 3.25 },
   K: { mm: 116, sides: { 400: 18.81, 450: 15.17 }, back: 1.75, clip: 0.29, inF: 5, inC: 3.25 },
-  D: { mm: 203, sides: ANT_MD, rail: { 270: 4.68, 350: 4.84, 400: 4.91, 450: 4.29, 500: 4.36, 550: 5.89, 650: 6.33 }, glass: { 270: 5.76, 350: 6.58, 400: 6.74, 450: 7.10, 500: 7.61, 550: 8.69, 650: 9.76 }, back: 1.92, clip: 0.29, inF: 5, inC: 6.10 }
+  D: { mm: 199, sides: ANT_MD, rail: { 270: 4.68, 350: 4.84, 400: 4.91, 450: 4.29, 500: 4.36, 550: 5.89, 650: 6.33 }, glass: { 270: 5.76, 350: 6.58, 400: 6.74, 450: 7.10, 500: 7.61, 550: 8.69, 650: 9.76 }, back: 1.92, clip: 0.29, inF: 5, inC: 6.10 }
 };
 /* Legrabox (Orion Grey price list given 23 Nov 2026), per pair. Lengths 270 to 650 (no standard runner at 650: 70 kg runners only).
    Heights: N 66.5, M 90.5, K 128.5, C 177, F 241. 70 kg runners on M, C and F from 450. The internal front is a set price (clips included).
@@ -14960,7 +14962,7 @@ const dpFrontsMm = t => { if (t.hs) return t.hs.slice(); const n = t.fronts.leng
 const DP_FIT = { D: 225 };                                                              // a deep front (pan drawer) is 225 or more
 const dpHOpts = (fm, L, sys = 'Antaro') => { const S = drwS(sys); return S ? S.order.filter(h => fm >= S.fit[h] && drwAvail(sys, h, L)) : []; };
 const dpInOpts = (L, sys = 'Antaro') => { const S = drwS(sys); return S ? S.inH.filter(h => S.h[h].inF != null && drwAvail(sys, h, L)) : []; };
-const dpDefH = (fm, sys = 'Antaro', L) => { const S = drwS(sys) || DRW_SYS.Antaro, ok = L ? dpHOpts(fm, L, sys) : S.order.filter(h => fm >= S.fit[h]); return (fm >= DP_FIT.D ? S.pref : ['M']).find(h => ok.includes(h)) || ok[ok.length - 1] || 'M'; };   // deep fronts get the deep drawer, the rest M
+const dpDefH = (fm, sys = 'Antaro', L) => { const S = drwS(sys) || DRW_SYS.Antaro, ok = L ? dpHOpts(fm, L, sys) : S.order.filter(h => fm >= S.fit[h]); return (fm >= DP_FIT.D ? S.pref : [S.std || 'M']).find(h => ok.includes(h)) || ok[ok.length - 1] || 'M'; };   // deep fronts get the deep drawer, the rest M
 const dpHOptsT = (t, i, fm, L, sys) => dpHOpts(fm, L, sys).filter(h => !(t.lim && t.lim[i]) || t.lim[i].includes(h));            // a pack can limit which heights each drawer takes (4 Drawer: 3 x M + 1 deep)
 const dpDefT = (t, i, fm, sys, L) => { const o = dpHOptsT(t, i, fm, L, sys), d = dpDefH(fm, sys, L); return o.includes(d) ? d : o.includes('M') ? 'M' : o[0] || d; };
 const dpInnerHost = t => { if (t.innerHost != null) return t.innerHost; const fm = dpFrontsMm(t), i = fm.findIndex(f => f >= DP_FIT.D); return i < 0 ? fm.length - 1 : i; };
@@ -14973,7 +14975,7 @@ function dpSync(t, s) {
   if (lens.length && !lens.includes(s.run)) s.run = lens.filter(L => L <= s.run).pop() || lens[0];
   if (!Array.isArray(s.hts) || s.hts.length !== fm.length) s.hts = fm.map((f, i) => dpDefT(t, i, f, s.sys, s.run));
   if (S) s.hts = s.hts.map((h, i) => dpHOptsT(t, i, fm[i], s.run, s.sys).includes(h) ? h : dpDefT(t, i, fm[i], s.sys, s.run));
-  if (t.internal) s.inner = true; else s.inner = !!s.inner;
+  if (t.internal) s.inner = true; else s.inner = !!s.inner && s.sys !== 'Java';   // Java (DTC) has no internal front
   if (S && !dpInOpts(s.run, s.sys).includes(s.inH)) s.inH = 'M';
   { const m = dpMerge(t, s); if (S && m > 0) { const io = dpInOpts(s.run, s.sys); if (!io.includes(s.hts[m - 1])) s.hts[m - 1] = io.includes('M') ? 'M' : io[0] || s.hts[m - 1]; s.inH = s.hts[m - 1]; } }   // the internal drawer takes the internal front, so its height must have one
   s.glass = !!s.glass && dpHasG(s);
@@ -14992,9 +14994,9 @@ const dpDrawers = (t, s) => {
 /* drawer bottom and back, cut from the 16mm pre-edged drawer board (no edging). lw = the opening between the gables, L = the runner length.
    PLACEHOLDER sizes, to be confirmed by the factory: bottom = (lw - bw) x (L - bd), back = (lw - kw) x the back height for the drawer height. */
 const DRW_PANEL = {
-  Antaro: { bw: 75, bd: 10, kw: 87, kh: { N: 44, M: 59, K: 91, D: 59 } },
+  Antaro: { bw: 77, bd: 24, kw: 89, kh: { N: 68.5, M: 84, K: 116, D: 199 } },   /* Cabinet Vision Drawer Check List, job 20557 KTF (user, 28 Dec 2026): bottom = opening - 77 by runner - 24, back = opening - 89 by the drawer height (M 84, D 199; N and K the same rule, only the height differs) */
   Legrabox: { bw: 35, bd: 10, kw: 38, kh: { N: 40, M: 63, K: 101, C: 150, F: 214 } },
-  Java: { bw: 75, bd: 10, kw: 87, kh: { 88: 59, 172: 150 } }   /* my estimate from Antaro / Legrabox, to be checked */
+  Java: { bw: 19, bd: 30, kw: 40, kh: { 88: 63, 172: 148 } }   /* Cabinet Vision Drawer Check List, job 20302 Fineline (user, 28 Dec 2026): bottom = opening - 19 by runner - 30, back = opening - 40 by 63 (88 high) or 148 (172 high) */
 };
 const DRW_BOARD = 'Drawer board 16mm pre-edged';
 /* Java (DTC) Elite drawers, bedroom only (Sykes cost prices, user 21 Dec 2026): 88 high is the standard drawer, 172 the pan drawer; 126 is never offered.
@@ -15002,6 +15004,30 @@ const DRW_BOARD = 'Drawer board 16mm pre-edged';
 const JAVA_SETS = { 88: { 270: ['SYH130', 6.85], 300: ['SYH131', 7.10], 350: ['SYH132', 7.80], 400: ['SYH133', 7.95], 450: ['SYH134', 7.80] }, 172: { 270: ['SYH140', 9.00], 300: ['SYH141', 9.50], 350: ['SYH142', 9.97], 400: ['SYH143', 10.71], 450: ['SYH144', 10.80] } };
 const JAVA_FIX = { fb88: ['ITS88FB', 0.32], fb172: ['ITS172FB', 1.05], back: ['ITSBACKBRKT', 0.21], cap: ['ITSCOVERCAP', 0.12] };
 const javaLen = inside => [450, 400, 350, 300, 270].find(L => L + DP_CLEAR <= inside) || 270;
+/* Java (DTC) in the KITCHEN, only for the Fineline and New Edition accounts (UNIVERSAL RULE, user 28 Dec 2026): their own login, or a staff order for them.
+   Everyone else keeps Antaro / Legrabox in the kitchen and Java only in the bedroom. DTC has 2 heights: 88 the standard drawer, 172 the pan drawer.
+   Priced per drawer as the bedroom Java: the DTC set (runners and sides) + 2 front brackets + 2 back brackets + 2 cover caps. */
+const JAVA_LENS = [270, 300, 350, 400, 450];
+DRW_SYS.Java = { lens: JAVA_LENS, run: Object.fromEntries(JAVA_LENS.map(L => [L, 0])), run70: null,
+  h: { 88: { mm: 88, sides: Object.fromEntries(JAVA_LENS.map(L => [L, JAVA_SETS[88][L][1]])), back: 0, clip: 0, inF: null }, 172: { mm: 172, sides: Object.fromEntries(JAVA_LENS.map(L => [L, JAVA_SETS[172][L][1]])), back: 0, clip: 0, inF: null } },
+  order: ['88', '172'], fit: { 88: 100, 172: 200 }, pref: ['172'], std: '88', glassH: null, inH: [] };
+const JAVA_KITCHEN_RX = /fineline|new\s*edition/i;
+const ordForCust = () => { if (UI.route && UI.route.startsWith('a-')) { const d = UI.orderDraft || {}; return d.customerId === '__new' ? (d.nc || null) : cust(d.customerId); } return typeof me === 'function' ? me() : null; };
+const javaKitchen = () => { const c = ordForCust(); return !!c && JAVA_KITCHEN_RX.test(c.company || ''); };
+let drwTouched = new WeakSet();
+/* staff: who the order is for, chosen at the top of New Orders (the same choice as "Order for customer" when finalising), so Java shows for Fineline / New Edition */
+const ordForBox = () => {
+  if (!(UI.route || '').startsWith('a-')) return '';
+  UI.orderDraft = UI.orderDraft || { reference: '', notes: '', customerId: '', nc: {}, deliverTo: '' }; const d = UI.orderDraft;
+  return `<section class="card" style="margin-bottom:16px"><label class="field"><span class="lbl">Ordering for</span><select class="input" data-chg="ordCust"><option value="">Choose the customer (it can be changed when you finalise)</option>${d.customerId === '__new' ? '<option value="__new" selected>New customer</option>' : ''}${DB.customers.map(c => `<option value="${c.id}" ${d.customerId === c.id ? 'selected' : ''}>${esc(c.company)}</option>`).join('')}</select></label>${javaKitchen() ? '<div class="muted" style="font-size:13px;line-height:1.5;margin-top:6px">This customer has <b>Java (DTC)</b> drawers in the kitchen: 88 the standard drawer, 172 the pan drawer.</div>' : ''}</section>`;
+};
+const basketHasJava = () => (UI.basket || []).some(l => { const s = (l.spec || {}).s || {}; return s.sys === 'Java' || (s.uh && s.sys === 'Java'); });
+/* the kitchen drawer cards default to Java for these two accounts (a system the user picks on purpose is kept); Java never stays on for anyone else */
+function drwCustSync() {
+  const j = javaKitchen(), key = j ? 'J' : 'N'; if (UI.drwKey !== key) { UI.drwKey = key; drwTouched = new WeakSet(); }
+  /* not the pan unit or the internal-drawer pack: they need internal fronts, and Java (DTC) has none */
+  [].concat(Object.entries(typeof DPK === 'object' ? DPK : {}).filter(([id]) => { try { return !dpType(id).internal; } catch (e) { return true; } }).map(e => e[1]), [DL, OVEN, OHL]).forEach(s => { if (!s || typeof s !== 'object') return; if (j && s.sys === 'Antaro' && !drwTouched.has(s)) s.sys = 'Java'; else if (!j && s.sys === 'Java') s.sys = 'Antaro'; });
+}
 /* Vogue 'Antaro' cutlery trays, 422 deep, charcoal (cost prices given 23 Nov 2026). The tray is the cabinet width less 86. Antaro drawers on 450 runners only. */
 const CUTLERY = [['CT1015', 214, 300, 3.07], ['CT1016', 314, 400, 4.09], ['CT1017', 364, 450, 4.09], ['CT1018', 414, 500, 4.28], ['CT1019', 514, 600, 5.07], ['CT1021', 714, 800, 8.10], ['CT1022', 814, 900, 8.98], ['CT1023', 914, 1000, 9.86]].map(([code, w, cab, p]) => ({ code, w, cab, p, d: 422 }));
 /* Vogue 'Legna' cutlery trays for Legrabox, 423 deep, charcoal (cost prices given 23 Nov 2026): the cabinet width less 79. Legrabox on 450 runners. */
@@ -15022,6 +15048,8 @@ function antDrawerCost(x) {                                                     
   const S = drwS(x.sys), H = S && S.h[x.h], L = x.L; if (!H) return null;
   const tot = parts => ({ total: parts.reduce((a, p) => a + p[1], 0), parts });
   if (x.fo) { if (H.inF == null) return null; return tot([['Internal front', H.inF]].concat(H.inC ? [['Internal front clips', H.inC]] : [])); }
+  if (x.sys === 'Java') { const st = (JAVA_SETS[x.h] || {})[L]; if (!st || x.inner) return null; const fb = String(x.h) === '172' ? JAVA_FIX.fb172 : JAVA_FIX.fb88;   /* Java (DTC) kitchen drawer (Fineline / New Edition) */
+    return tot([['Java (DTC) set ' + st[0] + ' (runners and sides)', st[1]], ['Front fixing brackets ' + fb[0] + ' x 2', 2 * fb[1]], ['Back brackets ' + JAVA_FIX.back[0] + ' x 2', 2 * JAVA_FIX.back[1]], ['Cover caps ' + JAVA_FIX.cap[0] + ' x 2', 2 * JAVA_FIX.cap[1]]]); }
   const run = drwRun70(x) ? S.run70[L] : S.run[L]; let side = H.sides[L]; if (run == null || side == null) return null;
   const parts = [[drwRun70(x) ? 'Runners 70 kg' : 'Runners', run]];
   if (x.sys === 'Antaro' && x.h === 'D') { parts.push(['Sides', side]); const g = (x.glass ? H.glass : H.rail)[L]; if (g == null) return null; parts.push([x.glass ? 'Glass sides' : 'Gallery rail', g]); }
@@ -15032,7 +15060,7 @@ function antDrawerCost(x) {                                                     
   return tot(parts);
 }
 /* how a drawer box is drawn in 3D: the side height, and for Antaro D / Legrabox C with glass, the rail or glass above it */
-const drwAh = (sys, h, glass) => { const S = drwS(sys), H = S && S.h[h]; if (!H) return null; if (sys === 'Antaro' && h === 'D') return { s: 84, top: 203, glass: !!glass }; if (glass && H.glass) return { s: S.h.M.mm, top: H.mm, glass: true }; return { s: H.mm }; };
+const drwAh = (sys, h, glass) => { const S = drwS(sys), H = S && S.h[h]; if (!H) return null; if (sys === 'Antaro' && h === 'D') return { s: 84, top: 199, glass: !!glass }; if (glass && H.glass) return { s: S.h.M.mm, top: H.mm, glass: true }; return { s: H.mm }; };
 /* The customer picks the drawer box on the other drawer cabinets too (Drawerline, oven housing larder, pantry): runner length, height per drawer,
    70 kg runners and glass sides. s.uh holds one height per entry of fms (the front heights the drawers sit behind). */
 const DRW_UNITS = {
@@ -15063,7 +15091,7 @@ function drwPick(k) {
   const run = lens.length ? sel('run', '', lens.map(L => [L, L + (L === DP_RUN_STD ? ' (standard)' : '') + (s.sys === 'Legrabox' && LG_RUN[L] == null ? ' (70 kg only)' : '')]), s.run, 'Runner length (mm)', 150) : `<div class="muted" style="font-size:13px">Too shallow for any runner.</div>`;
   if (!S) return run;
   const labels = U.labels();
-  const heights = `<div class="muted" style="font-size:13px">Drawer box height (mm):</div><div class="row" style="gap:6px;flex-wrap:wrap">${fms.map((f, i) => sel('h', `data-i="${i}"`, dpHOpts(f, s.run, s.sys).filter(h => !U.innerOnly || dpInOpts(s.run, s.sys).includes(h)).map(h => [h, h + ' ' + S.h[h].mm]), s.uh[i], labels[i])).join('')}</div>`;
+  const heights = `<div class="muted" style="font-size:13px">Drawer box height (mm):</div><div class="row" style="gap:6px;flex-wrap:wrap">${fms.map((f, i) => sel('h', `data-i="${i}"`, dpHOpts(f, s.run, s.sys).filter(h => !U.innerOnly || dpInOpts(s.run, s.sys).includes(h)).map(h => [h, String(h) === String(S.h[h].mm) ? String(h) : h + ' ' + S.h[h].mm]), s.uh[i], labels[i])).join('')}</div>`;
   const hd = s.sys === 'Legrabox' && LG_R70[s.run] != null ? (LG_RUN[s.run] == null ? `<div class="muted" style="font-size:13px">${s.run} mm runners come as 70 kg runners only.</div>`
     : `<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="uDrw" data-k="${k}" data-f="hd" ${s.uhd ? 'checked' : ''}><span><b>70 kg runners</b> (heavy duty, on the M, C and F drawers)</span></label>`) : '';
   const gOk = !U.noGlass && fms.some(f => dpHOpts(f, s.run, s.sys).includes(S.glassH)) && drwGlassOk(s.sys, S.glassH, s.run);
@@ -15085,7 +15113,7 @@ CH.uDrw = t => {
 function dpOpts(id) {
   const t = dpType(id), s = DPK[id], lens = dpLens(s), fm = dpFrontsMm(t), S = drwS(s.sys);
   const sel = (chg, extra, opts, cur, lbl, mw) => `<label class="field" style="flex:1;min-width:${mw || 70}px"><span class="lbl">${lbl}</span><select class="select" data-chg="${chg}" data-id="${id}" ${extra}>${opts.map(([v, tx]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${tx}</option>`).join('')}</select></label>`;
-  const hName = h => h + ' ' + S.h[h].mm;
+  const hName = h => String(h) === String(S.h[h].mm) ? String(h) : h + ' ' + S.h[h].mm;   /* Java: 88 / 172, not '88 88' */
   const run = lens.length ? sel('dpRun', '', lens.map(L => [L, L + (L === DP_RUN_STD ? ' (standard)' : '') + (s.sys === 'Legrabox' && LG_RUN[L] == null ? ' (70 kg only)' : '')]), s.run, 'Runner length (mm)', 150)
     : `<div class="muted" style="font-size:13px">Too shallow for any runner: the inside depth is ${Math.round(dpInside(s))} mm and the shortest runner (270) needs ${270 + DP_CLEAR} mm.</div>`;
   const mg = dpMerge(t, s), dLbl = i => i === 0 ? 'Top' : 'Drawer ' + (i + 1);
@@ -15099,7 +15127,7 @@ function dpOpts(id) {
     : `<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="dpGlass" data-id="${id}" ${s.glass ? 'checked' : ''}><span><b>Glass sides</b>${s.sys === 'Antaro' ? ' on the D drawers (in place of the gallery rail)' : ' (made on C height, ' + S.h[gH].mm + ' mm: the deep drawers change to C)'}</span></label>`
       + (s.glass && s.sys === 'Legrabox' ? `<div class="row" style="gap:6px">${sel('dpGtype', '', [['clear', 'Clear glass'], ['smoke', 'Smoke glass']], s.gtype, 'Glass', 150)}</div>` : '');
   const ct = ctTick('dpCt', 'data-id="' + id + '"', s.ct, ctFor(s.w, s.sys, s.run)) || ((s.sys === 'Antaro' || s.sys === 'Legrabox') && CUTLERY.some(c => c.cab === s.w) ? '<div class="muted" style="font-size:13px">Cutlery tray: comes with 450 runners only.</div>' : '');
-  return `${run}${hd}${heights}${inner}${glass}${ct}`;
+  return `${run}${hd}${heights}${s.sys === 'Java' ? '' : inner}${glass}${ct}`;   /* Java (DTC) has no internal front */
 }
 /* UNIVERSAL RULE (user, 28 Dec 2026): the Gola 2 drawer (GBD2) and 3 drawer (GBD3) packs are on ONE card, with a 2 / 3 drawer choice; the code shows on the card */
 const golaDpId = () => UI.golaN === 2 ? 'gd2' : 'gd3';
@@ -15120,7 +15148,7 @@ function dpCard(id) {
     <div class="muted">Width:</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${dpWidths(dpType(id)).map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x === w)}" data-act="dpW" data-id="${id}" data-w="${x}">${x}</button>`).join('')}</div>
     <div class="muted">Drawer type:</div>
-    <div class="row" style="gap:6px">${DP_SYSTEMS.map(x => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;padding:0 4px;font-size:12px;white-space:nowrap;${sel(s.sys === x)}" data-act="dpSys" data-id="${id}" data-sys="${x}">${s.sys === x ? '&#9745;' : '&#9744;'} ${x}</button>`).join('')}</div>
+    <div class="row" style="gap:6px">${dpSystems().filter(x => x !== 'Java' || !t.internal).map(x => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;padding:0 4px;font-size:12px;white-space:nowrap;${sel(s.sys === x)}" data-act="dpSys" data-id="${id}" data-sys="${x}">${s.sys === x ? '&#9745;' : '&#9744;'} ${x}</button>`).join('')}</div>
     ${dpOpts(id)}
     
     ${mtmBlock('dp:' + id)}
@@ -15149,7 +15177,7 @@ function dpDetails() {
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px">${dpWidths(dpType(id)).map(x => `<button class="btn btn-secondary btn-sm" style="${x === w ? 'border-bottom:3px solid var(--ink)' : ''}" data-act="dpW" data-id="${id}" data-w="${x}">${x}</button>`).join('')}</div>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
       <div>${row('CABINET', 'Code: ' + dpCode(t, w))}${row('DRAWER TYPE', s.sys)}${row('RUNNERS', s.run + ' mm' + (s.run === DP_RUN_STD ? ' (standard)' : '') + ', inside depth ' + Math.round(dpInside(s)) + ' mm')}${row('DRAWERS', drw.map((x, i) => (x.fo ? 'Internal front' : (i === 0 ? 'Top' : 'Drawer ' + (i + 1)) + (x.inDr ? ' (internal drawer)' : '')) + ': ' + (x.h ? x.h + ' height (' + drwMm(x) + ' mm)' + (x.fo ? ', internal front only' : '') + (x.sys === 'Antaro' && x.h === 'D' && !x.fo ? (x.glass ? ', glass sides' : ', gallery rail') : x.glass ? ', ' + x.gtype + ' glass sides' : '') + (!x.fo && drwRun70(x) ? ', 70 kg runners' : '') : s.sys)).join('<br>'))}${row('LEGS', 'Quantity: ' + legs + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + clips + ' x plinth clips')}${t.gola ? row('GOLA', dpGolaText(t)) : ''}</div>
-      <div class="row" style="gap:8px">${DP_SYSTEMS.map(x => `<button class="btn btn-secondary" style="flex:1;${s.sys === x ? 'border-bottom:3px solid var(--ink)' : ''}" data-act="dpSys" data-id="${id}" data-sys="${x}">${s.sys === x ? '&#9745;' : '&#9744;'} ${x}</button>`).join('')}</div>
+      <div class="row" style="gap:8px">${dpSystems().filter(x => x !== 'Java' || !t.internal).map(x => `<button class="btn btn-secondary" style="flex:1;${s.sys === x ? 'border-bottom:3px solid var(--ink)' : ''}" data-act="dpSys" data-id="${id}" data-sys="${x}">${s.sys === x ? '&#9745;' : '&#9744;'} ${x}</button>`).join('')}</div>
       ${dpOpts(id)}
       ${ocDetail(null)}
       
@@ -15279,6 +15307,7 @@ const baseFilterBar = () => catFilterBar('base'), baseFilterCards = () => catFil
 A.catFilter = t => { if (t.dataset.p === 'base') UI.baseFilter = t.dataset.v; else (UI.catFilter = UI.catFilter || {})[t.dataset.p] = t.dataset.v; const y = window.scrollY; render(); window.scrollTo(0, y); };
 A.baseFilter = t => { UI.baseFilter = t.dataset.v; const y = window.scrollY; render(); window.scrollTo(0, y); };
 function cOrders() {
+  if (!cOrders.inner) drwCustSync();                                                     // Java kitchen drawers for Fineline / New Edition (user, 28 Dec 2026)
   if (/details$/.test(UI.orderCat || '') && !cOrders.inner) { cOrders.inner = true; try { return withDoorsView(cOrders()); } finally { cOrders.inner = false; } }   // More Details: add the cabinet with its doors closed, in the doors chosen
   if (UI.orderCat === 'drawerdetails') return dpDetails();
   if (UI.orderCat === 'basedetails') return baseDetails();
@@ -15352,7 +15381,7 @@ function cOrders() {
   <div class="page-head"><div><h1>Cabinets</h1><p>Choose the cabinet colour, then which room the cabinets are for.</p></div></div>
   <div style="margin-bottom:16px">${ocSelect()}</div>
   <div class="grid2">${CAB_ROOMS.map(o => `<button class="card card-pad stack" style="text-align:left;cursor:pointer" data-act="cabRoom" data-id="${o.id}"><span class="row">${ic(o.icon, 22)}<b style="font-size:17px">${o.id}</b></span><span class="muted">${o.desc}</span></button>`).join('')}</div>`;
-  return `<div class="page-head"><div><h1>New Orders</h1><p>Choose what you want to order.</p></div></div>
+  return `<div class="page-head"><div><h1>New Orders</h1><p>Choose what you want to order.</p></div></div>${ordForBox()}
   <div class="grid2">${ORDER_TYPES.map(o => `<button class="card card-pad stack" style="text-align:left;cursor:pointer" data-act="orderType" data-id="${o.id}"><span class="row">${ic(o.icon, 22)}<b style="font-size:17px">${o.name}</b></span><span class="muted">${o.desc}</span></button>`).join('')}</div>`;
 }
 A.orderType = t => {
@@ -15367,6 +15396,8 @@ const dpRefresh = id => { const el = $('#dp-' + id); if (el) el.outerHTML = dpCa
 A.dpMore = t => { UI.dpId = t.dataset.id; UI.orderCat = 'drawerdetails'; render(); window.scrollTo(0, 0); };
 A.dpW = t => { DPK[t.dataset.id].w = +t.dataset.w; dpRefresh(t.dataset.id); };
 A.dpSys = t => { DPK[t.dataset.id].sys = t.dataset.sys; dpRefresh(t.dataset.id); };
+/* a drawer system picked on purpose is kept when the Java default runs (Fineline / New Edition, user 28 Dec 2026) */
+[['dpSys', t => DPK[t.dataset.id]], ['dlSys', () => DL], ['ovenType', () => OVEN], ['ohlSys', () => OHL], ['panSys', () => PAN]].forEach(([k, st]) => { const f = A[k]; if (f) A[k] = t => { const s = st(t); if (s) drwTouched.add(s); return f(t); }; });
 CH.dpRun = t => { DPK[t.dataset.id].run = +t.value; dpRefresh(t.dataset.id); };
 CH.dpHt = t => { const s = DPK[t.dataset.id]; if (t.dataset.i === 'in') s.inH = t.value; else s.hts[+t.dataset.i] = t.value; dpRefresh(t.dataset.id); };
 CH.dpInner = t => { DPK[t.dataset.id].inner = !!t.checked; dpRefresh(t.dataset.id); };
@@ -15404,7 +15435,8 @@ A.robeFloor = t => { ROBE.floor = t.dataset.v !== 'no'; robeRefresh(); };
 CH.robeDim = t => { const k = t.dataset.k; let v = Math.round(+t.value); if (!isFinite(v)) v = ROBE[k]; if (k === 'd') v = Math.min(800, Math.max(300, v)); else v = Math.min(Math.max(0, v), ROBE.d - 200); ROBE[k] = v; robeRefresh(); };
 /* the double hanging card: its buttons and boxes change DROBE (swapped in), then both cards are redrawn */
 [A, CH].forEach(H => Object.keys(H).filter(k => /^robe/.test(k) && k !== 'robeMore').forEach(k => { const fn = H[k]; H[k] = t => { const el = t && t.closest && t.closest('[data-robe]'), kd = el ? robeKindOf(el.dataset.robe) : 's'; if (kd === 's') return fn(t); ROBE_PEND = false; withRobe(ROBE_KINDS[kd].st(), () => fn(t)); if (ROBE_PEND) { ROBE_PEND = false; ROBE_CUR = kd; robeRefresh(); } }; }));
-A.orders = () => { UI.orderCat = null; go(UI.route.startsWith('a-') ? 'a-orders' : 'c-orders'); };      // the Admin portal has its own New Orders and Basket pages, with the same cabinets
+A.orders = () => { UI.orderCat = null; go(UI.route.startsWith('a-') ? 'a-orders' : 'c-orders'); };
+A.contShop = () => go(UI.route.startsWith('a-') ? 'a-orders' : 'c-orders');   /* Basket > Continue shopping (user, 28 Dec 2026): back to New Orders, on the list you were last in */      // the Admin portal has its own New Orders and Basket pages, with the same cabinets
 A.cabRoom = t => {
   UI.orderRoom = t.dataset.id;
   if (t.dataset.id === 'Kitchen') { UI.orderCat = 'kitchen'; render(); window.scrollTo(0, 0); return; }
