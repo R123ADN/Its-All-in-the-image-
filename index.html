@@ -10621,9 +10621,9 @@ const lcBlank = () => Math.round((LC.w - lcDoor() - 18.2) * 10) / 10;    // blan
 const lcBlankH = () => Math.round((LC.h - 36.4) * 10) / 10;               // the blank runs between the base and the top: cabinet height - 36.4
 const lcBlankTxt = () => lcBlank() + ' x ' + lcBlankH() + ' mm';
 const lcCode = () => lgG(LC) + (LC.h >= 2060 ? 'LTC' : 'LMC') + LC.w + (LC.side === 'right' ? 'RB' : 'LB') + mtmTag('lc');
-const lcHinges = () => 5;                                                // a full height door: 5 blank corner hinges
+const lcHinges = () => 4;   /* a full height door: 4 blank corner hinges (user, 28 Dec 2026) */
 const LC_LEGS = 6;                                                       // the corner larder stands on 6 legs
-/* Larders over 700 wide: 6 legs and 3 plinth clips. Hinges: 5 on a door that hangs on a blank, 10 for a larder without a blank (a pair of tall doors). */
+/* Larders over 700 wide: 6 legs and 3 plinth clips. Hinges: 4 on every full height door (8 for a pair); split doors 3 on the top door and 2 on the bottom (user, 28 Dec 2026). */
 const tallLegs = w => w > 700 ? 6 : legQty(w), tallClips = w => w > 700 ? 3 : clipQty(w);
 const lcArt = extra => baseArt(LC.w, LC.d, LC.h, 'left', LC.v, Object.assign({ golaSet: lgSet(LC), blank: { side: LC.side, w: lcBlank(), inside: true, door: lcDoor() }, shelfN: 5, fullTop: true, noRail: true }, extra));
 function lcPick(sel) {
@@ -10704,7 +10704,7 @@ const panFronts = s => panPanType(s) ? [PAN_DR, PAN_PAN, PAN_PAN] : [PAN_DR, PAN
 const panZoneOf = s => panFronts(s).reduce((a, b) => a + b, 0) + 2 * 3 + 4;
 const panChestTxt = () => (panPanType() ? '2 x pan drawers and 1 x standard ' + PAN.sys + ' internal drawers' : '3 x ' + PAN.sys + ' internal drawers') + (PAN.sys === 'MFC' ? ' (drawer boxes made in the cabinet colour, on Blum MOVENTO runners)' : '');   // three internal drawers of 160 (a guess), with their gaps; a 32 filler each side of the chest
 const panCode = () => (PAN.h >= 2060 ? 'LTP' : 'LMP') + (PAN.chest ? ({ Antaro: 'A', Legrabox: 'L', Merivo: 'M', MFC: 'MFC' })[PAN.sys] : '') + panW() + mtmTag('pan');
-const panHinges = () => 10;                                                   // no blank: 10 hinges, full height or split doors
+const panHinges = () => panSplit() ? 10 : 8;   /* pair of full height doors: 4 each; split: 3 top + 2 bottom each (user, 28 Dec 2026) */
 const panArt = (extra, bare) => baseArt(panW(), PAN.d, PAN.h, 'left', PAN.v, Object.assign({ doors: !bare, noPost: true, fullTop: true, noRail: true, splitDoors: panSplit() ? { bot: panDoorSizes().bot } : null },
   PAN.chest ? { shelfN: 3, shelfFrom: 150 + panZoneOf() + 18, fixedShelfAt: 150 + panZoneOf() + 18, fillers: { w: PAN_FILL, h: panZoneOf() },
     drawers: { fronts: panFronts(), open: [170, 0, 0], h: panZoneOf() - 4, bottom: true, inset: PAN_FILL, scallop: !panSlab(), mfc: PAN.sys === 'MFC' } } : { shelfN: 5 }, extra));      // with the chest: a fixed shelf on top of the drawers and 2 shelves above; without: 5 equal adjustable shelves
@@ -10787,7 +10787,7 @@ const sptCode = () => (SPT.h >= 2060 ? 'LTSP' : 'LMSP') + (SPT.sys === 'Legrabox
 const sptPair = () => SPT.w > 600;
 const sptSplit = () => SPT.doors === 'split';
 const sptDoorTxt = () => (sptPair() ? 'Pair of ' : 'Single ') + (sptSplit() ? 'split doors (top 1245, bottom ' + (SPT.h - 10 - 1245) + ')' : 'full height door' + (sptPair() ? 's' : '')) + (sptPair() ? '' : ', ' + SPT.hinge + ' hinge');
-const sptHinges = () => sptPair() ? 10 : 5;                                     // no blank: 5 hinges a side (full height, or 3 on the top door and 2 on the bottom)
+const sptHinges = () => sptSplit() ? (sptPair() ? 10 : 5) : (sptPair() ? 8 : 4);   /* full height door: 4 hinges; split: 3 on the top door and 2 on the bottom (user, 28 Dec 2026) */
 const sptArt = (extra, bare) => { drwUSync('spt'); const ah = (SPT.uh || []).map(h => drwAh(SPT.sys, h, !!SPT.uglass && drwGlassOk(SPT.sys, h, SPT.run)));
   return baseArt(SPT.w, SPT.d, SPT.h, hArt(SPT.hinge), SPT.v, Object.assign({ doors: !bare, pair: sptPair(), noPost: true, fullTop: true, noRail: true, splitDoors: sptSplit() ? { bot: SPT.h - 10 - 1245 } : null,
     shelfN: sptShelves(), shelfFrom: 150 + sptZone() + 18, fixedShelfAt: 150 + sptZone() + 18,
@@ -10928,7 +10928,7 @@ function broDetails() {
     <div class="stack">
       <h1 style="margin:0">${BRO.w}MM BROOM LARDER ${BRO.h}</h1><span class="mono">${broCode()}</span>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
-      <div>${row('TOP APERTURE', BRO.top + ' mm, over 1 x fixed shelf')}${row('APERTURES', 'Top ' + BRO.top + ' mm; ' + broLayout().gap + ' mm between the shelves; ' + BRO_LOW + ' mm under the shelves')}${row('IRON BOARD SPACE', BRO_APPT + ' mm internal, on the ' + (BRO.side === 'right' ? 'right' : 'left') + ', with a divider')}${row('FIXED SHELF', 'Quantity: 1 x full width fixed shelf under the top aperture, ' + broSizes().fixed + ' mm')}${row('DIVIDER', 'Quantity: 1 x divider, from the base up to the fixed shelf, ' + broSizes().divider + ' mm, keeping the ' + BRO_APPT + ' mm iron board space')}${row('SHELVES', 'Quantity: ' + broShelves() + ' x adjustable shelves on the ' + (BRO.side === 'right' ? 'left' : 'right') + ' (between the gable and the divider), ' + broSizes().shelf + ' mm')}${row('DOOR', BRO.w > 600 ? 'Pair of full height doors' : 'Full height door, ' + BRO.hinge + ' hinge')}${row('HINGES', 'Quantity: ' + (BRO.w > 600 ? 10 : 5) + ' x hinges')}${row('LEGS', 'Quantity: ' + tallLegs(BRO.w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + tallClips(BRO.w) + ' x plinth clips')}</div>
+      <div>${row('TOP APERTURE', BRO.top + ' mm, over 1 x fixed shelf')}${row('APERTURES', 'Top ' + BRO.top + ' mm; ' + broLayout().gap + ' mm between the shelves; ' + BRO_LOW + ' mm under the shelves')}${row('IRON BOARD SPACE', BRO_APPT + ' mm internal, on the ' + (BRO.side === 'right' ? 'right' : 'left') + ', with a divider')}${row('FIXED SHELF', 'Quantity: 1 x full width fixed shelf under the top aperture, ' + broSizes().fixed + ' mm')}${row('DIVIDER', 'Quantity: 1 x divider, from the base up to the fixed shelf, ' + broSizes().divider + ' mm, keeping the ' + BRO_APPT + ' mm iron board space')}${row('SHELVES', 'Quantity: ' + broShelves() + ' x adjustable shelves on the ' + (BRO.side === 'right' ? 'left' : 'right') + ' (between the gable and the divider), ' + broSizes().shelf + ' mm')}${row('DOOR', BRO.w > 600 ? 'Pair of full height doors' : 'Full height door, ' + BRO.hinge + ' hinge')}${row('HINGES', 'Quantity: ' + (BRO.w > 600 ? 8 : 4) + ' x hinges')}${row('LEGS', 'Quantity: ' + tallLegs(BRO.w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + tallClips(BRO.w) + ' x plinth clips')}</div>
       ${broPick(sel)}${ocDetail(null)}${mtmBlock('bro')}${bkRow('bro')}
     </div></div>
   <h3 style="margin:24px 0 8px;letter-spacing:.08em">TECHNICAL IMAGE</h3><div style="max-width:620px">${panel(broArt({ dims: true }), 640)}</div>`;
@@ -11037,7 +11037,7 @@ const tlrDoorTxt = () => (tlrPair() ? 'Pair of ' : 'Single ') + (tlrSplit() ? 's
 const TLR_WIDTHS = [300, 350, 400, 450, 500, 550, 600, 700, 800, 900, 1000, 1100, 1200], TLR_SHELVES = 5;
 const tlrCode = () => lgG(TLR) + (TLR.h >= 2060 ? 'TL' : 'SL') + TLR.w + mtmTag('tlr');
 const tlrPair = () => TLR.w > 600;
-const tlrHinges = () => tlrPair() ? 10 : 5;
+const tlrHinges = () => tlrSplit() ? (tlrPair() ? 10 : 5) : (tlrPair() ? 8 : 4);   /* full height door: 4 hinges (user, 28 Dec 2026) */
 const tlrArt = (extra, bare) => baseArt(TLR.w, TLR.d, TLR.h, hArt(TLR.hinge), TLR.v, Object.assign({ golaSet: lgSet(TLR), doors: !bare, pair: tlrPair(), noPost: true, fullTop: true, noRail: true, splitDoors: tlrSplit() ? { bot: tlrBot() } : null }, TLR.shelves ? { shelfN: TLR_SHELVES } : { noShelf: true }, extra));
 function tlrPick(sel) {
   const btn = (act, v, text, on) => `<button class="btn btn-secondary btn-sm" style="width:100%;min-width:0;padding:0 6px;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${text}</button>`;
@@ -11163,7 +11163,7 @@ const PAIR_OVER = 596;                                                        //
 const dlrPair = () => dlrDoor().w > PAIR_OVER;
 const dlrDoorW = () => dlrPair() ? Math.floor((dlrDoor().w - 3) / 2) : dlrDoor().w;
 const dlrDoorTxt = () => (dlrPair() ? '2 doors ' : '1 door ') + dlrDoor().h + ' x ' + dlrDoorW() + ' mm';
-const dlrHinges = () => dlrPair() ? 10 : 5;                                                   // 5 hinges, 155 degree
+const dlrHinges = () => dlrPair() ? 8 : 4;   /* full height door: 4 x 155 degree hinges (user, 28 Dec 2026) */
 const dlrClamp = () => { DLR.v = Math.min(100, Math.max(0, DLR.v)); };
 function dlrArt(o) {
   o = Object.assign({ doors: true, dims: false }, o);
@@ -11245,7 +11245,7 @@ function dlrArt(o) {
   return `<svg viewBox="${(bx0 - pad).toFixed(0)} ${(by0 - pad).toFixed(0)} ${(bx1 - bx0 + 2 * pad).toFixed(0)} ${(by1 - by0 + 2 * pad).toFixed(0)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Diagonal larder" style="width:100%;height:100%">${out.join('')}</svg>`;
 }
 /* Kitchen > All Larders: Diagonal Walk-in Larder, 1155 x 1155, 1970 (LMDW) or 2150 (LTDW) high, 570 deep. L-shaped base, diagonal top, one diagonal door
-   (5 x 155 degree hinges), shelves on both wings and a 150 wide wine rack the full inside height, on the left hand or right hand wing.
+   (4 x 155 degree hinges), shelves on both wings and a 150 wide wine rack the full inside height, on the left hand or right hand wing.
    Code: LMDW / LTDW + L or R for the wine rack side, e.g. LMDWR. */
 const DLW = { h: 1970, rh: 1155, lh: 1155, d: 570, v: 50, hand: 'left', side: 'right' };
 const DLW_SHELVES = 5;
@@ -11253,7 +11253,7 @@ const dlwCode = () => (DLW.h === 2150 ? 'LTDW' : 'LMDW') + (DLW.hand === 'right'
 const dlwDoor = () => dlrDoorOf(DLW.rh, DLW.lh, DLW.d, DLW.h);
 const dlwPair = () => dlwDoor().w > PAIR_OVER;                                                        // a door over 600 wide is split into a pair (user, 24 Nov 2026)
 const dlwDoorW = () => dlwPair() ? Math.floor((dlwDoor().w - 3) / 2) : dlwDoor().w;      // each door of the pair: half, less a 3 mm gap
-const dlwHinges = () => dlwPair() ? 10 : 5;
+const dlwHinges = () => dlwPair() ? 8 : 4;   /* full height door: 4 hinges (user, 28 Dec 2026) */
 const dlwDoorTxt = () => (dlwPair() ? '2 doors ' : '1 door ') + dlwDoor().h + ' x ' + dlwDoorW() + ' mm';
 const dlwArt = o => dlrArt(Object.assign({ S: DLW, walk: { side: DLW.side } }, o));
 function dlwPick(sel) {
@@ -12895,7 +12895,7 @@ function bkLine(key) {
   } else if (key === 'dlw') {
     const dd = dlwDoor(); l = { name: 'Diagonal Walk-in Larder', code: dlwCode(), w: DLW.rh, h: DLW.h, d: DLW.d, v: DLW.v, opt: '1155 x 1155, L-shaped base, diagonal top, wine rack 150 wide full height, ' + DLW_SHELVES + ' shelves each side of the rack, ' + dlwDoorTxt() + (dlwPair() ? '' : ', ' + DLW.hand + ' hinge') + ', ' + dlwHinges() + ' x 95 degree +45 angled hinges, 8 x legs' };
   } else if (key === 'bro') {
-    broClamp(); l = { name: 'Broom Larder', code: broCode(), w: BRO.w, h: BRO.h, d: BRO.d, v: BRO.v, opt: (BRO.w > 600 ? 'Pair of full height doors' : 'Full height door, ' + BRO.hinge + ' hinge') + ', top aperture ' + BRO.top + ' mm over a full width fixed shelf, 1 x divider, ' + BRO_APPT + ' mm iron board space on the ' + BRO.side + ', 2 x shelves with ' + BRO_LOW + ' mm clear under them on the ' + (BRO.side === 'right' ? 'left' : 'right') + ', ' + (BRO.w > 600 ? 10 : 5) + ' x hinges, ' + tallLegs(BRO.w) + ' x legs' };
+    broClamp(); l = { name: 'Broom Larder', code: broCode(), w: BRO.w, h: BRO.h, d: BRO.d, v: BRO.v, opt: (BRO.w > 600 ? 'Pair of full height doors' : 'Full height door, ' + BRO.hinge + ' hinge') + ', top aperture ' + BRO.top + ' mm over a full width fixed shelf, 1 x divider, ' + BRO_APPT + ' mm iron board space on the ' + BRO.side + ', 2 x shelves with ' + BRO_LOW + ' mm clear under them on the ' + (BRO.side === 'right' ? 'left' : 'right') + ', ' + (BRO.w > 600 ? 8 : 4) + ' x hinges, ' + tallLegs(BRO.w) + ' x legs' };
   } else if (key === 'ldy') {
     l = { name: 'Laundry Unit', code: ldyCode(), w: LDY.w, h: LDY.h, d: LDY.d, v: LDY.v, opt: ldyText() };
   } else if (key === 'tlr') {
@@ -13185,7 +13185,7 @@ function aOrder(id) {
   if (!o) return `<div class="empty"><h4>Order not found</h4><button class="btn btn-secondary btn-sm" data-act="go" data-to="a-orderlist">Back to orders</button></div>`;
   const steps = ORD_FLOW.map(s => `<button class="btn ${o.status === s ? 'btn-primary' : 'btn-secondary'} btn-sm" data-act="ordStatus" data-id="${o.id}" data-s="${s}">${s}</button>`).join('') + `<button class="btn ${o.status === 'Rejected' ? 'btn-danger' : 'btn-secondary'} btn-sm" data-act="ordStatus" data-id="${o.id}" data-s="Rejected">Rejected</button>`;
   const so = salesOnly();
-  const actions = `<div class="stack" style="gap:10px">${so ? `<p class="muted" style="margin:0">Status: <b>${esc(o.status)}</b>. Discount and delivery are set by the office.</p>` : `<h4 style="margin:0">Discount and delivery</h4>${ordAdminFields(o, o.id)}<h4 style="margin:6px 0 0">Status</h4><div class="row" style="gap:6px;flex-wrap:wrap">${steps}</div>`}<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-act="orderPdf" data-id="${o.id}">${ic('download', 15)} Download PDF</button>${so ? '' : `<button class="btn btn-secondary btn-sm" data-act="orderPo" data-id="${o.id}">${ic('download', 15)} Purchase Order (PDF)</button><button class="btn btn-secondary btn-sm" data-act="orderCabList" data-id="${o.id}">${ic('download', 15)} Cabinet List (PDF)</button><button class="btn btn-secondary btn-sm" data-act="orderDrwList" data-id="${o.id}">${ic('download', 15)} Drawer List (PDF)</button>`}<button class="btn btn-secondary btn-sm" data-act="ordCsv" data-id="${o.id}">${ic('download', 15)} Download cabinets (CSV)</button></div></div>
+  const actions = `<div class="stack" style="gap:10px">${so ? `<p class="muted" style="margin:0">Status: <b>${esc(o.status)}</b>. Discount and delivery are set by the office.</p>` : `<h4 style="margin:0">Discount and delivery</h4>${ordAdminFields(o, o.id)}<h4 style="margin:6px 0 0">Status</h4><div class="row" style="gap:6px;flex-wrap:wrap">${steps}</div>`}<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-act="orderPdf" data-id="${o.id}">${ic('download', 15)} Download PDF</button>${so ? '' : `<button class="btn btn-secondary btn-sm" data-act="orderPo" data-id="${o.id}">${ic('download', 15)} Purchase Order (PDF)</button><button class="btn btn-secondary btn-sm" data-act="orderCabList" data-id="${o.id}">${ic('download', 15)} Cabinet List (PDF)</button><button class="btn btn-secondary btn-sm" data-act="orderDrwList" data-id="${o.id}">${ic('download', 15)} Drawer List (PDF)</button><button class="btn btn-secondary btn-sm" data-act="orderHingeList" data-id="${o.id}">${ic('download', 15)} Hinge List (PDF)</button>`}<button class="btn btn-secondary btn-sm" data-act="ordCsv" data-id="${o.id}">${ic('download', 15)} Download cabinets (CSV)</button></div></div>
     <div><h4 style="margin:0 0 6px">Timeline</h4>${o.timeline.slice().reverse().map(t => `<div class="muted" style="font-size:13px">${esc(fmtDT(t.at))} · ${esc(t.text)}${t.by ? ' · ' + esc(t.by) : ''}</div>`).join('')}</div>`;
   return `<button class="btn btn-ghost btn-sm" data-act="go" data-to="a-orderlist" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Orders</button>
   <div class="page-head"><div><h1>Order ${esc(o.number)}</h1><p>${esc(ordCustomer(o).company)} · ${o.units.length} cabinet${o.units.length === 1 ? '' : 's'}</p></div></div>
@@ -13505,13 +13505,13 @@ function poUnit0(u) {
         { name: 'Top panel (diagonal)', l: RH - T, w: LH - T, ef: ds, er: RH + LH - 2 * T },
         { name: 'Back (wall A)', l: H, w: RH - T }, { name: 'Back (wall B)', l: H, w: LH - T },
         { name: 'Shelf (right hand, across to the rack)', l: RH - 2 * T - 1, w: Dp - 20, q: DLW_SHELVES, ef: RH - 2 * T, er: 0 }, { name: 'Shelf (left hand, rack to gable)', l: LH - d - rk - 1, w: Dp - 20, q: DLW_SHELVES, ef: LH - d - rk, er: 0 },
-        { name: 'Wine rack side', l: IH, w: Dp, q: 2, ef: IH, er: 0 }, { name: 'Wine rack divider (150 x 150 cubbies)', l: 150, w: Dp, q: cells, ef: 150, er: 0 }], doors: door > PAIR_OVER ? [[Math.floor((door - 3) / 2), H - 4], [Math.floor((door - 3) / 2), H - 4]] : [[door, H - 4]], hingesPerDoor: 5 });
-    r.f.mp += 24; r.f.wd += 24; r.f.pegs += 8 * DLW_SHELVES; r.f.hinges = door > PAIR_OVER ? 10 : 5; return r;      // a door over 600 is split into a pair, 5 hinges each
+        { name: 'Wine rack side', l: IH, w: Dp, q: 2, ef: IH, er: 0 }, { name: 'Wine rack divider (150 x 150 cubbies)', l: 150, w: Dp, q: cells, ef: 150, er: 0 }], doors: door > PAIR_OVER ? [[Math.floor((door - 3) / 2), H - 4], [Math.floor((door - 3) / 2), H - 4]] : [[door, H - 4]], hingesPerDoor: 4 });
+    r.f.mp += 24; r.f.wd += 24; r.f.pegs += 8 * DLW_SHELVES; r.f.hinges = door > PAIR_OVER ? 8 : 4; return r;      /* a door over 600 is split into a pair, 4 hinges each */
   }
   if (k === 'bro') {                                                                                    // broom larder: full top, back, fixed shelf under the top aperture, a divider by the 200 space, shelves beside it
     const top = s.top || 350, n = 2, Dp = d - v - T - fe, sw = w - 2 * T - BRO_APPT - T, dh = H - 2 * T - top - T;
-    const r = C({ top: 'full', back: true, shelves: 0, fixed: 1, doors: doorSet(w, H, w > 600), hingesPerDoor: 5, legs: true, extra: [{ name: 'Divider', l: dh, w: Dp, q: 1, ef: dh, er: 0 }].concat(n ? [{ name: 'Shelf', l: poR(sw - 1), w: Dp - 20, q: n, ef: sw, er: 0 }] : []) });
-    r.f.hinges = w > 600 ? 10 : 5; r.f.legs = tallLegs(w); r.f.clips = tallClips(w); r.f.pegs += 4 * n; r.f.mp += 4; r.f.wd += 4; return r;
+    const r = C({ top: 'full', back: true, shelves: 0, fixed: 1, doors: doorSet(w, H, w > 600), hingesPerDoor: 4, legs: true, extra: [{ name: 'Divider', l: dh, w: Dp, q: 1, ef: dh, er: 0 }].concat(n ? [{ name: 'Shelf', l: poR(sw - 1), w: Dp - 20, q: n, ef: sw, er: 0 }] : []) });
+    r.f.hinges = w > 600 ? 8 : 4; r.f.legs = tallLegs(w); r.f.clips = tallClips(w); r.f.pegs += 4 * n; r.f.mp += 4; r.f.wd += 4; return r;
   }
   if (k === 'ldy') {                                                                                    // laundry unit (user, 25 Nov 2026): no base or legs (gables to the floor), 36 mm central shelf, optional pull-out shelf, top door or HK
     const ap = ldyAp(H), pos = s.pos !== false, hk = s.top === 'hk', t0 = ap + LDY_PZ + LDY_CS + ap, topIn = H - T - t0 - T, door = H - t0 - 4, IW = w - 2 * T, Dp = d - v - fe, np = Math.max(2, Math.ceil(Dp / 200)), pw = IW - 10;
@@ -13522,10 +13522,10 @@ function poUnit0(u) {
     r.f.mp += 2 * np; r.f.wd += 2 * np; r.f.legs = 0; r.f.clips = 0; r.f.hk = hk ? 1 : 0; if (pos) r.f.posRun = 1;
     return r;
   }
-  if (k === 'tlr') {                                                                                    // larder unit: full top, back, 5 shelves (or none), tall door(s), 5 hinges a door
+  if (k === 'tlr') {                                                                                    // larder unit: full top, back, 5 shelves (or none), tall door(s), 4 hinges a full height door
     const pair = w > 600, fw = pair ? Math.floor((w - 7) / 2) : w - 4, dd = s.doors === 'split' ? [].concat(...Array(pair ? 2 : 1).fill(0).map(() => [[fw, LARDER_TOP], [fw, H - 10 - LARDER_TOP]])) : doorSet(w, H, pair);
-    const r = C({ top: 'full', back: true, shelves: s.shelves === false ? 0 : 5, doors: dd, hingesPerDoor: 5, legs: true });
-    r.f.hinges = pair ? 10 : 5; r.f.legs = tallLegs(w); r.f.clips = tallClips(w); return lgPo(r, s);
+    const r = C({ top: 'full', back: true, shelves: s.shelves === false ? 0 : 5, doors: dd, hingesPerDoor: 4, legs: true });
+    r.f.hinges = s.doors === 'split' ? (pair ? 10 : 5) : (pair ? 8 : 4); r.f.legs = tallLegs(w); r.f.clips = tallClips(w); return lgPo(r, s);
   }
   if (k === 'lpl') {                                                                                    // pull-out larder: full top, back, no shelves; the door rides on the pull-out frame (no hinges)
     const r = C({ top: 'full', back: true, shelves: 0, doors: [[w - 4, H - 5]], hingesPerDoor: 0, legs: true });
@@ -13536,7 +13536,7 @@ function poUnit0(u) {
   if (k === 'spt') {                                                                                    // space tower: full top, back, fixed top over the 5 internal drawers, 2 shelves, tall doors
     const pair = w > 600, split = s.doors === 'split', dd = split ? (pair ? [[Math.floor((w - 7) / 2), 1245], [Math.floor((w - 7) / 2), 1245], [Math.floor((w - 7) / 2), H - 10 - 1245], [Math.floor((w - 7) / 2), H - 10 - 1245]] : [[w - 4, 1245], [w - 4, H - 10 - 1245]]) : doorSet(w, H, pair);
     const r = C({ top: 'full', back: true, shelves: sptShelves(s), fixed: 1, doors: dd, legs: true });
-    r.f.hinges = pair ? 10 : 5; r.f.legs = tallLegs(w); r.f.clips = tallClips(w);
+    r.f.hinges = split ? (pair ? 10 : 5) : (pair ? 8 : 4); r.f.legs = tallLegs(w); r.f.clips = tallClips(w);
     const fms = sptFms(s), uh = s.uh || fms.map((f, i) => i === 0 && sptCount(s) === 5 ? 'M' : 'D'); r.drw = [];
     fms.forEach((fm, i) => { const x = antDr(1, fm, { h: uh[i], run: s.run, glass: s.uglass, gtype: s.ugtype, hd: s.uhd })[0]; x.inDr = true; r.drw.push(x, { sys: x.sys, L: x.L, h: x.h, inner: true, fo: true }); });   // every drawer carries an internal front
     r.f.runners[s.sys || 'Antaro'] = fms.length; return r;
@@ -13545,7 +13545,7 @@ function poUnit0(u) {
     const chest = s.chest !== false, z = panZoneOf(s), pf = panFronts(s);
     const r = lgPo(C({ top: 'full', back: true, shelves: chest ? 3 : 5, fixed: chest ? 1 : 0, doors: s.doors === 'full' ? doorSet(w, H, true) : [[Math.floor((w - 7) / 2), 1245], [Math.floor((w - 7) / 2), 1245], [Math.floor((w - 7) / 2), H - 10 - 1245], [Math.floor((w - 7) / 2), H - 10 - 1245]], hingesPerDoor: 4, legs: true,
       extra: chest ? [{ name: 'Chest filler', l: z, w: 32, q: 2, ef: z, er: 0 }, ...[...new Set(pf)].map(fh => ({ name: (panSlab(s) ? 'Slab' : 'Scalloped') + ' internal drawer panel (cabinet board)' + (fh === PAN_PAN ? ', pan drawer' : ''), l: poR(w - 2 * T - 4), w: fh, q: pf.filter(x => x === fh).length, ef: 2 * (poR(w - 2 * T - 4) + fh), er: 0 }))] : [] }), s);   // the 3 internal drawer fronts are cut from the cabinet board, scallop on top, edged all round
-    r.f.hinges = 10; r.f.legs = tallLegs(w); r.f.clips = tallClips(w);                                                       // no centre post; split doors: 4 on each top door, 2 on each bottom door
+    r.f.hinges = s.doors === 'full' ? 8 : 10; r.f.legs = tallLegs(w); r.f.clips = tallClips(w);                                                       /* no centre post; full doors: 4 each; split doors: 3 on each top door, 2 on each bottom door */
     if (chest && s.sys === 'MFC') {                                       /* MFC internal chest (user, 18 Dec 2026): the drawer boxes are cut from the cabinet board, on runners; box 40 lower than its front, 13 runner gap each side */
       const ins = d - v - T, L = ANT_LENS.includes(s.run) && s.run + DP_CLEAR <= ins ? s.run : (ANT_LENS.filter(x => x + DP_CLEAR <= ins).pop() || 270), bw = poR(w - 2 * T - 2 * PAN_FILL - 26);
       const ap = (name, l, wd, q, ef) => r.parts.push({ name, l: poR(l), w: poR(wd), q, ef: ef || 0, er: 0 });
@@ -13558,13 +13558,13 @@ function poUnit0(u) {
     const r = C({ top: 'none', bottom: false, back: false, legs: true, legCount: tallLegs(Math.max(RH, LH)), clipCount: tallClips(Math.max(RH, LH)), approx: true, note: 'Diagonal larder parts are an estimate (diagonal panels are listed by their bounding size)',
       extra: [{ name: 'Base panel (diagonal)', l: RH - T, w: LH - T, ef: ds, er: RH + LH - 2 * T }, { name: 'Top panel (diagonal)', l: RH - T, w: LH - T, ef: ds, er: RH + LH - 2 * T },
         { name: 'Back (wall A)', l: H, w: RH - T }, { name: 'Back (wall B)', l: H, w: LH - T },
-        { name: 'Shelf (diagonal)', l: RH - 2 * T - 1, w: LH - 2 * T - 1, q: 5, ef: ds, er: 0 }], doors: door > PAIR_OVER ? [[Math.floor((door - 3) / 2), H - 4], [Math.floor((door - 3) / 2), H - 4]] : [[door, H - 4]], hingesPerDoor: 5 });
-    r.f.hinges = door > PAIR_OVER ? 10 : 5;                                                                   // over 600: a pair, 5 hinges each
+        { name: 'Shelf (diagonal)', l: RH - 2 * T - 1, w: LH - 2 * T - 1, q: 5, ef: ds, er: 0 }], doors: door > PAIR_OVER ? [[Math.floor((door - 3) / 2), H - 4], [Math.floor((door - 3) / 2), H - 4]] : [[door, H - 4]], hingesPerDoor: 4 });
+    r.f.hinges = door > PAIR_OVER ? 8 : 4;                                                                   /* over 600: a pair, 4 hinges each */
     r.f.mp += 16; r.f.wd += 16; r.f.pegs += 20; return r;
   }
   if (k === 'lc') {                                                                                     // corner larder: one door, a blank panel carrying its hinges, 5 shelves, full top and back
     const door = Math.min(Math.max(Math.round(s.door || 500), 300), Math.floor(w - 18.2 - 50), DOOR_MAX), bl = Math.round((w - door - 18.2) * 10) / 10;
-    return lgPo(C({ top: 'full', back: true, shelves: 5, doors: [[door - 4, H - 5]], hingesPerDoor: 5, legs: true, legCount: tallLegs(w), clipCount: tallClips(w), extra: [{ name: 'Blank panel', l: H - 2 * T, w: bl, q: 1, ef: H - 2 * T, er: 0 }] }), s);
+    return lgPo(C({ top: 'full', back: true, shelves: 5, doors: [[door - 4, H - 5]], hingesPerDoor: 4, legs: true, legCount: tallLegs(w), clipCount: tallClips(w), extra: [{ name: 'Blank panel', l: H - 2 * T, w: bl, q: 1, ef: H - 2 * T, er: 0 }] }), s);
   }
   if (k === 'ohl') {                                                                                    // top door, oven opening between two fixed shelves, then a bottom door or drawers; no back
     const p = ohlPOf(Object.assign({}, s, { h: H })), dd = (p.open ? [] : [[w - 4, p.top]]).concat(p.dr ? [] : [[w - 4, p.bot]]);   // the layout and sizes the customer chose
@@ -14045,6 +14045,35 @@ function buildDrwListPdf(o) {
   else R.T('Total drawers: ' + total, R.M, Math.min(R.y, 278), { b: 1, s: 9 });
   return R.finish('Drawer list worked out from the cabinet options. Check the drawer board sizes before cutting.');
 }
+/* Hinge List, like the Cabinet Vision "Hinge Mounting & Boring Locations" (user, 28 Dec 2026): every hinged door, S (single) or P (pair),
+   door height x width, how many hinges, and the hinge centre lines measured from the top of the door: 100 from each end, any more evenly between
+   (CV: 715 door 615 / 100, 1245 door 1145 / 622.5 / 100). The cabinet's hinge total is shared over its doors by height (at least 2 a door). */
+const hingeCentres = (h, n) => { if (n < 2) return [100]; const a = 100, b = h - 100; return Array.from({ length: n }, (_, i) => poR(b - (b - a) * i / (n - 1))); };
+/* HINGE DRILLING RULE (user, 28 Dec 2026), by the door: a short door (e.g. 715, 895) 2 hinges, 100 from the top and 100 from the bottom; a split larder
+   top door (e.g. 1245) 3 hinges, 100 from the top, 100 from the bottom and one in the middle; one full height door 4 hinges, 100 and 750 from the top
+   and 750 and 100 from the bottom. Listed from the top, largest first, like Cabinet Vision. Where the line between them falls (1000 / 1600) is my reading. */
+const HINGE_MID_H = 1000, HINGE_FULL_H = 1600;
+const hingeRule = h => h > HINGE_FULL_H ? [h - 100, h - 750, 750, 100].map(poR) : h > HINGE_MID_H ? [h - 100, h / 2, 100].map(poR) : [poR(h - 100), 100];
+function rptHinges(u) {
+  let r; try { r = poUnit(u); } catch (e) { r = null; } if (!r || !r.faces || !(r.f && r.f.hinges > 0)) return [];
+  const doors = []; r.faces.filter(f => (f.kind || 'Door') === 'Door').forEach(f => { for (let i = 0; i < (f.q || 1); i++) doors.push({ h: poR(f.l), w: poR(f.w) }); });
+  if (!doors.length) return [];
+  doors.forEach(d => { d.c = hingeRule(d.h); d.n = d.c.length; });
+  const g = []; doors.forEach(d => { const e = g.find(x => x.h === d.h && x.w === d.w && x.n === d.n); if (e) e.q++; else g.push(Object.assign({ q: 1 }, d)); });
+  const pair = rptHinge(u) === 'P' || doors.length > 1;
+  return g.map(d => ({ type: pair ? 'P' : 'S', h: d.h, w: d.w, q: d.q, n: d.n, c: d.c, po: r.f.hinges }));
+}
+function buildHingePdf(o) {
+  const R = rptDoc(o, 'Hinge List', 'FOR THE FACTORY');
+  const body = []; let tot = 0;
+  o.units.forEach(u => rptHinges(u).forEach(d => { tot += d.q * d.n; body.push([String(u.n), u.code || '', d.type, d.type === 'P' ? 'P' : rptHinge(u), d.h + ' x ' + d.w, String(d.q), String(d.n), d.c.join(', ')]); }));
+  if (!body.length) R.tbl('', ['Hinges'], [['This order has no hinged doors.']]);
+  else R.tbl('HINGE MOUNTING AND BORING LOCATIONS', ['No.', 'Code', 'Type', 'Hinge', 'Door H x W', 'Doors', 'Hinges a door', 'Hinge centre lines from the top (mm)'], body,
+    { 0: { cellWidth: 10 }, 2: { cellWidth: 11, halign: 'center' }, 3: { cellWidth: 12, halign: 'center' }, 4: { cellWidth: 26 }, 5: { cellWidth: 13, halign: 'right' }, 6: { cellWidth: 17, halign: 'right' } });
+  if (body.length) { R.T('Total hinges: ' + tot, R.M, R.y, { b: 1, s: 9 }); R.y += 6; }
+  { const ls = R.doc.splitTextToSize('Type: S = single door, P = pair of doors. Hinge: L / R = the side the door hinges on, P = a pair. Centres: a short door 100 from the top and bottom; a split larder top door (over 1000) also one in the middle; a full height door (over 1600) 100 and 750 from the top and from the bottom.', R.W - 2 * R.M); R.doc.setFont('helvetica', 'normal'); R.doc.setFontSize(7.5); R.doc.setTextColor(...R.muted); R.doc.text(ls, R.M, Math.min(R.y, 272)); }
+  return R.finish('Hinge list worked out from the cabinet options and the door sizes (door = opening less 4 wide, 5 high).');
+}
 const rptRun = (build, name, errTxt) => async t => {
   if (!window.jspdf || !window.jspdf.jsPDF || !window.jspdf.jsPDF.API.autoTable) { toast('The PDF tool is still loading. Try again in a moment.', { err: 1 }); return; }
   const o = (DB.orders || []).find(x => x.id === t.dataset.id); if (!o) return;
@@ -14055,6 +14084,7 @@ const rptRun = (build, name, errTxt) => async t => {
 };
 A.orderCabList = rptRun(buildCabListPdf, 'Cabinet List', 'The Cabinet List couldn’t be created. Try again.');
 A.orderDrwList = rptRun(buildDrwListPdf, 'Drawer List', 'The Drawer List couldn’t be created. Try again.');
+A.orderHingeList = rptRun(buildHingePdf, 'Hinge List', 'The Hinge List couldn’t be created. Try again.');
 function aOrdersCard() {
   const list = (DB.orders || []).slice(0, 5), fresh = (DB.orders || []).filter(o => o.status === 'Submitted').length;
   return `<section class="card" style="margin-bottom:16px"><div class="card-head"><h3>New orders</h3><span class="tag">${fresh} new</span><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="go" data-to="a-orderlist">All orders ${ic('chevR', 14)}</button></div>
