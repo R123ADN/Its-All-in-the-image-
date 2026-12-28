@@ -14320,7 +14320,7 @@ function bedUnitCard(k) {
     ${bkRow(k)}
   </article>`;
 }
-const bedRefresh = k => { const el = $('#bu-' + k); if (el) el.outerHTML = bedUnitCard(k); else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
+const bedRefresh = k => { const el = $('#bu-' + k); if (el) el.outerHTML = k === 'khole' ? khCard() : k === 'ichest' ? icCard() : bedUnitCard(k);   /* each card redraws as itself (fix 28 Dec 2026: the knee hole was redrawn as a top box) */ else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
 ['bwall', 'tbox'].forEach(k => { const S = () => k === 'bwall' ? BWU : TBX;
   A['bedW_' + k] = t => { S().w = +t.dataset.w || 600; S().mtm = false; bedRefresh(k); };
   A['bedDoors_' + k] = t => { S().doors = t.dataset.v === 'pair' ? 'pair' : 'single'; bedRefresh(k); };
