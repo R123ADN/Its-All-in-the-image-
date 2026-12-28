@@ -12142,14 +12142,21 @@ const pnlClamp = () => { if (!PNL.mtm) { PNL.h = pnlT().h; PNL.w = pnlT().w; } [
 const pnlName = () => PNL.float ? 'Floating Shelf' : pnlT().name;
 const pnlEdgeText = e => ({ all: 'edged all 4 edges', two: 'edged on the 2 long edges', one: 'edged on 1 long edge', none: 'no edging' })[e || PNL.edge] || '';
 const pnlCode = () => pnlT().pre + (PNL.mtm ? PNL.h + 'X' + PNL.w : '') +   /* standard panels: just the code, e.g. WEP, BEP, TEP (user, 21 Dec 2026); MTM adds the size */
-   (PNL.t === 36 ? '-36' : '') + (PNL.float ? '-FS' : '') + (PNL.mtm ? '-MTM' : '');
+   (PNL.t === 36 ? '-36' : '') + (PNL.float ? '-FS' : '') + (pnlGroove() ? '-LG' + ({ front: 'F', centre: 'C', back: 'B' })[pnlGroove()] : '') + (PNL.mtm ? '-MTM' : '');
+/* UNIVERSAL RULE (user, 28 Dec 2026): every 36mm panel can have a lighting groove on the underside, running the full length: 50 in from the front, central, or 50 in from the back */
+const pnlGroove = s => { s = s || PNL; return +s.t === 36 && ['front', 'centre', 'back'].includes(s.groove) ? s.groove : ''; };
+const pnlGrooveTxt = s => { const g = pnlGroove(s); return g ? 'lighting groove ' + WALL_GROOVE.w + ' x ' + WALL_GROOVE.d + ' mm on the underside, along the full length, ' + ({ front: '50 mm in from the front edge', centre: 'central', back: '50 mm in from the back edge' })[g] : ''; };
+A.pnlGroove = t => { PNL.groove = ['front', 'centre', 'back'].includes(t.dataset.v) ? t.dataset.v : 'none'; pnlRefresh(); };
 function pnlArt() {
   pnlClamp();
   const W = 320, HH = 230, m = 36, s = Math.min((W - 2 * m) / PNL.w, (HH - 2 * m) / PNL.h), pw = Math.max(6, PNL.w * s), ph = Math.max(6, PNL.h * s), x = (W - pw) / 2, y = (HH - ph) / 2;
   const col = ocHex(), ed = ocEdge(), eh = ed ? ed.hex : baseShade(col, -0.35), long = PNL.h >= PNL.w, ew = ocEdgeType() === '0.8mm' ? 2 : 3.5;
   const sides = ({ all: ['t', 'r', 'b', 'l'], two: long ? ['l', 'r'] : ['t', 'b'], one: long ? ['r'] : ['t'], none: [] })[PNL.edge] || [];
   const seg = { t: [x, y, x + pw, y], r: [x + pw, y, x + pw, y + ph], b: [x, y + ph, x + pw, y + ph], l: [x, y, x, y + ph] };
-  return `<svg viewBox="0 0 ${W} ${HH}" width="100%" height="100%" role="img" aria-label="${pnlT().name} ${PNL.h} x ${PNL.w} mm"><rect x="${x}" y="${y}" width="${pw}" height="${ph}" fill="${col}" stroke="${baseShade(col, -0.2)}" stroke-width="1"/>${sides.map(k => { const q = seg[k]; return `<line x1="${q[0]}" y1="${q[1]}" x2="${q[2]}" y2="${q[3]}" stroke="${eh}" stroke-width="${ew}" stroke-linecap="square"/>`; }).join('')}<text x="${W / 2}" y="${y - 10}" text-anchor="middle" font-size="12" fill="#666">${PNL.w}</text><text x="${x - 8}" y="${y + ph / 2}" text-anchor="end" dominant-baseline="middle" font-size="12" fill="#666">${PNL.h}</text></svg>`;
+  return `<svg viewBox="0 0 ${W} ${HH}" width="100%" height="100%" role="img" aria-label="${pnlT().name} ${PNL.h} x ${PNL.w} mm"><rect x="${x}" y="${y}" width="${pw}" height="${ph}" fill="${col}" stroke="${baseShade(col, -0.2)}" stroke-width="1"/>${sides.map(k => { const q = seg[k]; return `<line x1="${q[0]}" y1="${q[1]}" x2="${q[2]}" y2="${q[3]}" stroke="${eh}" stroke-width="${ew}" stroke-linecap="square"/>`; }).join('')}<text x="${W / 2}" y="${y - 10}" text-anchor="middle" font-size="12" fill="#666">${PNL.w}</text><text x="${x - 8}" y="${y + ph / 2}" text-anchor="end" dominant-baseline="middle" font-size="12" fill="#666">${PNL.h}</text>${(() => { const g = pnlGroove(); if (!g) return '';   /* the lighting groove, seen through from the underside: a dashed line along the length; the front is the bottom (or right) long edge */
+    const S = long ? PNL.w : PNL.h, off = g === 'centre' ? S / 2 : g === 'front' ? S - 50 : 50, p = off * s;
+    const [x1, y1, x2, y2] = long ? [x + p, y + 4, x + p, y + ph - 4] : [x + 4, y + p, x + pw - 4, y + p];
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#e0a800" stroke-width="2.5" stroke-dasharray="6 4"/><text x="${W / 2}" y="${y + ph + 16}" text-anchor="middle" font-size="11" fill="#8a6a00">lighting groove underneath, ${({ front: '50 from the front', centre: 'central', back: '50 from the back' })[g]} (front = ${long ? 'right' : 'bottom'} edge)</text>`; })()}</svg>`;
 }
 function pnlCard() {
   pnlClamp();
@@ -12164,7 +12171,7 @@ function pnlCard() {
     <div class="muted">Size:</div>${robeGrid(2, robeBtn(sel, 'pnlMtm', 'v', 0, 'Standard size', !PNL.mtm) + robeBtn(sel, 'pnlMtm', 'v', 1, 'MTM (any size)', !!PNL.mtm))}
     ${PNL.mtm ? `<div class="row" style="gap:8px">${num('h', 'Height')}${num('w', t.id === 'plinth' ? 'Length' : 'Width')}</div>` : `<div class="muted" style="font-size:13px;line-height:1.5">Standard size ${t.h} x ${t.w} mm. For any other size choose MTM.</div>`}
     <div class="muted">Thickness:</div>${robeGrid(2, [18, 36].map(v => robeBtn(sel, 'pnlThick', 'v', v, v + 'mm', PNL.t === v)).join(''))}
-    ${PNL.t === 36 ? `<div class="muted">Floating shelf:</div>${robeGrid(2, robeBtn(sel, 'pnlFloat', 'v', 0, 'No', !PNL.float) + robeBtn(sel, 'pnlFloat', 'v', 1, 'Yes, floating shelf', !!PNL.float))}${PNL.float ? `<label class="field"><span class="lbl">How many floating shelf fixings?</span><input class="input" type="number" min="1" max="20" step="1" value="${PNL.fix}" data-chg="pnlFix"></label>` : ''}` : ''}
+    ${PNL.t === 36 ? `<div class="muted">Floating shelf:</div>${robeGrid(2, robeBtn(sel, 'pnlFloat', 'v', 0, 'No', !PNL.float) + robeBtn(sel, 'pnlFloat', 'v', 1, 'Yes, floating shelf', !!PNL.float))}${PNL.float ? `<label class="field"><span class="lbl">How many floating shelf fixings?</span><input class="input" type="number" min="1" max="20" step="1" value="${PNL.fix}" data-chg="pnlFix"></label>` : ''}<div class="muted">Lighting groove (underside, full length):</div>${robeGrid(2, [['none', 'None'], ['front', '50mm from front'], ['centre', 'Central'], ['back', '50mm from back']].map(([v, tx]) => robeBtn(sel, 'pnlGroove', 'v', v, tx, (pnlGroove() || 'none') === v)).join(''))}` : ''}
     <div class="muted">Edging:</div>${robeGrid(2, PNL_EDGES.map(([v, tx]) => robeBtn(sel, 'pnlEdge', 'v', v, tx, PNL.edge === v)).join(''))}
     <div class="muted" style="font-size:13px;line-height:1.5">${PNL.t === 36 ? '36mm panel (2 x 18mm boards bonded together)' : '18mm board'} in the cabinet colour, cut to size and supplied loose, ${pnlEdgeText()}${PNL.edge === 'none' ? '' : ' (' + ocEdgeType() + ' edging)'}.${PNL.mtm ? ' Made to measure, largest size ' + PNL_MAX_L + ' x ' + PNL_MAX_S + '.' : ''}</div>
     ${bkRow('panel')}
@@ -12504,7 +12511,7 @@ function mtmCard() {
   return `<article class="card card-pad stack" id="mt" style="max-width:420px">
     <div class="row" style="gap:8px">${chip('H', MTM.h)}${chip('W', MTM.w)}${chip('D', MTM.d)}</div>
     <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${mtmArt()}</div>
-    <div class="row"><div><h3 style="margin:0">Made to Measure (MTM) Base Unit</h3><span class="mono">${MTM_CODE}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="mtmMore">More Details ${ic('chevR', 14)}</button></div>
+    <div class="row"><div><h3 style="margin:0">Bespoke Base Unit</h3><span class="mono">${MTM_CODE}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="mtmMore">More Details ${ic('chevR', 14)}</button></div>
     ${mtmControls(sel)}
     ${bkRow('mtm')}
   </article>`;
@@ -12522,7 +12529,7 @@ function mtmDetails() {
       <div>${row('Cabinet code', MTM_CODE)}${row('Width', w + ' mm')}${row('Height (with legs)', (MTM.h + 150) + ' mm')}${row('Height (without legs)', MTM.h + ' mm')}${row('Depth', MTM.d + ' mm')}${row('Leg height', '150 mm')}</div>
     </div>
     <div class="stack">
-      <h1 style="margin:0">MADE TO MEASURE BASE UNIT</h1>
+      <h1 style="margin:0">BESPOKE BASE UNIT</h1>
       <span class="mono">${MTM_CODE}</span>
       <p class="muted" style="margin:0">${w} x ${MTM.h} x ${MTM.d} mm, built to your sizes.</p>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
@@ -12796,6 +12803,12 @@ function bkDoorNote(key) {
 /* Undrilled options on every cabinet (user, 18 Dec 2026): a loose shelf with no shelf peg holes in the gables, and gables with no hinge holes.
    Each shows only on a cabinet that has a shelf / hinges. Base, sink, door-and-drawer and wall units have UNDRILLED next to LEFT / RIGHT / BOTH instead of a tick box. */
 const DRL_SHELF_TXT = 'loose shelf, undrilled (no shelf peg holes in the gables)';
+/* UNIVERSAL RULE (user, 28 Dec 2026): every cabinet's shelves: fixed shelf, one-position holes, 3 adjustment holes (the standard, 3 rows 32 apart as in Cabinet Vision)
+   or 5 adjustment holes; plus a shelf flush with the front. The "Loose shelf, undrilled" box stays. A fixed shelf is dowelled and pinned like the base panel (my reading). */
+const SHELF_HOLES = [['fixed', 'Fixed shelf'], ['one', 'One-position holes'], ['three', '3 adjustment holes'], ['five', '5 adjustment holes']];
+const shelfHoles = s => ['fixed', 'one', 'five'].includes(s && s.shelfHoles) ? s.shelfHoles : 'three';
+const SHELF_HOLES_TXT = { fixed: 'fixed shelves (dowelled and pinned to the gables, no peg holes)', one: 'shelf holes at one position only', three: '3 adjustment holes for each shelf (32 mm apart)', five: '5 adjustment holes for each shelf (32 mm apart)' };
+A.shelfHoles = t => { const s = noState(t.dataset.k); if (!s) return; s.shelfHoles = t.dataset.v; if (s.shelfHoles === 'fixed') s.undrShelf = false; const y = window.scrollY; render(); window.scrollTo(0, y); };
 const DRL_HINGE_TXT = 'undrilled for hinges (no hinge holes in the gables, hinges supplied)';
 const DRL_HB = {}, DRL_SB = {};
 function drlHas(r) { const f = (r && r.f) || {}; return { shelf: !!r && ((r.parts || []).some(x => /^Shelf\b/.test(x.name)) || (r.glass || []).length > 0 || f.pegs > 0 || f.glassPegs > 0), hinge: !!r && f.hinges > 0 }; }
@@ -12804,7 +12817,10 @@ function drlBlock(key) {
   const s = noState(key), hb = DRL_HB[key], sb = DRL_SB[key]; delete DRL_HB[key]; delete DRL_SB[key]; if (!s) return '';
   let h; try { h = drlProbe(bkLine(key)); } catch (e) { return ''; }
   const box = (f, on, label, note) => `<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="drlTog" data-k="${key}" data-f="${f}" ${on ? 'checked' : ''}><span>${label}</span></label>${on ? `<div class="muted" style="font-size:13px;line-height:1.5">${note}.</div>` : ''}`;
-  return (h.shelf && !sb ? box('undrShelf', !!s.undrShelf, 'Loose shelf, undrilled', 'The shelf comes loose and the gables have no shelf peg holes, so the shelf height is set on site') : '')
+  const mode = shelfHoles(s), hb2 = (v, tx) => `<button class="btn btn-secondary btn-sm" style="width:100%;min-width:0;padding:0 6px;font-size:12px;white-space:nowrap;${mode === v ? 'border-bottom:3px solid var(--ink)' : ''}" data-act="shelfHoles" data-k="${key}" data-v="${v}">${mode === v ? '&#9745;' : '&#9744;'} ${tx}</button>`;
+  const opts = h.shelf && !s.undrShelf ? `<div class="muted">Shelf holes:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${SHELF_HOLES.map(([v, tx]) => hb2(v, tx)).join('')}</div>`
+    + `<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="drlTog" data-k="${key}" data-f="shelfFlush" ${s.shelfFlush ? 'checked' : ''}><span>Shelf flush with the front</span></label>` : '';
+  return opts + (h.shelf && !sb && mode !== 'fixed' ? box('undrShelf', !!s.undrShelf, 'Loose shelf, undrilled', 'The shelf comes loose and the gables have no shelf peg holes, so the shelf height is set on site') : '')
     + (h.hinge && !hb ? box('undrHinge', !!s.undrHinge, 'Undrilled for hinges', 'No hinge holes in the gables, so the hinges are fitted on site. The hinges still come with the cabinet') : '')
     + (h.hinge && hb && s.undrHinge ? `<div class="muted" style="font-size:13px;line-height:1.5">Undrilled: no hinge holes in the gables, so the hinges are fitted on site. The hinges still come with the cabinet.</div>` : '');
 }
@@ -12880,7 +12896,7 @@ function bkLine(key) {
     brgClamp();
     l = { name: 'Bridging Unit', code: brgCode(), w: BRG.w, h: brgH(), d: BRG.d, v: BRG.v, opt: (brgGas() ? 'Gas stay lift up, 2 x gas stays, 2 x hinges' : 'HK lift up, 1 x HK Top lift-up fitting') + ', flap door ' + brgDoor().w + ' x ' + brgDoor().h + ' mm' + (brgHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 20)') };
   } else if (key === 'panel') {
-    pnlClamp(); l = { name: pnlName(), code: pnlCode(), w: PNL.w, h: PNL.h, d: PNL.t, v: 0, opt: (PNL.mtm ? 'MTM panel (made to measure), ' : '') + (PNL.t === 36 ? '36mm panel (2 x 18mm bonded)' : '18mm panel') + ', ' + PNL.h + ' x ' + PNL.w + ' mm, ' + pnlEdgeText() + (PNL.float ? ', floating shelf, ' + PNL.fix + ' x floating shelf fixing' + (PNL.fix > 1 ? 's' : '') : '') + ', supplied loose' };
+    pnlClamp(); l = { name: pnlName(), code: pnlCode(), w: PNL.w, h: PNL.h, d: PNL.t, v: 0, opt: (PNL.mtm ? 'MTM panel (made to measure), ' : '') + (PNL.t === 36 ? '36mm panel (2 x 18mm bonded)' : '18mm panel') + ', ' + PNL.h + ' x ' + PNL.w + ' mm, ' + pnlEdgeText() + (PNL.float ? ', floating shelf, ' + PNL.fix + ' x floating shelf fixing' + (PNL.fix > 1 ? 's' : '') : '') + (pnlGroove() ? ', ' + pnlGrooveTxt() : '') + ', supplied loose' };
   } else if (key === 'blwall') {
     l = { name: 'Boiler Wall Housing', code: blCode(), w: blW(), h: blH(), d: BL.d, v: 0, opt: 'No back, supplied flat pack, ' + blFittings() + ', 2 x wall hangers, 2 x wall plates' + ', 2 x hinges supplied' + (BL.undrHinge ? '' : ', gable drilled for a ' + (BL.hinge === 'right' ? 'right' : 'left') + ' hinge door') };
   } else if (key === 'mwall') {
@@ -12903,7 +12919,7 @@ function bkLine(key) {
   } else if (key === 'corner') {
     l = { name: 'Corner Base Unit', code: cornerCode(), w: CORNER.w, d: CORNER.d, v: CORNER.v, opt: (CORNER.side === 'right' ? 'Right' : 'Left') + ' hand blank ' + cornerBlank() + ' mm, ' + (cornerWide() ? (cornerWide().pair ? '2 doors ' + cornerWide().dws.join(' + ') + ' mm wide, 4 hinges' : '1 door ' + cornerWide().dws[0] + ' mm wide, 2 blank corner hinges') : 'door ' + cornerDoor() + ' mm, 2 blank corner hinges') + (CORNER.carousel && !cornerWide() ? ', corner pull-out ' + ((swiftFor(cornerDoor(), CORNER.side) || {}).name || 'Proline Swift 2.0 (door size not made)') : '') };
   } else if (key === 'mtm') {
-    l = { name: 'Made to Measure Base Unit', code: MTM_CODE, w: MTM.w, h: MTM.h, d: MTM.d, v: MTM.back === 'fixed' ? 0 : MTM.v, opt: MTM.h + ' high, ' + MTM.shelves + ' shelf' + (MTM.shelves === 1 ? '' : 's') + ', ' + (MTM.top === 'full' ? 'full top' : 'top rail') + ', ' + mtmBackText().toLowerCase() };
+    l = { name: 'Bespoke Base Unit', code: MTM_CODE, w: MTM.w, h: MTM.h, d: MTM.d, v: MTM.back === 'fixed' ? 0 : MTM.v, opt: MTM.h + ' high, ' + MTM.shelves + ' shelf' + (MTM.shelves === 1 ? '' : 's') + ', ' + (MTM.top === 'full' ? 'full top' : 'top rail') + ', ' + mtmBackText().toLowerCase() };
   } else if (key === 'crv') {
     crvClamp(); l = { name: (CRV.shape === 'angle' ? 'Angle' : 'Curved') + ' End Base', code: crvCode(), w: CRV_W, d: CRV.shape === 'angle' ? Math.max(CRV.dl, CRV.dr) : CRV.d, v: 0, opt: crvText() };
   } else if (key === 'wine') {
@@ -12946,6 +12962,7 @@ function bkLine(key) {
   if (grooveOn(key)) l.opt += ', ' + GROOVE_BASE_TXT;
   if (!l.h) { if (['base', 'sink', 'dl', 'bin', 'spo', 'wine', 'crv', 'oven', 'corner', 'lsh'].includes(key) || key.slice(0, 3) === 'dp:') l.h = bh(noState(key)); else if (key === 'bel') l.h = BEL.h; }
   { const ds = noState(key); if (ds && (ds.undrShelf || ds.undrHinge)) { const dh = drlProbe(l); if (ds.undrShelf && dh.shelf) l.opt += ', ' + DRL_SHELF_TXT; if (ds.undrHinge && dh.hinge) l.opt += ', ' + DRL_HINGE_TXT; } }   /* undrilled options */
+  { const ds = noState(key); if (ds && !ds.undrShelf && (shelfHoles(ds) !== 'three' || ds.shelfFlush) && drlProbe(l).shelf) l.opt += ', ' + [shelfHoles(ds) !== 'three' ? SHELF_HOLES_TXT[shelfHoles(ds)] : '', ds.shelfFlush ? 'shelves flush with the front' : ''].filter(Boolean).join(', '); }   /* shelf options (universal rule, 28 Dec 2026) */
   if (DRW_UNITS[key]) { try { const r = poUnit(l); if (r && r.drw && r.drw.length) { const g = {}; r.drw.forEach(x => { const n = dpDrawerName(x); g[n] = (g[n] || 0) + 1; }); (l.chest || l).opt += ', ' + Object.entries(g).map(([n, c]) => c + ' x ' + n).join(', '); } if (r && r.ct) l.opt += ', ' + ctText(r.ct); } catch (e) { } }   // the drawer boxes the customer picked
   { const mk = key === 'robe' ? null : key, mc = mk && mtmCfg(mk); if (mc && mc.s.mtm) l.opt = 'MTM cabinet (made to measure), ' + l.w + ' wide x ' + (mtmFull(mc) ? bh(mc.s) + ' high x ' : '') + l.d + ' deep' + (mtmFull(mc) ? ', void ' + (l.v || 0) : '') + ', ' + l.opt; }
   { const dp = key === 'panel' ? null : doorPick(UI.orderDoors); if (dp) l.doors = Object.assign(dp, { type: ['robe', 'bwall', 'tbox', 'khole', 'ichest', 'frobe'].includes(key) ? 'Bedroom' : 'Kitchen' }); }   // OS: robes take the bedroom list, everything else the kitchen list                                      // the doors chosen go with every cabinet
@@ -13382,6 +13399,15 @@ function poUnit(u) {                                            /* the lighting 
     const h = drlHas(r), sh = sp.s.undrShelf && h.shelf, hi = sp.s.undrHinge && h.hinge, no = [sh ? 'shelf peg' : '', hi ? 'hinge' : ''].filter(Boolean).join(' or ');
     if (no) (r.parts || []).forEach(x => { if (sh && /^Shelf\b/.test(x.name)) x.name += ' (loose)'; if (/^Gable/.test(x.name)) x.name += ' (undrilled: no ' + no + ' holes)'; else if (hi && /blank/i.test(x.name)) x.name += ' (undrilled: no hinge holes)'; });
   }
+  if (r && sp && sp.s && !sp.s.undrShelf && (shelfHoles(sp.s) !== 'three' || sp.s.shelfFlush)) {   /* shelf options (universal rule, user 28 Dec 2026) */
+    const mode = shelfHoles(sp.s), full = (r.parts || []).find(x => /^(Base panel|Top panel)/.test(x.name));
+    (r.parts || []).forEach(x => {
+      if (!/^Shelf\b/.test(x.name) || /loose/.test(x.name)) return;
+      if (sp.s.shelfFlush && full && full.w > x.w) { x.w = full.w; x.name += ' (flush with the front)'; }
+      if (mode === 'fixed') { const n = Math.max(2, Math.ceil(x.w / 200)); r.f.pegs = Math.max(0, (r.f.pegs || 0) - 4 * x.q); r.f.mp += 2 * n * x.q; r.f.wd += 2 * n * x.q; x.name += ' (fixed: dowelled and pinned to the gables, no peg holes)'; }
+      else if (mode !== 'three') x.name += ' (' + (mode === 'one' ? 'one-position holes' : '5 adjustment holes, 32 apart') + ')';
+    });
+  }
   return r;
 }
 function poUnit0(u) {
@@ -13681,10 +13707,10 @@ function poUnit0(u) {
     if (kind === 'tophung') { r.f.gas = 2; r.f.hinges += 2; } return r;
   }
   if (k === 'panel') { const r = poCarcase({ w: 0, h: 0, d: 0, v: 0, fe, bottom: false }), L = Math.max(H, w), S = Math.min(H, w), e = ({ all: 2 * (L + S), two: 2 * L, one: L, none: 0 })[s.edge] || 0, tp = PNL_TYPES.find(x => x.id === s.type) || PNL_TYPES[0];   /* Panels (user, 21 Dec 2026): one 18mm piece, the edged edges take the chosen edging */
-    if (s.t === 36) { r.parts.push({ name: tp.name + ' 36mm (2 x 18mm bonded with spray glue, ' + (e ? pnlEdgeText(s.edge) + ' with 36mm tape after bonding' : 'no edging') + ')', l: poR(L), w: poR(S), q: 2, ef: 0, er: 0 }); r.e36 = e; r.glue = L * S / 1e6; if (s.float) r.f.floatFix = Math.max(1, Math.round(+s.fix) || 2); return r; }   /* 36mm (user, 21 Dec 2026): 2 x 18mm glued together, edged with 36mm tape; same waste, labour, overhead and markup */
+    if (s.t === 36) { r.parts.push({ name: tp.name + ' 36mm (2 x 18mm bonded with spray glue, ' + (e ? pnlEdgeText(s.edge) + ' with 36mm tape after bonding' : 'no edging') + (pnlGroove(s) ? '; ' + pnlGrooveTxt(s) : '') + ')', l: poR(L), w: poR(S), q: 2, ef: 0, er: 0 }); r.e36 = e; r.glue = L * S / 1e6; if (s.float) r.f.floatFix = Math.max(1, Math.round(+s.fix) || 2); return r; }   /* 36mm (user, 21 Dec 2026): 2 x 18mm glued together, edged with 36mm tape; same waste, labour, overhead and markup */
     r.parts.push({ name: tp.name + ' (' + pnlEdgeText(s.edge) + ')', l: poR(L), w: poR(S), q: 1, ef: e, er: 0 }); return r; }
   if (k === 'blwall') { const r = C({ top: 'full', back: false, v: 0, hang: true, shelves: 0 }); r.f.mp = 8; r.f.wd = 8; r.f.hinges = 2; return r; }
-  if (k === 'bwall') return wallBase({ shelves: bwuShelves({ h: H }), doors: doorSet(w, H, bedPair(s)), hingesPerDoor: bwuHinges({ h: H }) });   /* bedroom wall unit, built up */
+  if (k === 'bwall') return wallBase({ shelves: bwuShelves(Object.assign({}, s, { h: H })), doors: doorSet(w, H, bedPair(s)), hingesPerDoor: bwuHinges({ h: H }) });   /* bedroom wall unit, built up */
   if (k === 'frobe') {                                                                                                                           /* frame robe (user, 28 Dec 2026): 2 gables, top and bottom, no back */
     const pl = frPl(s), ph = frBaseH(s), inner = w - 2 * T, extra = pl ? [{ name: 'Fix plinth (2 pieces, face and back, between the gables)', l: inner, w: ph, q: 2, ef: inner, er: 0 }] : [];
     const r = C({ top: 'full', back: false, shelves: 0, legs: !pl, extra });
@@ -14304,7 +14330,7 @@ A.robeSplitDbl = t => { ROBE.splitDbl = t.dataset.v === 'yes'; robeRefresh(); };
 A.robeSplitN = t => { ROBE.splitN = Math.min(6, Math.max(1, +t.dataset.v || 4)); robeRefresh(); };
 CH.robeSplitL = t => { ROBE.splitL = Math.round(+t.value) || 0; ROBE.splitL = robeSplitL(); robeRefresh(); };
 A.robeGT = t => { ROBE.grooveTop = t.dataset.v === 'yes'; robeRefresh(); };
-const BEDROOM_OPTS = [{ id: 'robes', name: 'Wardrobes',   /* user, 21 Dec 2026: the Bedroom tile just says Wardrobes */
+const BEDROOM_OPTS = [{ id: 'robes', name: 'Cabinets',   /* user, 28 Dec 2026 (universal rule): the Bedroom tile says Cabinets (was Wardrobes) */
   desc: 'All robes, top boxes, angle robes and corner robes.', icon: 'cube' },   /* user, 28 Dec 2026 */
   { id: 'bpanels', name: 'Panels', desc: 'End panels, plinths, fillers and cover panels. Pick the type, size and edging.', icon: 'panels' }];   /* user, 28 Dec 2026: the same Panels page as the Kitchen, next to Wardrobes */
 const robeWidths = () => DB.items.filter(i => i.active !== false && /^(SR|DR)\d+B$/.test(i.code) && i.w >= (robeSplit() ? 600 : 300) && i.w <= 1200).sort((a, b) => a.w - b.w);
@@ -14361,7 +14387,10 @@ const BWU = { w: 600, h: 720, d: 300, v: 20, hinge: 'left', doors: 'single', mtm
 const TBX = { w: 600, h: 360, d: 570, v: 15, hinge: 'left', doors: 'single', lift: 'gas', mtm: false };
 const BED_WIDTHS = [300, 350, 400, 450, 500, 550, 600, 700, 800, 900, 1000, 1100, 1200], BWU_HEIGHTS = [360, 540, 720, 900];
 const bedPair = s => +s.w > 600 || (+s.w === 600 && s.doors === 'pair');
-const bwuShelves = s => Math.max(0, Math.floor(((s || BWU).h - 1) / 360));
+const BWU_SH = { 360: [0], 540: [1], 720: [1, 2], 900: [2, 3] };                 /* UNIVERSAL RULE (user, 28 Dec 2026): 360 none, 540 one, 720 one or two, 900 two or three */
+const bwuShOpts = s => { s = s || BWU; return !s.mtm && BWU_SH[+s.h] ? BWU_SH[+s.h] : null; };
+const bwuShelves = s => { s = s || BWU; const o = bwuShOpts(s); return o ? (o.includes(+s.shelfN) ? +s.shelfN : o[0]) : Math.max(0, Math.floor((s.h - 1) / 360)); };
+A.bwuSh = t => { BWU.shelfN = +t.dataset.v; bedRefresh('bwall'); };
 const bwuHinges = s => (s || BWU).h > 900 ? 3 : 2;
 const bwuCode = () => 'BWU' + (bedPair(BWU) ? 2 : 1) + '-' + BWU.w + (BWU.mtm || BWU.h === 720 ? '' : '-' + BWU.h) + (BWU.mtm ? MTM_SUFFIX : '');
 const tbGas = s => (s || TBX).lift === 'gas';
@@ -14383,7 +14412,7 @@ function bedUnitCard(k) {
     <div style="height:${wall ? 320 : 240}px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${wall ? bwuArt() : tbxArt()}</div>
     <div class="row"><div><h3 style="margin:0">${wall ? 'Bedroom Wall Unit' : 'Top Box'}</h3><span class="mono">${esc(wall ? bwuCode() : tbxCode())}</span></div><span class="spacer"></span>${bedMoreBtn(k)}</div>
     <div class="muted">Width:</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${BED_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(!S.mtm && x === S.w)}" data-act="bedW_${k}" data-w="${x}">${x}</button>`).join('')}</div>
-    ${wall ? `<div class="muted">Height:</div>${robeGrid(4, BWU_HEIGHTS.map(h => b('bedH', h, String(h), !BWU.mtm && BWU.h === h)).join(''))}` : `<div class="muted">Opening:</div>${robeGrid(2, b('tbLift', 'gas', 'Gas stay', gas) + b('tbLift', 'doors', 'Hinged doors', !gas))}`}
+    ${wall ? `<div class="muted">Height:</div>${robeGrid(4, BWU_HEIGHTS.map(h => b('bedH', h, String(h), !BWU.mtm && BWU.h === h)).join(''))}${(bwuShOpts() || []).length > 1 ? `<div class="muted">Shelves:</div>${robeGrid(2, bwuShOpts().map(n => b('bwuSh', n, n + ' shel' + (n > 1 ? 'ves' : 'f'), bwuShelves() === n)).join(''))}` : `<div class="muted" style="font-size:13px">${bwuShelves() ? bwuShelves() + ' shel' + (bwuShelves() > 1 ? 'ves' : 'f') : 'No shelf'} at this height.</div>`}` :`<div class="muted">Opening:</div>${robeGrid(2, b('tbLift', 'gas', 'Gas stay', gas) + b('tbLift', 'doors', 'Hinged doors', !gas))}`}
     ${doorsUi}
     <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="bedMtm_${k}" ${S.mtm ? 'checked' : ''}><span><b>MTM</b> (made to measure)</span></label>
     ${S.mtm ? `<div class="row" style="gap:10px;flex-wrap:wrap">${num('w', 'Width (mm)', S.w)}${num('h', 'Height (mm)', S.h)}</div><div class="muted" style="font-size:13px">Any width and height. The code ends in ${MTM_SUFFIX}.</div>` : ''}
@@ -14517,7 +14546,7 @@ function bedDetails(k) {
     + ((pu && pu.faces) || []).map(f => row(esc(f.kind || 'Front'), (f.q || 1) + ' x ' + r1(f.w) + ' wide x ' + r1(f.l) + ' high')).join('')
     + ((pu && pu.java) || []).map(j => row('Java (DTC) drawer box', 1 + ' x ' + j.h + ' high, ' + j.L + ' runner, ' + r1(j.lw) + ' between the gables')).join('')
     + FIT.filter(([x]) => +pf[x] > 0).map(([x, n]) => row(n, String(pf[x]))).join('');
-  return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Wardrobes</button>
+  return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Cabinets</button>
   <div class="two-col" style="align-items:start">
     <div class="stack">
       ${panel(D.art(inside), tall ? 520 : 380)}
@@ -14676,7 +14705,7 @@ function angDetails(kind) {
   const sel = on => on ? 'border-bottom:3px solid var(--ink)' : '';
   const th = s => `<th style="text-align:left;padding:8px 10px;border-bottom:2px solid var(--line,#0002)">${s}</th>`, td = s => `<td style="padding:8px 10px;border-bottom:1px solid var(--line,#0001)">${s}</td>`;
   const doorRows = dd.map((x, i) => `<tr>${td(dd.length > 1 ? (i ? 'Right door' : 'Left door') : 'Door')}${td(x.w + ' mm')}${td(x.a + ' mm')}${td(x.b + ' mm')}${td(angDeg(x.a, x.b, x.w) + '°')}${td(dd.length > 1 ? (i ? 'Right' : 'Left') : (ROBE.hinge === 'right' ? 'Right' : 'Left'))}${td('4')}</tr>`).join('');
-  return `<div data-robe="${kind}"><button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Wardrobes</button>
+  return `<div data-robe="${kind}"><button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Cabinets</button>
   <div class="two-col" style="align-items:start">
     <div class="stack">
       ${panel(angArt({ doors: false }), 460)}
@@ -14715,7 +14744,7 @@ function robeDetails0(kind) {
   const num = (k, label, v) => `<label class="field" style="flex:1"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="1" value="${v}" data-chg="robeDim" data-k="${k}"></label>`;
   const panel = (svg, hgt) => `<div style="height:${hgt}px;border-radius:12px;padding:10px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${svg}</div>`;
   const sel = on => on ? 'border-bottom:3px solid var(--ink)' : '';
-  return `<div data-robe="${kind}"><button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Wardrobes</button>
+  return `<div data-robe="${kind}"><button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Cabinets</button>
   <div class="two-col" style="align-items:start">
     <div class="stack">
       ${panel(robeArt(w, { doors: false }), 460)}
@@ -14959,6 +14988,12 @@ function dpOpts(id) {
   const ct = ctTick('dpCt', 'data-id="' + id + '"', s.ct, ctFor(s.w, s.sys, s.run)) || ((s.sys === 'Antaro' || s.sys === 'Legrabox') && CUTLERY.some(c => c.cab === s.w) ? '<div class="muted" style="font-size:13px">Cutlery tray: comes with 450 runners only.</div>' : '');
   return `${run}${hd}${heights}${inner}${glass}${ct}`;
 }
+/* UNIVERSAL RULE (user, 28 Dec 2026): the Gola 2 drawer (GBD2) and 3 drawer (GBD3) packs are on ONE card, with a 2 / 3 drawer choice; the code shows on the card */
+const golaDpId = () => UI.golaN === 2 ? 'gd2' : 'gd3';
+A.golaN = t => { const was = golaDpId(), el = $('#dp-' + was); UI.golaN = +t.dataset.v === 2 ? 2 : 3; const now = golaDpId();
+  if (now !== was && DPK[was] && DPK[now]) { ['w', 'd', 'v', 'sys', 'run'].forEach(k => { if (DPK[was][k] != null) DPK[now][k] = DPK[was][k]; }); if (!dpWidths(dpType(now)).includes(DPK[now].w)) DPK[now].w = dpWidths(dpType(now))[0]; }
+  if (el) el.outerHTML = dpCard(now); else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
+const golaDpPick = (t, sel) => t.gola ? `<div class="muted">Drawers:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${[[3, '3 drawers (160 + 160 + 325)'], [2, '2 drawers (325 + 325)']].map(([n, tx]) => { const on = (t.id === 'gd2') === (n === 2); return `<button class="btn btn-secondary btn-sm" style="width:100%;min-width:0;padding:0 6px;font-size:12px;white-space:nowrap;${sel(on)}" data-act="golaN" data-v="${n}">${on ? '&#9745;' : '&#9744;'} ${tx}</button>`; }).join('')}</div>` : '';
 function dpCard(id) {
   const t = dpType(id), s = DPK[id], w = s.w; dpSync(t, s);
   const chip = (k, v) => `<span style="flex:1;text-align:center;padding:10px 4px;border-radius:6px;background:var(--surface-2,#2a2f2d);font-weight:700">${k} ${v}</span>`;
@@ -14967,7 +15002,8 @@ function dpCard(id) {
   return `<article class="card card-pad stack" id="dp-${id}">
     <div class="row" style="gap:8px">${chip('H', bh(s))}${chip('W', w)}${chip('D', s.d)}${chip('Void', s.v)}</div>
     <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${dpArt(t, s)}</div>
-    <div class="row"><div><h3 style="margin:0">${t.name}</h3><span class="mono">${dpCode(t, w)}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="dpMore" data-id="${id}">More Details ${ic('chevR', 14)}</button></div>
+    <div class="row"><div><h3 style="margin:0">${t.gola ? 'Gola Drawer Base Unit' : t.name}</h3><span class="mono">${dpCode(t, w)}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="dpMore" data-id="${id}">More Details ${ic('chevR', 14)}</button></div>
+    ${golaDpPick(t, sel)}
     <div class="muted">Width:</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${dpWidths(dpType(id)).map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x === w)}" data-act="dpW" data-id="${id}" data-w="${x}">${x}</button>`).join('')}</div>
     <div class="muted">Drawer type:</div>
@@ -15088,7 +15124,7 @@ const BASE_GROUPS = [
   ['base', 'Bases', () => baseCard() + mtmCard()],
   ['sink', 'Sink bases', () => sinkCard() + belCard()],
   ['dl', 'Drawerline', () => dlCard()],
-  ['dp', 'Drawer packs', () => DP_TYPES.map(t => dpCard(t.id)).join('')],
+  ['dp', 'Drawer packs', () => DP_TYPES.filter(t => !t.gola).map(t => dpCard(t.id)).join('') + dpCard(golaDpId())],   /* the two Gola packs share one card (user, 28 Dec 2026) */
   ['po', 'Pull-outs', () => binCard() + spoCard()],
   ['corner', 'Corners', () => cornerCard() + lshCard()],
   ['other', 'Oven, wine & end', () => ovenCard() + wineCard() + crvCard()]
@@ -15167,7 +15203,7 @@ function cOrders() {
   if (/^(bwall|tbox|khole|ichest|frobe)details$/.test(UI.orderCat || '')) return bedDetails(UI.orderCat.replace(/details$/, ''));
   if (UI.orderCat === 'drsdetails') return drsDetails();
   if (UI.orderCat === 'robes') return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Bedroom</button>
-  <div class="page-head"><div><h1>Wardrobes</h1><p>Choose a width from 300 to 1200, then the door hand.</p></div></div>
+  <div class="page-head"><div><h1>Cabinets</h1><p>Choose a width from 300 to 1200, then the door hand.</p></div></div>
   <div style="margin-bottom:16px">${ocSelect()}</div>
   ${catFilterBar('robe')}
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start">${catFilterCards('robe')}</div>`;
