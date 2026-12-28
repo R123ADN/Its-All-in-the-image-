@@ -11518,10 +11518,10 @@ CH.lshDim = t => { const k = t.dataset.k; let v = Math.round(+t.value); if (!isF
 /* Wall Unit: heights 575, 720 and 900 (codes WS, WM and WT), widths 150 to 1200, depth from 300.
    Code: prefix + width, then, once the depth is 330 or more, the depth in cm and D (WT40033D is a 900 high,
    400 wide wall unit, 330 deep). Doors are single up to 600 wide and a pair above; over 700 wide there is one
-   flat centre post, 70 x 18. A void under 20 means no wall hangers; 20 or more always has them. Wall units have no legs. */
+   flat centre post, 70 x 18. A void under 17 means no wall hangers; 17 or more always has them (Cabinet Vision: void 17, the hanger sits behind the back, user 28 Dec 2026). Wall units have no legs. */
 /* Two wall unit ranges share every function below: the plain one (WS / WM / WT) and the glass one (WSG / WMG / WTG,
    glass door and glass shelves). WK says which is being drawn or edited, and WALL reads and writes that range's state. */
-const WALLS = { w: { h: 720, w: 600, hinge: 'left', d: 300, v: 20, gola: false, shelves: null, mtm: false }, g: { h: 720, w: 600, hinge: 'left', d: 300, v: 20, gola: false, shelves: null, mtm: false } };   // the void starts at 20, and can be changed
+const WALLS = { w: { h: 720, w: 600, hinge: 'left', d: 300, v: 17, gola: false, shelves: null, mtm: false }, g: { h: 720, w: 600, hinge: 'left', d: 300, v: 17, gola: false, shelves: null, mtm: false } };   // the void starts at 17 as in Cabinet Vision (user, 28 Dec 2026), and can be changed
 let WK = 'w';
 const WALL = new Proxy({}, { get: (_, k) => WALLS[WK][k], set: (_, k, v) => { WALLS[WK][k] = v; return true; } });
 const WP = () => WK === 'g' ? 'wallg' : 'wall';                         // prefix of the handler names, so each card edits its own range
@@ -11535,13 +11535,13 @@ const WALL_SHELVES = nearestKeyMap({ 575: 1, 720: 2, 900: 3 });
 const WALL_LIM = { d: [300, 600], v: [0, 100] };
 const wallClamp = () => { WALL.d = Math.min(WALL_LIM.d[1], Math.max(WALL.mtm ? 100 : WALL_LIM.d[0], WALL.d)); WALL.v = Math.min(Math.min(WALL_LIM.v[1], WALL.d - 150), Math.max(WALL_LIM.v[0], WALL.v)); if (WALL.shelves != null) WALL.shelves = Math.min(8, Math.max(0, Math.round(WALL.shelves))); };
 const WALL_BACK_T = 18.2;                                       // thickness of the back panel
-const glassShelfSize = () => ({ w: WALL.w - 43, d: Math.round((WALL.d - (WALL.v + WALL_BACK_T) - 20) * 10) / 10 });   // glass shelf: width - 43, depth - (void + 18.2 back) - 20 gap at the front
+const glassShelfSize = () => ({ w: WALL.w - 43, d: Math.round((WALL.d - (WALL.v + WALL_BACK_T) - 23) * 10) / 10 });   // glass shelf: width - 43, depth - (void + 18.2 back) - 23 gap at the front, the same as the wooden shelf (keeps 241.8 at void 17, user 28 Dec 2026)
 const glassPegs = () => wallShelves() * 4;                       // each glass shelf sits on 4 glass shelf pegs
 const glassShelfText = () => { const s = glassShelfSize(), n = wallShelves(); return n === 0 ? 'No glass shelves' : n + ' x glass shelf' + (n === 1 ? '' : 's') + ', ' + s.w + ' x ' + s.d + ' mm each'; };
 const wallShelves = () => WALL.shelves != null ? WALL.shelves : WALL_SHELVES[WALL.h];   // the height sets the usual number; a glass unit lets the customer change it
 const wallCode = () => (WK === 'g' ? WALL_GPREFIX : WALL_PREFIX)[WALL.h] + WALL.w + (WALL.d >= 330 ? Math.round(WALL.d / 10) + 'D' : '') + mtmTag(WK === 'g' ? 'wallg' : 'wall');
 const wallPair = () => WALL.w > 600 || hingeSide(WALL.hinge, WALL.w) === 'both', wallPost = () => WALL.w > 700;
-const wallHangers = () => WALL.v >= 20;                       // a void under 20 leaves no room for wall hangers
+const wallHangers = () => WALL.v >= 17;                       // a void under 17 leaves no room for wall hangers
 const wallArt = extra => { wallClamp(); return baseArt(WALL.w, WALL.d, WALL.h, hArt(hingeSide(WALL.hinge, WALL.w)), WALL.v, Object.assign({ noLegs: true, fullTop: true, pair: wallPair(), shelfN: wallShelves(), flatPost: true, golaWall: WALL.gola, glass: WK === 'g', lightGroove: grooveMode(WALL.light, WK === 'g' && WALL.lightTop) }, extra)); };
 const WALL_GROOVE = { w: 4, d: 10 };
 const GROOVE_BASE_TXT = 'Lighting groove on the underside of the base panel (outside), ' + WALL_GROOVE.w + ' mm wide x ' + WALL_GROOVE.d + ' mm deep, in the middle of the depth';
@@ -11558,7 +11558,7 @@ const grooveBox = k => (k === 'dresser' ? `<label class="row" style="gap:8px;cur
   + (!grooveOk(k) ? '' : `<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="grooveTog" data-k="${k}" ${grooveOn(k) ? 'checked' : ''}><span>Lighting groove (base panel, underneath)</span></label>${grooveOn(k) ? `<div class="muted" style="font-size:13px;line-height:1.5">${GROOVE_BASE_TXT}.</div>` : ''}`);
 CH.grooveTopTog = t => { DRS.lightTop = !!t.checked; const y = window.scrollY; render(); window.scrollTo(0, y); };
 CH.grooveTog = t => { const s = GROOVE_ST()[t.dataset.k]; if (!s) return; s.light = !!t.checked; const y = window.scrollY; render(); window.scrollTo(0, y); };
-const wallVoidNote = () => !wallHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : '';
+const wallVoidNote = () => !wallHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 17: this cabinet will have no wall hangers.</div>` : '';
 function wallPick(sel) {
   const opt = (act, v, text, on) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${text}</button>`;
   const num = (k, label) => `<label class="field" style="flex:1;min-width:110px"><span class="lbl">${label}</span><input class="input" type="number" min="${WALL_LIM[k][0]}" max="${WALL_LIM[k][1]}" step="1" value="${WALL[k]}" data-chg="${WP()}Dim" data-k="${k}"></label>`;
@@ -11567,7 +11567,7 @@ function wallPick(sel) {
     ${WALL.w > 600 ? `<p class="muted" style="margin:0">Over 600mm wide, so it takes a pair of doors${wallPost() ? ' and a flat centre post (70 x 18mm)' : ''}.</p>`
       : `<div class="row" style="gap:8px">${hingeButtons(WP() + 'Hinge', hingeSide(WALL.hinge, WALL.w), WALL.w, sel)}</div>`}
     ${WK === 'g' ? `<div class="muted">Glass shelves:</div><div class="row" style="gap:6px;flex-wrap:wrap">${[['yes', 'With glass shelves', wallShelves() > 0], ['no', 'Without glass shelves', wallShelves() === 0]].map(([v, t, on]) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 auto;min-width:max-content;padding:0 10px;font-size:12px;white-space:nowrap;${sel(on)}" data-act="wallgGlass" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${t}</button>`).join('')}</div>` : ''}
-    ${WK === 'g' && wallShelves() > 0 ? `<div class="muted" style="font-size:13px;line-height:1.5">Glass shelf size: <b>${glassShelfSize().w} x ${glassShelfSize().d} mm</b> (width - 43, depth - (void + 18.2) - 20)</div>` : ''}
+    ${WK === 'g' && wallShelves() > 0 ? `<div class="muted" style="font-size:13px;line-height:1.5">Glass shelf size: <b>${glassShelfSize().w} x ${glassShelfSize().d} mm</b> (width - 43, depth - (void + 18.2) - 23)</div>` : ''}
     ${WK === 'g' ? `<div class="row" style="gap:10px;flex-wrap:wrap"><label class="field" style="flex:1;min-width:110px"><span class="lbl">Glass shelves (usual for ${WALL.h}: ${WALL_SHELVES[WALL.h]})</span><input class="input" type="number" min="0" max="8" step="1" value="${wallShelves()}" data-chg="${WP()}Dim" data-k="shelves"></label></div>` : ''}
     ${wallVoidNote()}
     <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="${WP()}Gola"${WALL.gola ? 'checked' : ''}><span>Gola (base set back ${GOLA_WALL_SB}mm)</span></label>
@@ -11611,7 +11611,7 @@ function wallDetails() {
       <p class="muted" style="margin:0">${w}mm wide, ${WALL.h}mm high, ${WALL.d}mm deep ${g ? 'glass wall unit' + (n > 0 ? ' with glass shelves' : '') : 'wall unit'}.</p>
       ${wallVoidNote()}
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
-      <div>${row('CABINET', 'Code: ' + wallCode())}${(g ? '' : row('DOORS', pair ? (WALL.w > 600 ? 'Pair of doors' : 'Pair of doors, hinged both sides') : 'Single door, ' + hingeSide(WALL.hinge, WALL.w) + ' hinge'))}${row('HINGES', 'Quantity: ' + (pair ? 4 : 2) + ' x hinges')}${row(g ? 'GLASS SHELVES' : 'SHELVES', 'Quantity: ' + (g ? glassShelfText() : n + ' x shelf' + (n === 1 ? '' : 's')))}${row('WALL HANGERS', wallHangers() ? 'Quantity: 2 x hangers, 2 x wall plates, 2 x cover caps' : 'None, the void is under 20')}${WALL.gola ? row('GOLA', wallGolaText()) : ''}${wallLightTxt() ? row('LIGHTING GROOVE', wallLightTxt()) : ''}${row('CABINET COMPONENT', post ? 'Quantity: 1 x centre post, flat (70 x 18 mm)' : 'None')}</div>
+      <div>${row('CABINET', 'Code: ' + wallCode())}${(g ? '' : row('DOORS', pair ? (WALL.w > 600 ? 'Pair of doors' : 'Pair of doors, hinged both sides') : 'Single door, ' + hingeSide(WALL.hinge, WALL.w) + ' hinge'))}${row('HINGES', 'Quantity: ' + (pair ? 4 : 2) + ' x hinges')}${row(g ? 'GLASS SHELVES' : 'SHELVES', 'Quantity: ' + (g ? glassShelfText() : n + ' x shelf' + (n === 1 ? '' : 's')))}${row('WALL HANGERS', wallHangers() ? 'Quantity: 2 x hangers, 2 x wall plates, 2 x cover caps' : 'None, the void is under 17')}${WALL.gola ? row('GOLA', wallGolaText()) : ''}${wallLightTxt() ? row('LIGHTING GROOVE', wallLightTxt()) : ''}${row('CABINET COMPONENT', post ? 'Quantity: 1 x centre post, flat (70 x 18 mm)' : 'None')}</div>
       ${wallPick(sel)}
       ${ocDetail(null)}
       ${mtmBlock(g ? 'wallg' : 'wall')}
@@ -11641,7 +11641,7 @@ Object.keys(wallOps).forEach(k => {
 });
 /* Kitchen > All Wall Units: Corner Wall Unit. One door plus a fixed blank panel on the right or the left, like the corner base;
    blank = width - door size - 18.2. Heights 575, 720 and 900 give the codes WS, WM and WT, then the width and RB or LB. */
-const CW = { h: 720, w: 600, side: 'right', door: 300, d: 300, v: 20, mtm: false };
+const CW = { h: 720, w: 600, side: 'right', door: 300, d: 300, v: 17, mtm: false };
 const CW_WIDTHS = [600, 700, 800, 900, 1000, 1100, 1200];
 const CW_MIN_DOOR = 250;
 const cwDoorMax = () => Math.min(DOOR_MAX, Math.floor(CW.w - CORNER_T - 50));                                // leaves at least a 50mm blank
@@ -11660,7 +11660,7 @@ function cwPick(sel) {
     <label class="field"><span class="lbl">Door size (mm)</span><input class="input" type="number" min="${CW_MIN_DOOR}" max="${cwDoorMax()}" step="1" value="${cwDoor()}" data-chg="cwDoor"></label>
     <div class="muted">Blank size: <b>${cwBlank()} x ${cwBlankH()} mm</b> (${CW.w} - ${cwDoor()} - 18.2 wide, ${CW.h} - 36.4 high)</div>
     
-    ${CW.v < 20 ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('cwall')}`;
+    ${CW.v < 17 ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 17: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('cwall')}`;
 }
 function cwCard() {
   cwClamp();
@@ -11677,7 +11677,7 @@ function cwCard() {
 }
 function cwDetails() {
   cwClamp();
-  const w = CW.w, bl = cwBlank(), hangers = CW.v >= 20;
+  const w = CW.w, bl = cwBlank(), hangers = CW.v >= 17;
   const row = (k, v) => `<div class="row" style="padding:12px 0;border-bottom:1px solid var(--line,#ffffff14)"><b style="flex:0 0 210px">${k}</b><span class="muted">${v}</span></div>`;
   const panel = (svg, hgt) => `<div style="height:${hgt}px;border-radius:12px;padding:10px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${svg}</div>`;
   const sel = on => on ? 'border-bottom:3px solid var(--ink)' : '';
@@ -11693,7 +11693,7 @@ function cwDetails() {
       <span class="mono">${cwCode()}</span>
       <p class="muted" style="margin:0">${w}mm wide, ${CW.h}mm high corner wall unit with a ${CW.side} hand blank of ${bl} x ${cwBlankH()}mm.</p>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
-      <div>${row('CABINET', 'Code: ' + cwCode())}${row('BLANK', (CW.side === 'right' ? 'Right' : 'Left') + ' hand, ' + bl + ' mm wide (' + w + ' - ' + cwDoor() + ' - 18.2) x ' + cwBlankH() + ' mm high (' + CW.h + ' - 36.4)')}${row('DOOR SIZE', (cwDoor() - 4) + ' x ' + (CW.h - 5) + ' mm (' + cwDoor() + ' entered, less 4 off the width and 5 off the height)')}${row('HINGES', 'Quantity: 2 x blank corner hinges')}${row('SHELVES', 'Quantity: ' + WALL_SHELVES[CW.h] + ' x shelf' + (WALL_SHELVES[CW.h] === 1 ? '' : 's'))}${row('WALL HANGERS', hangers ? 'Quantity: 2 x hangers, 2 x wall plates, 2 x cover caps' : 'None, the void is under 20')}${row('CABINET COMPONENT', 'Quantity: 1 x blank panel, ' + bl + ' x ' + cwBlankH() + ' mm, carries the door hinges')}</div>
+      <div>${row('CABINET', 'Code: ' + cwCode())}${row('BLANK', (CW.side === 'right' ? 'Right' : 'Left') + ' hand, ' + bl + ' mm wide (' + w + ' - ' + cwDoor() + ' - 18.2) x ' + cwBlankH() + ' mm high (' + CW.h + ' - 36.4)')}${row('DOOR SIZE', (cwDoor() - 4) + ' x ' + (CW.h - 5) + ' mm (' + cwDoor() + ' entered, less 4 off the width and 5 off the height)')}${row('HINGES', 'Quantity: 2 x blank corner hinges')}${row('SHELVES', 'Quantity: ' + WALL_SHELVES[CW.h] + ' x shelf' + (WALL_SHELVES[CW.h] === 1 ? '' : 's'))}${row('WALL HANGERS', hangers ? 'Quantity: 2 x hangers, 2 x wall plates, 2 x cover caps' : 'None, the void is under 17')}${row('CABINET COMPONENT', 'Quantity: 1 x blank panel, ' + bl + ' x ' + cwBlankH() + ' mm, carries the door hinges')}</div>
       ${cwPick(sel)}
       ${ocDetail(null)}
       ${mtmBlock('cwall')}
@@ -11713,7 +11713,7 @@ CH.cwDim = t => { const k = t.dataset.k; let v = Math.round(+t.value); if (!isFi
 /* Kitchen > All Wall Units: L Shape Corner Wall Unit. The same L as the L shape base: a right hand wing and a left hand wing,
    each with its own door, one L shaped shelf and a full top. The door formula is the base one: wing width - depth - 24
    wide, cabinet height - 5 high. Heights 575, 720 and 900 give WS, WM and WT, then right hand width x left hand width. */
-const LW = { h: 720, rh: 600, lh: 600, d: 300, v: 20, hinge: '155', hand: 'right' };
+const LW = { h: 720, rh: 600, lh: 600, d: 300, v: 17, hinge: '155', hand: 'right' };
 const LW_LIM = { rh: [500, 1500], lh: [500, 1500], d: [300, 600], v: [0, 100] };
 const lwClamp = () => {
   LW.d = Math.min(LW_LIM.d[1], Math.max(LW_LIM.d[0], LW.d));
@@ -11722,7 +11722,7 @@ const lwClamp = () => {
 };
 const lwDoors = () => ({ rh: LW.rh - LW.d - L_DOOR_DEDUCT, lh: LW.lh - LW.d - L_DOOR_DEDUCT, h: LW.h - 5 });
 const lwCode = () => WALL_PREFIX[LW.h] + LW.rh + 'x' + LW.lh;
-const lwHangers = () => LW.v >= 20;
+const lwHangers = () => LW.v >= 17;
 const lwHingeText = () => LW.hinge === 'bifold' ? '2 x 155 hinges (door to carcass) + 2 x bifold hinges (between the doors), ' + LW.hand + ' hand (hinged on the ' + LW.hand + ', opens the other way)' : '4 x 155 hinges';
 const lwArt = extra => lshArt(Object.assign({ wall: true }, extra));
 function lwPick(sel) {
@@ -11734,7 +11734,7 @@ function lwPick(sel) {
     <div class="muted" style="font-size:13px;line-height:1.5">Door sizes: right hand door <b>${dr.rh} x ${dr.h} mm</b>, left hand door <b>${dr.lh} x ${dr.h} mm</b>.</div>
     <div class="muted">Hinges:</div><div class="row" style="gap:6px">${btn('lwHinge', '155', '155 hinges', LW.hinge === '155')}${btn('lwHinge', 'bifold', 'Bifold hinges', LW.hinge === 'bifold')}</div>
     ${LW.hinge === 'bifold' ? `<div class="muted">Hand:</div><div class="row" style="gap:6px">${btn('lwHand', 'left', 'Left hand', LW.hand === 'left')}${btn('lwHand', 'right', 'Right hand', LW.hand === 'right')}</div>` : ''}
-    ${!lwHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('lwall')}`;
+    ${!lwHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 17: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('lwall')}`;
 }
 function lwCard() {
   lwClamp();
@@ -11766,7 +11766,7 @@ function lwDetails() {
       <span class="mono">${lwCode()}</span>
       <p class="muted" style="margin:0">${LW.rh} right hand by ${LW.lh} left hand, ${LW.h} high and ${LW.d} deep, with a full top.</p>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
-      <div>${row('CABINET', 'Code: ' + lwCode())}${row('DOOR SIZES', 'Right hand ' + dr.rh + ' x ' + dr.h + ' mm, left hand ' + dr.lh + ' x ' + dr.h + ' mm')}${row('HINGES', 'Quantity: ' + lwHingeText())}${row('SHELF', 'Quantity: 1 x L shaped shelf')}${row('TOP', 'Full top')}${row('WALL HANGERS', hangers ? 'Quantity: 2 x hangers, 2 x wall plates, 2 x cover caps (they go on the gables)' : 'None, the void is under 20')}${row('CABINET COMPONENT', 'None')}</div>
+      <div>${row('CABINET', 'Code: ' + lwCode())}${row('DOOR SIZES', 'Right hand ' + dr.rh + ' x ' + dr.h + ' mm, left hand ' + dr.lh + ' x ' + dr.h + ' mm')}${row('HINGES', 'Quantity: ' + lwHingeText())}${row('SHELF', 'Quantity: 1 x L shaped shelf')}${row('TOP', 'Full top')}${row('WALL HANGERS', hangers ? 'Quantity: 2 x hangers, 2 x wall plates, 2 x cover caps (they go on the gables)' : 'None, the void is under 17')}${row('CABINET COMPONENT', 'None')}</div>
       ${lwPick(sel)}
       ${ocDetail(null)}
       ${bkRow('lwall')}
@@ -11786,12 +11786,12 @@ A.wallgGlass = t => { WK = 'g'; WALL.shelves = t.dataset.v === 'no' ? 0 : (wallS
    cabinet, and one door across the diagonal. Only 300 and 330 deep, void 20. Heights 575, 720 and 900 give WS, WM and WT;
    the code is the prefix + 6X6D, then 33D for the 330 deep one (WM6X6D, WM6X6D33D). Diagonal = (600 - depth) x 1.4142 and
    the door is the diagonal less 28.3, so 300 deep gives a 396 door; the height is the cabinet height less 5. */
-const DW = { h: 720, d: 300, v: 20, hand: 'left' };
+const DW = { h: 720, d: 300, v: 17, hand: 'left' };
 const DW_SIDE = 600, DW_DEPTHS = [300, 330];
 const dwDiag = () => (DW_SIDE - DW.d) * Math.SQRT2;
 const dwDoor = () => ({ w: Math.round(dwDiag() - 28.28), h: DW.h - 5 });
 const dwCode = () => WALL_PREFIX[DW.h] + '6X6D' + (DW.d === 330 ? '33D' : '');
-const dwHangers = () => DW.v >= 20;
+const dwHangers = () => DW.v >= 17;
 const dwClamp = () => { DW.v = Math.min(100, Math.max(0, DW.v)); };
 function dwArt(o) {
   o = Object.assign({ doors: true, dims: false }, o); dwClamp();
@@ -11845,7 +11845,7 @@ function dwPick(sel) {
     <div class="muted">Hinge:</div><div class="row" style="gap:6px;flex-wrap:wrap">${btn('dwHand', 'left', 'Left hinge', DW.hand === 'left')}${btn('dwHand', 'right', 'Right hinge', DW.hand === 'right')}</div>
     <label class="field"><span class="lbl">Void (mm)</span><input class="input" type="number" min="0" max="100" step="1" value="${DW.v}" data-chg="dwVoid"></label>
     <div class="muted" style="font-size:13px;line-height:1.5">Door size: <b>${dd.h} x ${dd.w} mm</b> (diagonal ${Math.round(dwDiag())} less 28.3 wide, height less 5).</div>
-    ${!dwHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('dwall')}`;
+    ${!dwHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 17: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('dwall')}`;
 }
 function dwCard() {
   dwClamp();
@@ -11877,7 +11877,7 @@ function dwDetails() {
       <span class="mono">${dwCode()}</span>
       <p class="muted" style="margin:0">Diagonal corner wall unit, ${DW_SIDE} right hand width and ${DW_SIDE} left hand width, ${DW.h}mm high and ${DW.d}mm deep.</p>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
-      <div>${row('CABINET', 'Code: ' + dwCode())}${row('DOOR SIZE', dd.h + ' x ' + dd.w + ' mm, ' + DW.hand + ' hinge (diagonal ' + Math.round(dwDiag()) + ' less 28.3 wide, height less 5)')}${row('HINGES', 'Quantity: 2 x hinges')}${row('SHELVES', 'Quantity: ' + n + ' x shelf' + (n === 1 ? '' : 's'))}${row('WALL HANGERS', dwHangers() ? 'Quantity: 2 x hangers, 2 x wall plates, 2 x cover caps' : 'None, the void is under 20')}${row('CABINET COMPONENT', 'None')}</div>
+      <div>${row('CABINET', 'Code: ' + dwCode())}${row('DOOR SIZE', dd.h + ' x ' + dd.w + ' mm, ' + DW.hand + ' hinge (diagonal ' + Math.round(dwDiag()) + ' less 28.3 wide, height less 5)')}${row('HINGES', 'Quantity: 2 x hinges')}${row('SHELVES', 'Quantity: ' + n + ' x shelf' + (n === 1 ? '' : 's'))}${row('WALL HANGERS', dwHangers() ? 'Quantity: 2 x hangers, 2 x wall plates, 2 x cover caps' : 'None, the void is under 17')}${row('CABINET COMPONENT', 'None')}</div>
       ${dwPick(sel)}
       ${ocDetail(null)}
       ${bkRow('dwall')}
@@ -11895,14 +11895,14 @@ CH.dwVoid = t => { let val = Math.round(+t.value); if (!isFinite(val)) val = DW.
 /* Kitchen > All Wall Units: Wall Wine Rack, the same two types as the base one: rows of bottle slots, or X racks. 300 deep, void 20,
    575 / 720 / 900 high, any width. Slots: a column for about every 150 of width; X racks: a column for about every 500.
    Codes (a guess): the wall prefix + WR + width for the slot rack (WMWR300), WRX + width for the X rack (WMWRX600). */
-const WWINE = { type: 'slot', w: 300, h: 720, d: 300, v: 20 };
+const WWINE = { type: 'slot', w: 300, h: 720, d: 300, v: 17 };
 const WWINE_LIM = { w: [150, 1200], v: [0, 100] };
 const wwClamp = () => { WWINE.w = Math.min(WWINE_LIM.w[1], Math.max(WWINE_LIM.w[0], Math.round(WWINE.w))); WWINE.v = Math.min(100, Math.max(0, WWINE.v)); };
 const wwX = () => WWINE.type === 'x';
 const wwCols = () => wwX() ? Math.max(1, Math.round(WWINE.w / 500)) : Math.max(1, Math.round(WWINE.w / 150));
 const wwRows = () => wwX() ? Math.max(1, Math.round((WWINE.h - 36) / 342)) : Math.max(2, Math.round((WWINE.h - 36) / 137));
 const wwCode = () => WALL_PREFIX[WWINE.h] + (wwX() ? 'WRX' : 'WR') + WWINE.w;
-const wwHangers = () => WWINE.v >= 20;
+const wwHangers = () => WWINE.v >= 17;
 const wwRackTxt = () => wwX() ? wwRows() * wwCols() + ' X cell' + (wwRows() * wwCols() > 1 ? 's' : '') + ' (' + wwRows() + ' high x ' + wwCols() + ' across)' : wwRows() + ' rows x ' + wwCols() + ' column' + (wwCols() > 1 ? 's' : '') + ' of bottle slots';
 const wwArt = extra => { wwClamp(); return baseArt(WWINE.w, WWINE.d, WWINE.h, 'left', WWINE.v, Object.assign({ noLegs: true, doors: false, fullTop: true, wine: { cols: wwCols(), x: wwX(), rows: wwRows() }, lightGroove: grooveArt('wwine') }, extra)); };
 function wwPick(sel) {
@@ -11911,7 +11911,7 @@ function wwPick(sel) {
     <div class="muted">Height:</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${WALL_HEIGHTS.map(h => btn('wwH', h, h + ' high', WWINE.h === h)).join('')}</div>
     <div class="row" style="gap:10px"><label class="field" style="flex:1"><span class="lbl">Width (mm)</span><input class="input" type="number" min="${WWINE_LIM.w[0]}" max="${WWINE_LIM.w[1]}" step="1" value="${WWINE.w}" data-chg="wwDim" data-k="w"></label><label class="field" style="flex:1"><span class="lbl">Void (mm)</span><input class="input" type="number" min="0" max="100" step="1" value="${WWINE.v}" data-chg="wwDim" data-k="v"></label></div>
     <div class="muted" style="font-size:13px;line-height:1.5">Rack: <b>${wwRackTxt()}</b>. Depth ${WWINE.d}.</div>
-    ${!wwHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('wwine')}`;
+    ${!wwHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 17: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('wwine')}`;
 }
 function wwCard() {
   wwClamp();
@@ -11942,7 +11942,7 @@ function wwDetails() {
       <span class="mono">${wwCode()}</span>
       <p class="muted" style="margin:0">${WWINE.w} Wall ${wwX() ? 'X ' : ''}Wine Rack ${WWINE.h} High ${WWINE.d} Deep.</p>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
-      <div>${row('CABINET', 'Code: ' + wwCode())}${row('RACK', wwRackTxt())}${row('TOP AND BOTTOM', 'Full top and bottom')}${row('WALL HANGERS', wwHangers() ? 'Quantity: 2 x hangers, 2 x wall plates, 2 x cover caps' : 'None, the void is under 20')}${row('CABINET COMPONENT', 'None')}</div>
+      <div>${row('CABINET', 'Code: ' + wwCode())}${row('RACK', wwRackTxt())}${row('TOP AND BOTTOM', 'Full top and bottom')}${row('WALL HANGERS', wwHangers() ? 'Quantity: 2 x hangers, 2 x wall plates, 2 x cover caps' : 'None, the void is under 17')}${row('CABINET COMPONENT', 'None')}</div>
       ${wwPick(sel)}
       ${ocDetail(null)}
       ${bkRow('wwine')}
@@ -12013,7 +12013,7 @@ A.awShape = t => { AW.shape = t.dataset.v; awRefresh(); };
    no back behind the microwave, and a filler (575), a top hung door (720) or a door (900) above it. Codes: WM600MICRO / WT600MICRO, and WM600MICRO33 / WT600MICRO33 for the 330 deep. Void 20. The clear opening for
    the microwave (the floor to the underside of the shelf) can be changed. */
 const MW_OPENING = 404.7;                                  // the internal gap for the microwave: the same on every microwave unit, not changeable
-const MW = { h: 720, d: 300, v: 20, open: MW_OPENING, hand: 'left' };
+const MW = { h: 720, d: 300, v: 17, open: MW_OPENING, hand: 'left' };
 const MW_HEIGHTS = [575, 720, 900], MW_DEPTHS = [300, 330], MW_OPEN = [280, 600];
 const MW_PANEL = 18.2;
 const mwOpenMax = () => Math.min(MW_OPEN[1], Math.floor(MW.h - 3 * MW_PANEL - 100));        // always leave at least 100 above the shelf for the filler or the door
@@ -12024,7 +12024,7 @@ const mwFrontH = () => Math.round(mwAbove() + MW_PANEL + 4);                    
 const mwFrontText = () => mwKind() === 'filler' ? 'Filler panel' : mwKind() === 'tophung' ? 'Top hung door' : 'Door';
 const mwFrontSize = () => (600 - 4) + ' x ' + mwFrontH() + ' mm';
 const mwCode = () => WALL_PREFIX[MW.h] + '600MICRO' + (MW.d === 330 ? '33' : '');
-const mwHangers = () => MW.v >= 20;
+const mwHangers = () => MW.v >= 17;
 const mwAbove = () => Math.round((MW.h - 3 * MW_PANEL - MW.open) * 10) / 10;                 // clear space above the shelf, up to the top panel
 const mwArt = extra => { mwClamp(); return baseArt(600, MW.d, MW.h, 'left', MW.v, Object.assign({ noLegs: true, fullTop: true, doors: false, shelfAt: 18 + MW.open + 18, backFrom: 18 + MW.open + 18, mwFront: { kind: mwKind(), yb: MW.h - 5 - mwFrontH(), side: MW.hand }, lightGroove: grooveArt('mwall') }, extra)); };       // no back below the shelf: the microwave stands in the open
 function mwPick(sel) {
@@ -12035,7 +12035,7 @@ function mwPick(sel) {
     <div class="row" style="gap:10px;flex-wrap:wrap">${num('v', 'Void (mm)', 0, 100)}</div>
     ${MW.h === 900 ? `<div class="muted">Door hinge:</div><div class="row" style="gap:6px;flex-wrap:wrap">${btn('mwHand', 'left', 'Left hinge', MW.hand === 'left')}${btn('mwHand', 'right', 'Right hinge', MW.hand === 'right')}</div>` : ''}
     <div class="muted" style="font-size:13px;line-height:1.5">Microwave opening (internal gap) <b>${MW.open} mm</b>, no back behind it. Above the shelf: <b>${mwFrontText().toLowerCase()} ${mwFrontSize()}</b>${mwKind() === 'tophung' ? ', with a gas stay' : ''}.</div>
-    ${!mwHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('mwall')}`;
+    ${!mwHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 17: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('mwall')}`;
 }
 function mwCard() {
   mwClamp();
@@ -12066,7 +12066,7 @@ function mwDetails() {
       <span class="mono">${mwCode()}</span>
       <p class="muted" style="margin:0">600mm wide, ${MW.h}mm high and ${MW.d}mm deep microwave wall unit with a fixed shelf, open below it for the microwave.</p>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
-      <div>${row('CABINET', 'Code: ' + mwCode())}${row('MICROWAVE OPENING', MW.open + ' mm high, open at the back, ' + mwAbove() + ' mm clear above the shelf')}${row(mwFrontText().toUpperCase(), mwFrontSize() + (mwKind() === 'door' ? ', ' + MW.hand + ' hinge' : '') + (mwKind() === 'filler' ? ', above the microwave' : ''))}${mwKind() === 'filler' ? '' : row('HINGES', 'Quantity: 2 x hinges' + (mwKind() === 'tophung' ? ' (top hung, along the top of the door)' : ''))}${mwKind() === 'tophung' ? row('GAS STAY', 'Quantity: 2 x gas stays (one each side)') : ''}${row('SHELF', 'Quantity: 1 x fixed shelf')}${row('WALL HANGERS', mwHangers() ? 'Quantity: 2 x hangers, 2 x wall plates, 2 x cover caps' : 'None, the void is under 20')}${row('CABINET COMPONENT', 'None')}</div>
+      <div>${row('CABINET', 'Code: ' + mwCode())}${row('MICROWAVE OPENING', MW.open + ' mm high, open at the back, ' + mwAbove() + ' mm clear above the shelf')}${row(mwFrontText().toUpperCase(), mwFrontSize() + (mwKind() === 'door' ? ', ' + MW.hand + ' hinge' : '') + (mwKind() === 'filler' ? ', above the microwave' : ''))}${mwKind() === 'filler' ? '' : row('HINGES', 'Quantity: 2 x hinges' + (mwKind() === 'tophung' ? ' (top hung, along the top of the door)' : ''))}${mwKind() === 'tophung' ? row('GAS STAY', 'Quantity: 2 x gas stays (one each side)') : ''}${row('SHELF', 'Quantity: 1 x fixed shelf')}${row('WALL HANGERS', mwHangers() ? 'Quantity: 2 x hangers, 2 x wall plates, 2 x cover caps' : 'None, the void is under 17')}${row('CABINET COMPONENT', 'None')}</div>
       ${mwPick(sel)}
       ${ocDetail(null)}
       ${bkRow('mwall')}
@@ -12203,7 +12203,7 @@ CH.blDepth = t => { let v = Math.round(+t.value); if (!isFinite(v)) v = BL.d; BL
    widths 300 to 1200, 300 or 330 deep, void 20 (editable). Code: prefix + width + number of doors + DR, then 33D for 330 deep
    (DS4001DR, DM10002DR, DS6001DR33D). One door up to 600 wide, a pair from 700; no centre post. It can have drawers across the bottom:
    1 or 2 drawers, and two can sit side by side (not at 300 wide), with an 18mm divider between them. The door then stops above the drawers. */
-const DRS = { h: 1065, w: 600, hinge: 'left', d: 300, v: 20, drawers: 0, layout: 'stacked', sys: 'Antaro', fh: 140, glass: false, mtm: false, dh: 'M', run: 450, dglass: false, base: true };
+const DRS = { h: 1065, w: 600, hinge: 'left', d: 300, v: 17, drawers: 0, layout: 'stacked', sys: 'Antaro', fh: 140, glass: false, mtm: false, dh: 'M', run: 450, dglass: false, base: true };
 const drsBaseTxt = () => DRS.base === false ? 'no base panel (sits on the worktop)' : 'with base panel';   /* dresser with or without a base panel (user, 17 Dec 2026) */
 const DRS_DEPTHS = [300, 330], DRS_HEIGHTS = [1065, 1210, 1390];                                // the height is locked to these three
 const DRS_FRONTS = [[140, 'M height, 140 front']];                                 // the only drawer height offered: M height, a 140 front
@@ -12233,9 +12233,9 @@ const drsDoorH = () => DRS.h - 5 - (drsRows() ? drsZone() + 3 : 0);             
 const drsPair = () => DRS.w > 600, drsDoors = () => drsPair() ? 2 : 1;
 const drsShelves = () => Math.max(1, Math.floor((DRS.h - drsZone()) / 270));               // about one shelf for every 270mm of height above the drawers
 const drsCode = () => drsPrefix() + DRS.w + drsDoors() + 'DR' + (DRS.d === 330 ? '33D' : '') + mtmTag('dresser');
-const drsHangers = () => DRS.v >= 20;
+const drsHangers = () => DRS.v >= 17;
 const drsFixedShelf = () => ({ w: Math.round((DRS.w - 2 * 18.2) * 10) / 10, d: Math.round((DRS.d - (DRS.v + 18.2)) * 10) / 10 });   // fixed shelf over the drawers: between the gables, from the back to the front
-const drsGlassSize = () => ({ w: DRS.w - 43, d: Math.round((DRS.d - (DRS.v + 18.2) - 20) * 10) / 10 });   // glass shelf: width - 43, depth - (void + 18.2 back) - 20 at the front
+const drsGlassSize = () => ({ w: DRS.w - 43, d: Math.round((DRS.d - (DRS.v + 18.2) - 23) * 10) / 10 });   // glass shelf: width - 43, depth - (void + 18.2 back) - 23 at the front, the same as the wooden shelf (user 28 Dec 2026)
 const drsGlassText = () => drsShelves() + ' x glass shelf' + (drsShelves() === 1 ? '' : 's') + ', ' + drsGlassSize().w + ' x ' + drsGlassSize().d + ' mm each, ' + drsShelves() * 4 + ' x glass shelf pegs (4 for each shelf)';
 const drsDrawerText = () => DRS.drawers === 0 ? 'No drawers' : drsSide() ? '2 drawers side by side, ' + (DRS.w - 7) / 2 + ' x ' + DRS.fh + ' mm each' : drsRows() === 2 ? '2 drawers, one above the other, ' + (DRS.w - 4) + ' x ' + DRS.fh + ' mm each' : '1 drawer, ' + (DRS.w - 4) + ' x ' + DRS.fh + ' mm';
 const drsArt = extra => {
@@ -12253,13 +12253,13 @@ function drsPick(sel) {
     <div class="muted">Base:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn('drsBase', 'yes', 'With base', DRS.base !== false)}${btn('drsBase', 'no', 'Without base', DRS.base === false)}</div>
     <div class="muted">Drawers at the bottom:</div><div class="row" style="gap:6px;flex-wrap:wrap">${btn('drsDrawers', 0, 'No drawer', DRS.drawers === 0)}${btn('drsDrawers', 1, '1 drawer', DRS.drawers === 1)}${btn('drsDrawers', 2, '2 drawers', DRS.drawers === 2)}</div>
     <div class="muted">Shelves:</div><div class="row" style="gap:6px;flex-wrap:wrap">${btn('drsGlass', 'no', 'Standard shelves', !DRS.glass)}${btn('drsGlass', 'yes', 'Glass shelves', DRS.glass)}</div>
-    ${DRS.glass ? `<div class="muted" style="font-size:13px;line-height:1.5">Glass shelf size: <b>${drsGlassSize().w} x ${drsGlassSize().d} mm</b> (width - 43, depth - (void + 18.2) - 20)</div>` : ''}
+    ${DRS.glass ? `<div class="muted" style="font-size:13px;line-height:1.5">Glass shelf size: <b>${drsGlassSize().w} x ${drsGlassSize().d} mm</b> (width - 43, depth - (void + 18.2) - 23)</div>` : ''}
     ${DRS.drawers > 0 ? `<div class="muted">Drawer type: <b>Antaro</b></div>${drsDrawerOpts(btn)}` : ''}
     ${DRS.drawers === 2 ? `<div class="row" style="gap:6px;flex-wrap:wrap">${btn('drsLayout', 'stacked', 'One above the other', !drsSide())}${btn('drsLayout', 'side', 'Side by side', drsSide(), DRS.w === 300)}</div>${DRS.w === 300 ? '<div class="muted" style="font-size:13px">A 300 wide dresser cannot have drawers side by side.</div>' : ''}` : ''}
     ${drsPair() ? `<p class="muted" style="margin:0">Over 600mm wide, so it takes a pair of full height doors (no centre post).</p>`
       : `<div class="muted">Hinge:</div><div class="row" style="gap:6px;flex-wrap:wrap">${btn('drsHinge', 'left', 'Left hinge', DRS.hinge === 'left')}${btn('drsHinge', 'right', 'Right hinge', DRS.hinge === 'right')}</div>`}
     <label class="field"><span class="lbl">Void (mm)</span><input class="input" type="number" min="0" max="100" step="1" value="${DRS.v}" data-chg="drsDim" data-k="v"></label>
-    ${!drsHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('dresser')}`;
+    ${!drsHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 17: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('dresser')}`;
 }
 function drsCard() {
   drsClamp(); drsSync();
@@ -12293,7 +12293,7 @@ function drsDetails() {
       <span class="mono">${drsCode()}</span>
       <p class="muted" style="margin:0">${DRS.w}mm wide, ${DRS.h}mm high and ${DRS.d}mm deep dresser with ${drsPair() ? 'a pair of full height doors' : 'a full height door'}${nd ? ' and ' + (nd === 1 ? '1 drawer' : nd + ' drawers') + ' at the bottom' : ''}.</p>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
-      <div>${row('CABINET', 'Code: ' + drsCode())}${row('DOORS', drsPair() ? 'Pair of full height doors' : 'Single full height door, ' + DRS.hinge + ' hinge')}${row('DOOR HEIGHT', drsDoorH() + ' mm' + (nd ? ' (cabinet height less 5, less the drawers and a 3 mm gap)' : ' (cabinet height less 5)'))}${row('BASE', DRS.base === false ? 'None, no base panel (it sits on the worktop)' : 'Base panel')}${row('HINGES', 'Quantity: ' + (drsPair() ? 4 : 2) + ' x hinges')}${nd ? row('FIXED SHELF', 'Quantity: 1 x fixed shelf on top of the drawers, ' + drsFixedShelf().w + ' x ' + drsFixedShelf().d + ' mm') + row('DRAWERS', drsDrawerText()) + row('DRAWER SYSTEM', 'Quantity: ' + nd + ' x ' + drsDrawerSpec()) : ''}${row(DRS.glass ? 'GLASS SHELVES' : 'SHELVES', DRS.glass ? 'Quantity: ' + drsGlassText() : 'Quantity: ' + n + ' x shelves')}${row('WALL HANGERS', drsHangers() ? 'Quantity: 2 x hangers, 2 x wall plates, 2 x cover caps' : 'None, the void is under 20')}${row('CABINET COMPONENT', drsSide() ? 'Quantity: 1 x divider, 18 mm, between the two drawers' : 'None')}</div>
+      <div>${row('CABINET', 'Code: ' + drsCode())}${row('DOORS', drsPair() ? 'Pair of full height doors' : 'Single full height door, ' + DRS.hinge + ' hinge')}${row('DOOR HEIGHT', drsDoorH() + ' mm' + (nd ? ' (cabinet height less 5, less the drawers and a 3 mm gap)' : ' (cabinet height less 5)'))}${row('BASE', DRS.base === false ? 'None, no base panel (it sits on the worktop)' : 'Base panel')}${row('HINGES', 'Quantity: ' + (drsPair() ? 4 : 2) + ' x hinges')}${nd ? row('FIXED SHELF', 'Quantity: 1 x fixed shelf on top of the drawers, ' + drsFixedShelf().w + ' x ' + drsFixedShelf().d + ' mm') + row('DRAWERS', drsDrawerText()) + row('DRAWER SYSTEM', 'Quantity: ' + nd + ' x ' + drsDrawerSpec()) : ''}${row(DRS.glass ? 'GLASS SHELVES' : 'SHELVES', DRS.glass ? 'Quantity: ' + drsGlassText() : 'Quantity: ' + n + ' x shelves')}${row('WALL HANGERS', drsHangers() ? 'Quantity: 2 x hangers, 2 x wall plates, 2 x cover caps' : 'None, the void is under 17')}${row('CABINET COMPONENT', drsSide() ? 'Quantity: 1 x divider, 18 mm, between the two drawers' : 'None')}</div>
       ${drsPick(sel)}
       ${ocDetail(null)}
       ${mtmBlock('dresser')}
@@ -12322,14 +12322,14 @@ CH.drsDim = t => { const k = t.dataset.k; let val = Math.round(+t.value); if (!i
 /* Kitchen > All Wall Units: Bridging Unit. A shallow box that bridges over something (a hob hood, a tall unit) with a lift-up flap door.
    360 high for every one; the width is changeable. 330 deep is the Gas Stay unit (BUS + width + 33D, e.g. BUS60033D); 300 deep is the
    HK Top lift-up unit (BUS + width + HKT, e.g. BUS600HKT). Choosing the lift sets the depth, and choosing the depth sets the lift. */
-const BRG = { w: 600, d: 330, v: 20, h: 360, lift: 'gas' };
+const BRG = { w: 600, d: 330, v: 17, h: 360, lift: 'gas' };
 const BRG_H = 360, BRG_WIDTHS = [300, 350, 400, 450, 500, 550, 600, 700, 800, 900, 1000, 1100, 1200];
 const BRG_TYPES = [{ d: 330, k: 'gas', label: 'Gas stay', sub: '330 deep' }, { d: 300, k: 'hk', label: 'HK lift up', sub: '300 deep' }];
 const brgGas = () => BRG.mtm ? BRG.lift !== 'hk' : BRG.d === 330;   /* MTM (user, 18 Dec 2026): any depth, so the lift is picked on its own */
 const brgH = () => BRG.mtm && +BRG.h > 0 ? +BRG.h : BRG_H;
 const brgClamp = () => { BRG.v = Math.min(100, Math.max(0, BRG.v)); if (!BRG.mtm && BRG.d !== 300 && BRG.d !== 330) BRG.d = 330; };
 const brgCode = () => 'BUS' + BRG.w + (brgGas() ? '33D' : 'HKT') + mtmTag('brg');
-const brgHangers = () => BRG.v >= 20;
+const brgHangers = () => BRG.v >= 17;
 const brgDoor = () => ({ w: BRG.w - 4, h: brgH() - 5 });
 const brgArt = extra => { brgClamp(); return baseArt(BRG.w, BRG.d, brgH(), 'left', BRG.v, Object.assign({ noLegs: true, fullTop: true, doors: false, noShelf: true, pair: BRG.w > 600, noPost: true, mwFront: { kind: 'tophung', yb: 0 }, lightGroove: grooveArt('brg') }, extra)); };
 function brgPick(sel) {
@@ -12338,7 +12338,7 @@ function brgPick(sel) {
     <div class="muted">Lift up:</div><div class="row" style="gap:6px;flex-wrap:wrap">${BRG_TYPES.map(t => btn('brgType', t.d, BRG.mtm ? t.label : t.label + ', ' + t.sub, BRG.mtm ? brgGas() === (t.k === 'gas') : BRG.d === t.d)).join('')}</div>
     <label class="field"><span class="lbl">Void (mm)</span><input class="input" type="number" min="0" max="100" step="1" value="${BRG.v}" data-chg="brgVoid"></label>
     <div class="muted" style="font-size:13px;line-height:1.5">Flap door <b>${brgDoor().w} x ${brgDoor().h} mm</b>, ${brgGas() ? 'on 2 gas stays' : 'on an HK Top lift-up fitting'}.</div>
-    ${!brgHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 20: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('brg')}`;
+    ${!brgHangers() ? `<div style="font-size:13px;line-height:1.5;font-weight:700">Void is under 17: this cabinet will have no wall hangers.</div>` : ''}${grooveBox('brg')}`;
 }
 function brgCard() {
   brgClamp();
@@ -12371,7 +12371,7 @@ function brgDetails() {
       <span class="mono">${brgCode()}</span>
       <p class="muted" style="margin:0">${BRG.w}mm wide, ${brgH()}mm high and ${BRG.d}mm deep bridging unit.</p>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
-      <div>${row('CABINET', 'Code: ' + brgCode())}${row('LIFT UP', brgGas() ? 'Gas stay, ' + BRG.d + ' deep' : 'HK lift up, ' + BRG.d + ' deep')}${brgGas() ? row('GAS STAY', 'Quantity: 2 x gas stays (one each side)') + row('HINGES', 'Quantity: 2 x hinges, along the top of the flap') : row('HK LIFT UP', 'Quantity: 1 x HK Top lift-up fitting')}${row('FLAP DOOR', dr.w + ' x ' + dr.h + ' mm (width less 4, height less 5)')}${row('WALL HANGERS', brgHangers() ? 'Quantity: 2 x hangers, 2 x wall plates, 2 x cover caps' : 'None, the void is under 20')}${row('CABINET COMPONENT', 'None')}</div>
+      <div>${row('CABINET', 'Code: ' + brgCode())}${row('LIFT UP', brgGas() ? 'Gas stay, ' + BRG.d + ' deep' : 'HK lift up, ' + BRG.d + ' deep')}${brgGas() ? row('GAS STAY', 'Quantity: 2 x gas stays (one each side)') + row('HINGES', 'Quantity: 2 x hinges, along the top of the flap') : row('HK LIFT UP', 'Quantity: 1 x HK Top lift-up fitting')}${row('FLAP DOOR', dr.w + ' x ' + dr.h + ' mm (width less 4, height less 5)')}${row('WALL HANGERS', brgHangers() ? 'Quantity: 2 x hangers, 2 x wall plates, 2 x cover caps' : 'None, the void is under 17')}${row('CABINET COMPONENT', 'None')}</div>
       ${brgPick(sel)}
       ${ocDetail(null)}
       ${mtmBlock('brg')}
@@ -12883,7 +12883,7 @@ function bkLine(key) {
   } else if (key === 'wall' || key === 'wallg') {
     WK = key === 'wallg' ? 'g' : 'w';
     wallClamp();
-    l = { name: WK === 'g' ? 'Glass Wall Unit' : 'Wall Unit', code: wallCode(), w: WALL.w, h: WALL.h, d: WALL.d, v: WALL.v, opt: (WALL.w > 600 ? 'Pair of doors' : hingeText(WALL.hinge, WALL.w)) + (WK === 'g' ? ', glass door, ' + glassShelfText().toLowerCase() + (wallShelves() > 0 ? ', ' + glassPegs() + ' x glass shelf pegs' : '') : '') + (wallPost() ? ', flat centre post' : '') + (wallHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 20)') + (WALL.gola ? ', ' + wallGolaText() : '') + (wallLightTxt() ? ', ' + wallLightTxt() : '') };
+    l = { name: WK === 'g' ? 'Glass Wall Unit' : 'Wall Unit', code: wallCode(), w: WALL.w, h: WALL.h, d: WALL.d, v: WALL.v, opt: (WALL.w > 600 ? 'Pair of doors' : hingeText(WALL.hinge, WALL.w)) + (WK === 'g' ? ', glass door, ' + glassShelfText().toLowerCase() + (wallShelves() > 0 ? ', ' + glassPegs() + ' x glass shelf pegs' : '') : '') + (wallPost() ? ', flat centre post' : '') + (wallHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 17)') + (WALL.gola ? ', ' + wallGolaText() : '') + (wallLightTxt() ? ', ' + wallLightTxt() : '') };
   } else if (key === 'lsh') {
     lshClamp();
     l = { name: 'L Shape Corner Base Unit', code: lshCode(), w: LSH.rh, d: LSH.d, v: LSH.v, opt: 'Right hand ' + LSH.rh + ' mm, left hand ' + LSH.lh + ' mm, full top, void ' + LSH.v + ' mm, doors ' + lshDoors().rh + ' and ' + lshDoors().lh + ' x ' + lshDoors().h + ' mm, ' + lshHingeText() + ', 8 legs' + (LSH.gola ? ', Gola ' + lshGolaText() : '') };
@@ -12916,31 +12916,31 @@ function bkLine(key) {
     l = { name: 'Oven Housing Larder', code: ohlCode(), w: OHL.w || 600, h: p.h, d: OHL.d, v: OHL.v, opt: (p.open ? 'Open top section ' + p.top + ' mm' : 'Top door ' + p.top + ' mm') + ', oven opening ' + ohlOpening(p) + ' mm, ' + (p.dr ? n + ' x ' + OHL.sys + ' drawer' + (n > 1 ? 's' : '') + ' (' + p.dr.join(' + ') + ' mm)' + (p.fil ? ', ' + p.fil + ' mm filler' : '') : 'bottom door ' + p.bot + ' mm') + (ohlDoors().length ? ', ' + OHL.hinge + ' door hinge' : '') + ', 2 x fixed shelf, ' + (p.dr ? '1 x adjustable shelf in the top section, ' : '2 x adjustable shelf (top section and behind the bottom door), ') + '1 x full depth loose shelf in the oven opening, ' + 'back on the top and bottom sections only, ' + ohlHinges() + ' x hinges' + (OHL.gola !== 'none' ? ', ' + lgText(OHL) : '') };
   } else if (key === 'dresser') {
     drsClamp();
-    drsSync(); l = { name: 'Dresser', code: drsCode(), w: DRS.w, h: DRS.h, d: DRS.d, v: DRS.v, opt: (drsPair() ? 'Pair of full height doors' : 'Single full height door, ' + DRS.hinge + ' hinge') + ', ' + drsBaseTxt() + ', door height ' + drsDoorH() + ' mm, ' + drsDrawerText().toLowerCase() + (drsRows() ? ', ' + drsDrawerSpec() + ', 1 x fixed shelf on top of the drawers' : '') + ', ' + (DRS.glass ? drsGlassText() : drsShelves() + ' x shelves') + ', ' + (drsPair() ? 4 : 2) + ' x hinges' + (drsSide() ? ', 1 x divider' : '') + (drsHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 20)') };
+    drsSync(); l = { name: 'Dresser', code: drsCode(), w: DRS.w, h: DRS.h, d: DRS.d, v: DRS.v, opt: (drsPair() ? 'Pair of full height doors' : 'Single full height door, ' + DRS.hinge + ' hinge') + ', ' + drsBaseTxt() + ', door height ' + drsDoorH() + ' mm, ' + drsDrawerText().toLowerCase() + (drsRows() ? ', ' + drsDrawerSpec() + ', 1 x fixed shelf on top of the drawers' : '') + ', ' + (DRS.glass ? drsGlassText() : drsShelves() + ' x shelves') + ', ' + (drsPair() ? 4 : 2) + ' x hinges' + (drsSide() ? ', 1 x divider' : '') + (drsHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 17)') };
   } else if (key === 'brg') {
     brgClamp();
-    l = { name: 'Bridging Unit', code: brgCode(), w: BRG.w, h: brgH(), d: BRG.d, v: BRG.v, opt: (brgGas() ? 'Gas stay lift up, 2 x gas stays, 2 x hinges' : 'HK lift up, 1 x HK Top lift-up fitting') + ', flap door ' + brgDoor().w + ' x ' + brgDoor().h + ' mm' + (brgHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 20)') };
+    l = { name: 'Bridging Unit', code: brgCode(), w: BRG.w, h: brgH(), d: BRG.d, v: BRG.v, opt: (brgGas() ? 'Gas stay lift up, 2 x gas stays, 2 x hinges' : 'HK lift up, 1 x HK Top lift-up fitting') + ', flap door ' + brgDoor().w + ' x ' + brgDoor().h + ' mm' + (brgHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 17)') };
   } else if (key === 'panel') {
     pnlClamp(); l = { name: pnlName(), code: pnlCode(), w: PNL.w, h: PNL.h, d: PNL.t, v: 0, opt: (PNL.mtm ? 'MTM panel (made to measure), ' : '') + (PNL.t === 36 ? '36mm panel (2 x 18mm bonded)' : '18mm panel') + ', ' + PNL.h + ' x ' + PNL.w + ' mm, ' + pnlEdgeText() + (PNL.float ? ', floating shelf, ' + PNL.fix + ' x floating shelf fixing' + (PNL.fix > 1 ? 's' : '') : '') + (pnlGroove() ? ', ' + pnlGrooveTxt() : '') + ', supplied loose' };
   } else if (key === 'blwall') {
     l = { name: 'Boiler Wall Housing', code: blCode(), w: blW(), h: blH(), d: BL.d, v: 0, opt: 'No back, supplied flat pack, ' + blFittings() + ', 2 x wall hangers, 2 x wall plates' + ', 2 x hinges supplied' + (BL.undrHinge ? '' : ', gable drilled for a ' + (BL.hinge === 'right' ? 'right' : 'left') + ' hinge door') };
   } else if (key === 'mwall') {
     mwClamp();
-    l = { name: 'Microwave Wall Unit', code: mwCode(), w: 600, h: MW.h, d: MW.d, v: MW.v, opt: 'Microwave opening ' + MW.open + ' mm high with no back behind it, 1 x fixed shelf, ' + mwFrontText().toLowerCase() + ' ' + mwFrontSize() + (mwKind() === 'tophung' ? ', 2 x hinges, 2 x gas stays' : mwKind() === 'door' ? ', ' + MW.hand + ' hinge, 2 x hinges' : '') + (mwHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 20)') };
+    l = { name: 'Microwave Wall Unit', code: mwCode(), w: 600, h: MW.h, d: MW.d, v: MW.v, opt: 'Microwave opening ' + MW.open + ' mm high with no back behind it, 1 x fixed shelf, ' + mwFrontText().toLowerCase() + ' ' + mwFrontSize() + (mwKind() === 'tophung' ? ', 2 x hinges, 2 x gas stays' : mwKind() === 'door' ? ', ' + MW.hand + ' hinge, 2 x hinges' : '') + (mwHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 17)') };
   } else if (key === 'awall') {
     l = { name: (awCurved() ? 'Curved' : 'Angle') + ' Wall Unit', code: awCode(), w: 300, h: AW.h, d: AW.d, v: 0, opt: awText() };
   } else if (key === 'wwine') {
     wwClamp();
-    l = { name: 'Wall ' + (wwX() ? 'X ' : '') + 'Wine Rack', code: wwCode(), w: WWINE.w, h: WWINE.h, d: WWINE.d, v: WWINE.v, opt: wwRackTxt() + ', full top and bottom' + (wwHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 20)') };
+    l = { name: 'Wall ' + (wwX() ? 'X ' : '') + 'Wine Rack', code: wwCode(), w: WWINE.w, h: WWINE.h, d: WWINE.d, v: WWINE.v, opt: wwRackTxt() + ', full top and bottom' + (wwHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 17)') };
   } else if (key === 'dwall') {
     dwClamp();
-    l = { name: 'Diagonal Wall Unit', code: dwCode(), w: 600, h: DW.h, d: DW.d, v: DW.v, opt: 'Right hand width 600 mm, left hand width 600 mm, diagonal front, ' + DW.hand + ' hinge, door ' + dwDoor().h + ' x ' + dwDoor().w + ' mm, ' + WALL_SHELVES[DW.h] + ' x shelves, 2 x hinges' + (dwHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 20)') };
+    l = { name: 'Diagonal Wall Unit', code: dwCode(), w: 600, h: DW.h, d: DW.d, v: DW.v, opt: 'Right hand width 600 mm, left hand width 600 mm, diagonal front, ' + DW.hand + ' hinge, door ' + dwDoor().h + ' x ' + dwDoor().w + ' mm, ' + WALL_SHELVES[DW.h] + ' x shelves, 2 x hinges' + (dwHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 17)') };
   } else if (key === 'lwall') {
     lwClamp();
-    l = { name: 'L Shape Corner Wall Unit', code: lwCode(), w: LW.rh, h: LW.h, d: LW.d, v: LW.v, opt: 'Right hand ' + LW.rh + ' mm, left hand ' + LW.lh + ' mm, full top, doors ' + lwDoors().rh + ' and ' + lwDoors().lh + ' x ' + lwDoors().h + ' mm, ' + lwHingeText() + (lwHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 20)') };
+    l = { name: 'L Shape Corner Wall Unit', code: lwCode(), w: LW.rh, h: LW.h, d: LW.d, v: LW.v, opt: 'Right hand ' + LW.rh + ' mm, left hand ' + LW.lh + ' mm, full top, doors ' + lwDoors().rh + ' and ' + lwDoors().lh + ' x ' + lwDoors().h + ' mm, ' + lwHingeText() + (lwHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 17)') };
   } else if (key === 'cwall') {
     cwClamp();
-    l = { name: 'Corner Wall Unit', code: cwCode(), w: CW.w, h: CW.h, d: CW.d, v: CW.v, opt: (CW.side === 'right' ? 'Right' : 'Left') + ' hand blank ' + cwBlank() + ' x ' + cwBlankH() + ' mm, door ' + (cwDoor() - 4) + ' x ' + (CW.h - 5) + ' mm (' + cwDoor() + ' less 4 width, 5 height), 2 blank corner hinges' + (CW.v >= 20 ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 20)') };
+    l = { name: 'Corner Wall Unit', code: cwCode(), w: CW.w, h: CW.h, d: CW.d, v: CW.v, opt: (CW.side === 'right' ? 'Right' : 'Left') + ' hand blank ' + cwBlank() + ' x ' + cwBlankH() + ' mm, door ' + (cwDoor() - 4) + ' x ' + (CW.h - 5) + ' mm (' + cwDoor() + ' less 4 width, 5 height), 2 blank corner hinges' + (CW.v >= 17 ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 17)') };
   } else if (key === 'corner') {
     l = { name: 'Corner Base Unit', code: cornerCode(), w: CORNER.w, d: CORNER.d, v: CORNER.v, opt: (CORNER.side === 'right' ? 'Right' : 'Left') + ' hand blank ' + cornerBlank() + ' mm, ' + (cornerWide() ? (cornerWide().pair ? '2 doors ' + cornerWide().dws.join(' + ') + ' mm wide, 4 hinges' : '1 door ' + cornerWide().dws[0] + ' mm wide, 2 blank corner hinges') : 'door ' + cornerDoor() + ' mm, 2 blank corner hinges') + (CORNER.carousel && !cornerWide() ? ', corner pull-out ' + ((swiftFor(cornerDoor(), CORNER.side) || {}).name || 'Proline Swift 2.0 (door size not made)') : '') };
   } else if (key === 'mtm') {
@@ -12961,7 +12961,7 @@ function bkLine(key) {
   } else if (key === 'sink') {
     l = { name: 'Single Sink Base Unit', code: sinkCode(SINK.w), w: SINK.w, d: SINK.d, v: SINK.v, opt: (SINK.w <= 600 ? hingeText(SINK.hinge, SINK.w) : 'Pair of doors') + ', ' + (SINK.rail === 'solid' ? 'solid top (full top panel)' : SINK.rail + ' front top rail') + (SINK.liner ? ', sink liner' : '') + (SINK.backOff ? ', removable back' : '') + (SINK.gola ? ', Gola J profile cut-out ' + GOLA_CUT.d + ' x ' + GOLA_CUT.h + ' mm' : '') };
   } else if (key === 'bwall') {
-    l = { name: 'Bedroom Wall Unit', code: bwuCode(), w: BWU.w, h: BWU.h, d: BWU.d, v: BWU.v, opt: (BWU.mtm ? 'MTM (made to measure), ' + BWU.w + ' wide x ' + BWU.h + ' high, ' : '') + 'Full top, ' + bedDoorTxt(BWU) + ', ' + bwuHinges() + ' hinges a door, ' + bwuShelves() + ' x adjustable shelves, ' + (BWU.v >= 20 ? '2 x wall hangers' : 'no wall hangers (void under 20)') + ', supplied built up' };
+    l = { name: 'Bedroom Wall Unit', code: bwuCode(), w: BWU.w, h: BWU.h, d: BWU.d, v: BWU.v, opt: (BWU.mtm ? 'MTM (made to measure), ' + BWU.w + ' wide x ' + BWU.h + ' high, ' : '') + 'Full top, ' + bedDoorTxt(BWU) + ', ' + bwuHinges() + ' hinges a door, ' + bwuShelves() + ' x adjustable shelves, ' + (BWU.v >= 17 ? '2 x wall hangers' : 'no wall hangers (void under 17)') + ', supplied built up' };
   } else if (key === 'frobe') {
     l = { name: 'Frame Robe', code: frCode(), w: FRB.w, h: FRB.h, d: FRB.d, v: 0, opt: (FRB.mtm ? 'MTM (made to measure), ' + FRB.w + ' wide x ' + FRB.h + ' high, ' : '') + frTxt() + ', supplied flat pack' };
   } else if (key === 'ichest') {
@@ -13185,7 +13185,7 @@ function aOrder(id) {
   if (!o) return `<div class="empty"><h4>Order not found</h4><button class="btn btn-secondary btn-sm" data-act="go" data-to="a-orderlist">Back to orders</button></div>`;
   const steps = ORD_FLOW.map(s => `<button class="btn ${o.status === s ? 'btn-primary' : 'btn-secondary'} btn-sm" data-act="ordStatus" data-id="${o.id}" data-s="${s}">${s}</button>`).join('') + `<button class="btn ${o.status === 'Rejected' ? 'btn-danger' : 'btn-secondary'} btn-sm" data-act="ordStatus" data-id="${o.id}" data-s="Rejected">Rejected</button>`;
   const so = salesOnly();
-  const actions = `<div class="stack" style="gap:10px">${so ? `<p class="muted" style="margin:0">Status: <b>${esc(o.status)}</b>. Discount and delivery are set by the office.</p>` : `<h4 style="margin:0">Discount and delivery</h4>${ordAdminFields(o, o.id)}<h4 style="margin:6px 0 0">Status</h4><div class="row" style="gap:6px;flex-wrap:wrap">${steps}</div>`}<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-act="orderPdf" data-id="${o.id}">${ic('download', 15)} Download PDF</button>${so ? '' : `<button class="btn btn-secondary btn-sm" data-act="orderPo" data-id="${o.id}">${ic('download', 15)} Purchase Order (PDF)</button>`}<button class="btn btn-secondary btn-sm" data-act="ordCsv" data-id="${o.id}">${ic('download', 15)} Download cabinets (CSV)</button></div></div>
+  const actions = `<div class="stack" style="gap:10px">${so ? `<p class="muted" style="margin:0">Status: <b>${esc(o.status)}</b>. Discount and delivery are set by the office.</p>` : `<h4 style="margin:0">Discount and delivery</h4>${ordAdminFields(o, o.id)}<h4 style="margin:6px 0 0">Status</h4><div class="row" style="gap:6px;flex-wrap:wrap">${steps}</div>`}<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-act="orderPdf" data-id="${o.id}">${ic('download', 15)} Download PDF</button>${so ? '' : `<button class="btn btn-secondary btn-sm" data-act="orderPo" data-id="${o.id}">${ic('download', 15)} Purchase Order (PDF)</button><button class="btn btn-secondary btn-sm" data-act="orderCabList" data-id="${o.id}">${ic('download', 15)} Cabinet List (PDF)</button><button class="btn btn-secondary btn-sm" data-act="orderDrwList" data-id="${o.id}">${ic('download', 15)} Drawer List (PDF)</button>`}<button class="btn btn-secondary btn-sm" data-act="ordCsv" data-id="${o.id}">${ic('download', 15)} Download cabinets (CSV)</button></div></div>
     <div><h4 style="margin:0 0 6px">Timeline</h4>${o.timeline.slice().reverse().map(t => `<div class="muted" style="font-size:13px">${esc(fmtDT(t.at))} · ${esc(t.text)}${t.by ? ' · ' + esc(t.by) : ''}</div>`).join('')}</div>`;
   return `<button class="btn btn-ghost btn-sm" data-act="go" data-to="a-orderlist" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Orders</button>
   <div class="page-head"><div><h1>Order ${esc(o.number)}</h1><p>${esc(ordCustomer(o).company)} · ${o.units.length} cabinet${o.units.length === 1 ? '' : 's'}</p></div></div>
@@ -13401,7 +13401,7 @@ function poCarcase(o) {
   if (o.back) { add('Back', o.backH || o.h, inner, 1, 0, 0); f.mp += 6; }
   if (o.shelves) {
     const sd = o.d - o.v - (o.back ? T : 0) - (o.setback != null ? o.setback : 75);                 // the shelf sits back from the front (75 on a base, as in the Cabinet Vision file: 570 - 50 - 18.2 - 75 = 426.8)
-    if (o.glassShelves) { const gs = { w: poR(o.w - 43), d: poR(o.d - (o.v + T) - 20) }; for (let i = 0; i < o.shelves; i++) glass.push({ what: 'Glass shelf', w: gs.w, d: gs.d }); f.glassPegs += 4 * o.shelves; }
+    if (o.glassShelves) { const gs = { w: poR(o.w - 43), d: poR(o.d - (o.v + T) - (o.setback != null ? o.setback : 20)) }; for (let i = 0; i < o.shelves; i++) glass.push({ what: 'Glass shelf', w: gs.w, d: gs.d }); f.glassPegs += 4 * o.shelves; }
     else { add('Shelf', inner - 1, sd, o.shelves, inner - 1, inner - 1); f.pegs += 4 * o.shelves; }
   }
   if (o.posts) { add('Centre post', o.postLen, 70, o.posts, 0, 0); f.mp += 2 * o.posts; f.wd += 2 * o.posts; }
@@ -13443,7 +13443,7 @@ function poUnit0(u) {
   const doorSet = (dw, dh, pair) => pair ? [[Math.floor((dw - 7) / 2), dh - 5], [Math.floor((dw - 7) / 2), dh - 5]] : [[dw - 4, dh - 5]];
   const C = o => poCarcase(Object.assign({ w, h: H, d, v, fe }, o));
   const pairBase = w > 600 || hingeSide(s.hinge, w) === 'both';
-  const wallBase = o => C(Object.assign({ top: 'full', back: true, hang: v >= 20, setback: 20 }, o));
+  const wallBase = o => C(Object.assign({ top: 'full', back: true, hang: v >= 17, setback: 23 }, o));
   /* Antaro drawers for any cabinet: n drawers behind a front of fm mm; runner = the wanted length, or the longest that fits the inside depth */
   const antDr = (n, fm, o = {}) => {
     const sys = s.sys || 'Antaro', S = drwS(sys), ok = (S || DRW_SYS.Antaro).lens.filter(L => L + DP_CLEAR <= d - v - T), want = o.run || DP_RUN_STD;
@@ -13701,7 +13701,7 @@ function poUnit0(u) {
   }
   if (k === 'lwall') {
     const rh = s.rh, lh = s.lh, Dp = d - v - T - fe, di = rh - d - L_DOOR_DEDUCT, dl = lh - d - L_DOOR_DEDUCT;
-    const r = C({ top: 'none', bottom: false, back: false, hang: v >= 20, approx: true, note: 'L shape wall unit parts are an estimate',
+    const r = C({ top: 'none', bottom: false, back: false, hang: v >= 17, approx: true, note: 'L shape wall unit parts are an estimate',
       extra: [{ name: 'Base panel (wing 1)', l: rh - T, w: Dp, ef: rh - T, er: rh - T }, { name: 'Base panel (wing 2)', l: lh - d, w: Dp, ef: lh - d, er: lh - d }, { name: 'Top panel (wing 1)', l: rh - T, w: Dp, ef: rh - T, er: rh - T }, { name: 'Top panel (wing 2)', l: lh - d, w: Dp, ef: lh - d, er: lh - d },
         { name: 'Back (wing 1)', l: H, w: rh - T }, { name: 'Back (wing 2)', l: H, w: lh - d }, { name: 'Shelf (wing 1)', l: rh - T - 1, w: Dp - 20, ef: rh - T, er: rh - T }, { name: 'Shelf (wing 2)', l: lh - d - 1, w: Dp - 20, ef: lh - d, er: lh - d }], doors: [[di, H - 5], [dl, H - 5]], hingesPerDoor: 2 });
     r.f.mp += 16; r.f.wd += 16; r.f.pegs += 8; return r;
@@ -13721,7 +13721,7 @@ function poUnit0(u) {
   }
   if (k === 'dwall') {
     const D = d, diag = (600 - D) * Math.SQRT2, door = Math.round(diag - 28.28), tri = (600 - D) * (600 - D) / 2, Dp = D - fe;
-    const r = C({ top: 'none', bottom: false, back: false, hang: v >= 20, approx: true, note: 'Diagonal unit parts are an estimate',
+    const r = C({ top: 'none', bottom: false, back: false, hang: v >= 17, approx: true, note: 'Diagonal unit parts are an estimate',
       extra: [{ name: 'Base panel (back strip)', l: 600 - 2 * T, w: Dp, ef: 600, er: 600 }, { name: 'Base panel (side strip)', l: D - T, w: 600 - D, ef: 0, er: D }, { name: 'Base panel (corner)', l: 600 - D, w: (600 - D) / 2, ef: 0, er: 0 },
         { name: 'Top panel (back strip)', l: 600 - 2 * T, w: Dp, ef: 600, er: 600 }, { name: 'Top panel (side strip)', l: D - T, w: 600 - D, ef: 0, er: D }, { name: 'Top panel (corner)', l: 600 - D, w: (600 - D) / 2, ef: 0, er: 0 },
         { name: 'Back', l: H, w: 600 - T, q: 2 }, { name: 'Shelf (centre)', l: 600 - 2 * T, w: Dp - 20, q: WALL_SHELVES[s.h || H], ef: 600, er: 600 }], doors: [[door, H - 5]], hingesPerDoor: 2 });
@@ -13969,6 +13969,90 @@ A.orderPo = async t => {
   catch (e) { console.error(e); toast('The Purchase Order couldn’t be created. Try again.', { err: 1 }); }
   finally { t.classList.remove('loading'); t.innerHTML = lbl; }
 };
+/* ---------- Cabinet List and Drawer List (Admin), like the Cabinet Vision reports (user, 28 Dec 2026) ----------
+   Cabinet List: every cabinet (No., code, name, W x H x D, void, hinge L/R/P, colour) and then every panel of every cabinet.
+   Drawer List: every drawer of every cabinet, grouped like the CV "Drawer Check List": drawer size, the drawer bottom and back
+   (16mm drawer board) and the drawer hardware. Built from the same parts as the Purchase Order (poUnit). */
+function rptDoc(o, title, sub) {
+  const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: 'mm', format: 'a4' }), W = 210, M = 14, S = DB.settings, c = ordCustomer(o);
+  const ink = [29, 32, 28], muted = [105, 108, 100], oak = [168, 118, 74], line = [214, 218, 212], soft = [241, 245, 243], dark = [36, 52, 50];
+  const T = (txt, x, y, op = {}) => { doc.setFont('helvetica', op.b ? 'bold' : 'normal'); doc.setFontSize(op.s || 9); doc.setTextColor(...(op.c || ink)); doc.text(pdfTxt(txt), x, y, op.a ? { align: op.a } : undefined); };
+  let y = pdfLogo(doc, W / 2, 10) + 7;
+  T(S.company, W / 2, y, { b: 1, s: 11, a: 'center' }); y += 11;
+  T(title, M, y, { b: 1, s: 22 }); T(sub, W - M, y - 2, { b: 1, s: 7.5, c: oak, a: 'right' }); y += 8;
+  T('Order: ' + o.number + (o.reference ? '   Reference: ' + o.reference : ''), M, y, { s: 9 }); T('Customer: ' + c.company, W - M, y, { s: 9, a: 'right' }); y += 5;
+  T('Date: ' + fmtDate(now()) + '   Cabinets: ' + o.units.length, M, y, { s: 9 }); y += 7;
+  const R = { doc, W, M, T, ink, muted, oak, y };
+  R.tbl = (ttl, head, body, cols, foot) => {
+    if (R.y > 250) { doc.addPage(); R.y = 18; }
+    if (ttl) { doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); const ls = doc.splitTextToSize(pdfTxt(ttl), W - 2 * M); doc.setTextColor(...oak); doc.text(ls, M, R.y); R.y += 3 + (ls.length - 1) * 3.8; }
+    doc.autoTable({ startY: R.y, margin: { left: M, right: M, bottom: 20 }, theme: 'plain', head: [head], body: body.map(r => r.map(pdfTxt)), foot: foot ? [foot.map(pdfTxt)] : undefined,
+      styles: { font: 'helvetica', fontSize: 8, cellPadding: { top: 1.6, bottom: 1.6, left: 1.6, right: 1.6 }, textColor: ink, lineColor: line, lineWidth: { bottom: .25 }, valign: 'top' },
+      headStyles: { fillColor: dark, textColor: [246, 244, 239], fontStyle: 'bold', fontSize: 7.6 }, footStyles: { fillColor: soft, textColor: ink, fontStyle: 'bold' }, alternateRowStyles: { fillColor: [248, 250, 249] }, columnStyles: cols || {} });
+    R.y = doc.lastAutoTable.finalY + 7;
+  };
+  R.finish = foot => { const n = doc.getNumberOfPages(); for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setDrawColor(...line); doc.setLineWidth(.3); doc.line(M, 284, W - M, 284); T(title + ' · ' + o.number + ' · ' + c.company, M, 289, { s: 7.5, c: muted }); T('Page ' + i + ' of ' + n, W - M, 289, { s: 7.5, c: muted, a: 'right' }); T('ITS Online Portal by Easy Cab Builder · ' + foot, M, 293, { s: 6.8, c: muted }); } return doc; };
+  return R;
+}
+const rptHinge = u => { const h = ((u.spec || {}).s || {}).hinge; return h === 'left' ? 'L' : h === 'right' ? 'R' : h === 'both' ? 'P' : h ? String(h) : '-'; };
+const rptSize = u => [u.w, u.h, u.d].map(v => v == null || v === '' ? '-' : String(v)).join(' x ');
+/* every drawer of a cabinet, with its bottom/back panels and hardware (Antaro / Legrabox drawers and the bedroom Java drawers) */
+function rptDrawers(u) {
+  let r; try { r = poUnit(u); } catch (e) { r = null; } if (!r) return [];
+  const out = [];
+  (r.drw || []).forEach(x => out.push({ name: dpDrawerName(x), sys: x.sys, h: x.h, L: x.L, lw: x.lw, panels: drwPanels(x), hw: x.fo ? [] : [[x.sys + ' runners (pair)' + (x.L ? ', ' + x.L + ' mm' : ''), 1], ['Euro screws for the runners', 2 * (costCfg().euroPerRunner == null ? 4 : costCfg().euroPerRunner)]] }));
+  (r.java || []).forEach(x => { const set = (JAVA_SETS[x.h] || {})[x.L], fb = x.h === 172 ? JAVA_FIX.fb172 : JAVA_FIX.fb88;
+    out.push({ name: 'Java (DTC) drawer ' + x.h + ' high, ' + x.L + ' mm runners', sys: 'Java', h: x.h, L: x.L, lw: x.lw, panels: drwPanels({ sys: 'Java', h: x.h, L: x.L, lw: x.lw }),
+      hw: [[(set ? set[0] + ' - ' : '') + 'Java (DTC) runners and sides, ' + x.h + ' high, ' + x.L + ' mm (pair)', 1], [fb[0] + ' - front bracket', 2], [JAVA_FIX.back[0] + ' - back bracket', 2], [JAVA_FIX.cap[0] + ' - cover cap', 2], ['Runner screws', 8]] }); });
+  return out;
+}
+function buildCabListPdf(o) {
+  const R = rptDoc(o, 'Cabinet List', 'FOR THE FACTORY');
+  R.tbl('1. CABINETS', ['No.', 'Code', 'Cabinet', 'W x H x D', 'Void', 'Hinge', 'Colour'],
+    o.units.map(u => [String(u.n), u.code || '', u.name || '', rptSize(u), u.v == null ? '-' : String(u.v), rptHinge(u), (u.group ? u.group + ': ' : '') + (u.colour || '')]),
+    { 0: { cellWidth: 10 }, 3: { cellWidth: 30 }, 4: { cellWidth: 11, halign: 'right' }, 5: { cellWidth: 12, halign: 'center' } }, ['Total', '', o.units.length + ' cabinets', '', '', '', '']);
+  let panels = 0;
+  if (R.y > 250) { R.doc.addPage(); R.y = 18; }
+  R.T('2. PANELS BY CABINET', R.M, R.y, { b: 1, s: 10, c: R.oak }); R.y += 6;
+  o.units.forEach(u => {
+    let r; try { r = poUnit(u); } catch (e) { r = null; }
+    const ttl = 'No. ' + u.n + '  ' + (u.code || '') + '  ' + (u.name || '') + '  (' + rptSize(u) + ')';
+    if (!r) { R.tbl(ttl, ['Part', 'Length', 'Width', 'Qty'], [['No parts data for this cabinet (submitted before parts were recorded)', '', '', '']]); return; }
+    const body = r.parts.map(p => { panels += p.q; return [p.name, String(p.l), String(p.w), String(p.q)]; });
+    (r.drw || []).concat(r.java ? r.java.map(x => ({ sys: 'Java', h: x.h, L: x.L, lw: x.lw })) : []).forEach(x => drwPanels(x).forEach(p => { panels++; body.push([p.name + ' (' + DRW_BOARD + ')', String(p.l), String(p.w), '1']); }));
+    (r.glass || []).forEach(g => body.push([g.what + ' (glass)', String(g.w), String(g.d), '1']));
+    R.tbl(ttl, ['Part', 'Length', 'Width', 'Qty'], body, { 1: { halign: 'right', cellWidth: 22 }, 2: { halign: 'right', cellWidth: 22 }, 3: { halign: 'right', cellWidth: 14, fontStyle: 'bold' } });
+  });
+  R.T('Total panels: ' + panels, R.M, Math.min(R.y, 278), { b: 1, s: 9 });
+  return R.finish('Cabinet list worked out from the cabinet options. Board 18.2 mm unless stated.');
+}
+function buildDrwListPdf(o) {
+  const R = rptDoc(o, 'Drawer List', 'FOR THE FACTORY');
+  let total = 0;
+  o.units.forEach(u => {
+    const ds = rptDrawers(u); if (!ds.length) return;
+    const g = []; ds.forEach(d => { const k = d.name + '|' + d.panels.map(p => p.l + 'x' + p.w).join(','); const e = g.find(x => x.k === k); if (e) e.n++; else g.push({ k, n: 1, d }); });
+    g.forEach(({ n, d }) => {
+      total += n;
+      const body = d.panels.map(p => [String(n), p.name, p.l + ' x ' + p.w, DRW_BOARD]).concat(d.hw.map(([nm, q]) => [String(q * n), nm, '', '']));
+      R.tbl('No. ' + u.n + '  ' + (u.code || '') + '  ' + (u.name || '') + '   ·   ' + n + ' x ' + d.name + (d.lw ? '   ·   opening ' + d.lw + ' wide' : ''), ['Qty', 'Description', 'Length x Width', 'Material'], body.length ? body : [[String(n), d.name, '', '']],
+        { 0: { cellWidth: 12, halign: 'right', fontStyle: 'bold' }, 2: { cellWidth: 30 }, 3: { cellWidth: 48 } });
+    });
+  });
+  if (!total) R.tbl('', ['Drawers'], [['This order has no drawers.']]);
+  else R.T('Total drawers: ' + total, R.M, Math.min(R.y, 278), { b: 1, s: 9 });
+  return R.finish('Drawer list worked out from the cabinet options. Check the drawer board sizes before cutting.');
+}
+const rptRun = (build, name, errTxt) => async t => {
+  if (!window.jspdf || !window.jspdf.jsPDF || !window.jspdf.jsPDF.API.autoTable) { toast('The PDF tool is still loading. Try again in a moment.', { err: 1 }); return; }
+  const o = (DB.orders || []).find(x => x.id === t.dataset.id); if (!o) return;
+  const lbl = t.innerHTML; t.classList.add('loading'); t.textContent = 'Preparing PDF';
+  try { const doc = build(o); await saveFile((name + ' ' + o.number + (o.reference ? ' - ' + o.reference : '') + '.pdf').replace(/[\\/:*?"<>|]/g, ''), doc.output('blob')); }
+  catch (e) { console.error(e); toast(errTxt, { err: 1 }); }
+  finally { t.classList.remove('loading'); t.innerHTML = lbl; }
+};
+A.orderCabList = rptRun(buildCabListPdf, 'Cabinet List', 'The Cabinet List couldn’t be created. Try again.');
+A.orderDrwList = rptRun(buildDrwListPdf, 'Drawer List', 'The Drawer List couldn’t be created. Try again.');
 function aOrdersCard() {
   const list = (DB.orders || []).slice(0, 5), fresh = (DB.orders || []).filter(o => o.status === 'Submitted').length;
   return `<section class="card" style="margin-bottom:16px"><div class="card-head"><h3>New orders</h3><span class="tag">${fresh} new</span><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="go" data-to="a-orderlist">All orders ${ic('chevR', 14)}</button></div>
@@ -14410,7 +14494,7 @@ ROBE_KINDS.fa = { st: () => FAROBE, bk: 'farobe', id: 'rcfa' }; ROBE_KINDS.fb = 
 /* Bedroom Wall Unit and Top Box (user, 25 Dec 2026): in the Wardrobes section, ALWAYS built up (project rule). The user asked for new bedroom versions;
    sizes and codes below are MY starting defaults until the user gives theirs: wall unit BWU{doors}-{width} (-{height} if not 720), 300 deep, void 20, heights 360/540/720/900;
    top box TB{doors}-{width}, or TBGS-{width} with a lift up flap on 2 gas stays, 360 high, 570 deep (as the robes), void 15. */
-const BWU = { w: 600, h: 720, d: 300, v: 20, hinge: 'left', doors: 'single', mtm: false };
+const BWU = { w: 600, h: 720, d: 300, v: 17, hinge: 'left', doors: 'single', mtm: false };
 const TBX = { w: 600, h: 360, d: 570, v: 15, hinge: 'left', doors: 'single', lift: 'gas', mtm: false };
 const BED_WIDTHS = [300, 350, 400, 450, 500, 550, 600, 700, 800, 900, 1000, 1100, 1200], BWU_HEIGHTS = [360, 540, 720, 900];
 const bedPair = s => +s.w > 600 || (+s.w === 600 && s.doors === 'pair');
@@ -14432,7 +14516,7 @@ function bedUnitCard(k) {
   const gas = !wall && tbGas(), pair = bedPair(S);
   const doorsUi = gas ? '' : (S.w === 600 ? `<div class="muted">Doors:</div>${robeGrid(2, b('bedDoors_' + k, 'single', 'Single door', !pair) + b('bedDoors_' + k, 'pair', 'Pair of doors', pair))}` : '')
     + (!pair ? `<div class="muted">Hinge:</div>${robeGrid(2, b('bedHinge_' + k, 'left', 'Left hinge', S.hinge !== 'right') + b('bedHinge_' + k, 'right', 'Right hinge', S.hinge === 'right'))}` : S.w > 600 ? '<p class="muted" style="margin:0">Over 600mm wide, so it takes a pair of doors.</p>' : '');
-  const note = wall ? `${bwuShelves() ? bwuShelves() + ' x adjustable shel' + (bwuShelves() > 1 ? 'ves' : 'f') + ', ' : 'No shelf, '}${esc(bedDoorTxt(S))}, ${bwuHinges()} hinges a door${BWU.v >= 20 ? ', 2 x wall hangers' : '. Void under 20: no wall hangers'}.`
+  const note = wall ? `${bwuShelves() ? bwuShelves() + ' x adjustable shel' + (bwuShelves() > 1 ? 'ves' : 'f') + ', ' : 'No shelf, '}${esc(bedDoorTxt(S))}, ${bwuHinges()} hinges a door${BWU.v >= 17 ? ', 2 x wall hangers' : '. Void under 17: no wall hangers'}.`
     : gas ? `Lift up flap door <b>${TBX.w - 4} x ${TBX.h - 5} mm</b> on 2 gas stays. Sits on top of the wardrobe.` : `${esc(bedDoorTxt(S))}, 2 hinges a door. Sits on top of the wardrobe.`;
   return `<article class="card card-pad stack" id="bu-${k}" style="max-width:420px">
     <div class="row" style="gap:8px">${chip('H', S.h)}${chip('W', S.w)}${chip('D', S.d)}${chip('Void', S.v)}</div>
