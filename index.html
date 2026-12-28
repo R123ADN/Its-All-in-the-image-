@@ -9383,11 +9383,13 @@ function baseArt(w, d, h, hinge, vd, opts) {
   q(notched(T, y0 + T, y1 - T, vd, zL), baseShade(col, -0.1));                                                              // inside of the left side (with any Gola notches)
   const zfl = o.golaWall ? d - GOLA_WALL_SB : d;                                                                        // a Gola wall unit has its base set back from the front
   if (!o.noFloor) q([P(T, y0 + T, vd), P(w - T, y0 + T, vd), P(w - T, y0 + T, zfl), P(T, y0 + T, zfl)], baseShade(col, 0.04));            // floor (a dresser without a base has none)
-  const ym = (y0 + y1) / 2, zs = d - 22;
+  const ym = (y0 + y1) / 2, zs = d - 22, LVL = [], RAILS = [];             /* LVL: every horizontal panel drawn ([bottom, top]); RAILS: hanging rail heights; both for the technical drawing */
   const shelf = (xa, xb) => {
     // a robe keeps its shelf near the top, above the hanging rail; a made-to-measure unit spaces o.shelfN shelves evenly
     const ysList = o.shelfAt != null ? [].concat(o.shelfAt) : o.shelfN != null ? Array.from({ length: o.shelfN }, (_, i) => (o.shelfFrom != null ? o.shelfFrom : y0 + T) + (y1 - T - (o.shelfFrom != null ? o.shelfFrom : y0 + T)) * (i + 1) / (o.shelfN + 1)) : [o.robe ? y1 - T - 300 : ym];
     ysList.forEach(ys => {
+      if (!(ys > y1 - T - 1 || (o.railOnly && o.railOnly.includes(ys)))) LVL.push([ys - (o.glass || o.glassShelves ? 6 : T), ys, xa, xb]);
+      if (o.robe) RAILS.push([ys - 80, xa, xb]);
       if (ys > y1 - T - 1 || (o.railOnly && o.railOnly.includes(ys))) { /* a rail straight under the carcase top: no shelf drawn (double hanging robe) */ } else if (o.glass || o.glassShelves) {                                                                                   // a glass shelf: clear with a pale green edge
         qg([P(xa, ys, vd), P(xb, ys, vd), P(xb, ys, zs), P(xa, ys, zs)], 0.5);
         qg([P(xa, ys, zs), P(xb, ys, zs), P(xb, ys - 6, zs), P(xa, ys - 6, zs)], 0.85);
@@ -9425,10 +9427,12 @@ function baseArt(w, d, h, hinge, vd, opts) {
   const bare = (!o.drawers || o.drawers.h) && !o.bins && !o.trays && !o.wine;     // a drawerline unit still has its shelf and centre posts; a bin unit has neither
   if (bare && !o.noShelf) { if (o.robeDiv) { shelf(T, w / 2 - T / 2); shelf(w / 2 + T / 2, w - T); } else shelf(T, w - T); }   // a robe with a divider: shelves (and rail) in each section
   (o.fixedShelves || (o.fixedShelfAt != null ? [o.fixedShelfAt] : [])).forEach(ys => {                                    // fixed shelves, full depth to the front (one sitting on top of the drawers, or the two round an oven opening)
+    LVL.push([ys - T, ys, T, w - T, 'fixed']);
     q([P(T, ys, vd), P(w - T, ys, vd), P(w - T, ys, d), P(T, ys, d)], baseShade(col, 0.12));
     q([P(T, ys, d), P(w - T, ys, d), P(w - T, ys - T, d), P(T, ys - T, d)], baseShade(eh, 0.1), esw);                       // its front edge: the edging colour
   });
   (o.lowShelves || []).forEach(ys => {                                                                                 /* wardrobe: shelves at the bottom, under the hanging space */
+    LVL.push([ys - T, ys, T, w - T]);
     q([P(T, ys, vd), P(w - T, ys, vd), P(w - T, ys, zs), P(T, ys, zs)], baseShade(col, 0.12));
     q([P(T, ys, zs), P(w - T, ys, zs), P(w - T, ys - T, zs), P(T, ys - T, zs)], baseShade(eh, 0.1), esw);
   });
@@ -9723,16 +9727,49 @@ function baseArt(w, d, h, hinge, vd, opts) {
       ln(P(T + 10, gy, gz), P(w - T - 10, gy, gz), gl, 5);
     });
   }
-  if (o.dims) {                                            // technical drawing: overall width, height and depth
-    const ink = '#3b4a52', fs = 34, off = 70;
-    const dim = (a, b, dx, dy, label) => {
-      const A = { x: a.x + dx, y: a.y + dy }, B = { x: b.x + dx, y: b.y + dy }, m = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
-      pts.push(A, B); ln(a, A, ink, 1.2); ln(b, B, ink, 1.2); ln(A, B, ink, 1.6);
-      out.push(`<text x="${m.x.toFixed(1)}" y="${(m.y - 10).toFixed(1)}" font-size="${fs}" fill="${ink}" stroke="#f4f4f2" stroke-width="7" paint-order="stroke" text-anchor="middle" font-family="sans-serif">${label}</text>`);
+  if (o.dims) {                                            /* technical drawing (user, 28 Dec 2026): every size and spacing, so the customer can check it all themselves */
+    const ink = '#3b4a52', S = Math.max(w, y1, d), fs = Math.max(34, S * 0.03), off = fs * 1.7, sk = fs / 34, r0 = v => Math.round(v);
+    const dim = (a, b, dx, dy, label, small) => {
+      const A = { x: a.x + dx, y: a.y + dy }, B = { x: b.x + dx, y: b.y + dy }, m = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }, f = small ? fs * 0.78 : fs;
+      pts.push(A, B); ln(a, A, ink, 1.2 * sk); ln(b, B, ink, 1.2 * sk); ln(A, B, ink, 1.6 * sk);
+      [A, B].forEach(E => ln({ x: E.x - 6 * sk, y: E.y + 6 * sk }, { x: E.x + 6 * sk, y: E.y - 6 * sk }, ink, 1.6 * sk));   // tick marks at each end
+      const vert = Math.abs(B.x - A.x) < Math.abs(B.y - A.y);
+      const fits = !vert || String(label).length * f * 0.56 < Math.abs(B.y - A.y) * 0.92;                 // too short a gap for the text up the line: write it across, beside the line
+      const outR = dx > 0, tx = vert ? (fits ? m.x - f * 0.3 : m.x + (outR ? 1 : -1) * f * 0.3) : m.x, ty = vert ? m.y : m.y - 10 * sk;   // a height reads up its own line, a width sits above its line; a short one sits outside the line
+      out.push(`<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}"${vert && fits ? ` transform="rotate(-90 ${tx.toFixed(1)} ${ty.toFixed(1)})"` : ''} font-size="${f.toFixed(1)}" fill="${ink}" stroke="#f4f4f2" stroke-width="${(7 * sk).toFixed(1)}" paint-order="stroke" text-anchor="${fits ? 'middle' : outR ? 'start' : 'end'}"${fits ? '' : ' dominant-baseline="middle"'} font-family="sans-serif">${label}</text>`);
+      if (vert) pts.push({ x: tx - f, y: m.y });
     };
     dim(P(0, y1, 0), P(w, y1, 0), 0, -off, w + 'mm');
-    dim(P(0, y0, d), P(0, y1, d), -off, 0, h + 'mm');
     dim(P(w, y1, d), P(w, y1, 0), off, 0, d + 'mm');         // depth runs along the top edge of the side panel, clear of the legs
+    /* the height, broken into every gap: legs or plinth, the bottom, each clear opening between shelves, each shelf, the top */
+    const bot = o.noFloor ? null : [y0, y0 + T], tp = [y1 - T, y1];
+    const groups = {};
+    LVL.forEach(([a, b, xa, xb, fx]) => { const k = fx ? 'all' : Math.round(xa) + ':' + Math.round(xb); (groups[k] = groups[k] || []).push([a, b]); });
+    const secs = Object.keys(groups).filter(k => k !== 'all'), uniq = []; secs.forEach(k => { const sig = groups[k].map(p => r0(p[0])).sort().join(','); if (!uniq.some(u => u.sig === sig)) uniq.push({ k, sig }); });
+    if (!uniq.length) uniq.push({ k: 'none' });
+    const chain = (k, xAt, side) => {
+      const pan = [].concat(groups[k] || [], groups.all || [], bot ? [bot] : [], [tp]).filter(p => p[1] > y0 - 1 && p[0] < y1 + 1).sort((p, r) => p[0] - r[0]);
+      const marks = [0].concat(...pan.map(p => [p[0], p[1]])).concat([y1]).map(r0).filter((v, i, a) => a.indexOf(v) === i).sort((p, r) => p - r).filter(v => v >= 0);
+      const dx = side * off;
+      for (let i = 0; i < marks.length - 1; i++) { const a = marks[i], b = marks[i + 1], g = r0(b - a); if (g <= 0) continue;
+        const isPanel = pan.some(p => r0(p[0]) === a && r0(p[1]) === b);
+        dim(P(xAt, a, d), P(xAt, b, d), dx, 0, String(g), isPanel); }
+      return marks;
+    };
+    uniq.forEach((u, i) => chain(u.k, i ? w : 0, i ? 1 : -1));
+    if (y0 > 0) dim(P(0, y0, d), P(0, y1, d), -off * 2.3, 0, h + 'mm cabinet');
+    dim(P(0, 0, d), P(0, y1, d), -off * (y0 > 0 ? 3.6 : 2.3), 0, y1 + (y0 > 0 ? 'mm overall' : 'mm'));
+    /* the width inside the gables, and the depth of the void and shelves */
+    dim(P(T, y1 - T, d), P(w - T, y1 - T, d), 0, fs * 1.6, (w - 2 * T) + ' inside');
+    RAILS.forEach(([yr, xa, xb]) => { out.push(`<text x="${P((xa + xb) / 2, yr, (vd + zs) / 2).x.toFixed(1)}" y="${(P(0, yr, (vd + zs) / 2).y - 14 * sk).toFixed(1)}" font-size="${(fs * 0.72).toFixed(1)}" fill="${ink}" stroke="#f4f4f2" stroke-width="${(6 * sk).toFixed(1)}" paint-order="stroke" text-anchor="middle" font-family="sans-serif">rail ${Math.round(yr - y0 - T)} up</text>`); });
+    const notes = ['Side sizes, floor up: ' + (y0 > 0 ? (o.plinth ? 'plinth' : 'legs') + ', ' : '') + 'open spaces and 18 panels',
+      'All panels 18mm thick', o.noBack ? '' : 'Back set in ' + vd + 'mm from the wall (void)',
+      LVL.some(p => !p[4]) ? 'Shelves ' + Math.round(zs - vd) + ' deep, 22 back from the front' : '', LVL.some(p => p[4]) ? 'Fixed shelf full depth' : '',
+      y0 > 0 ? (o.plinth ? 'Plinth ' + y0 + ' high' : 'Legs ' + y0 + ' high (adjustable)') : '',
+      RAILS.length ? 'Rail ' + Math.round(RAILS[0][2] - RAILS[0][1]) + ' long, 80 under the shelf' : '', RAILS.length ? '"rail X up" = height above the bottom panel' : ''].filter(Boolean);
+    const nb = P(0, 0, d), nx = nb.x - off * 3.6, ny = Math.max(...pts.map(p => p.y)) + fs * 1.8;
+    const cw = fs * 0.8 * 0.5 * Math.max(...notes.map(n => n.length)) + fs;                                        // the notes in two columns under the drawing
+    notes.forEach((n, i) => { const x = nx + (i % 2) * cw, y = ny + Math.floor(i / 2) * fs * 1.25; out.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${(fs * 0.8).toFixed(1)}" fill="${ink}" font-family="sans-serif">${esc(n)}</text>`); pts.push({ x, y: y + fs * 0.4 }, { x: x + fs * 0.42 * n.length, y }); });
     (o.vdims || []).forEach(([ya, yb, lab]) => dim(P(w, ya, d), P(w, yb, d), off * 2.8, 0, lab));      // the sizes of the openings and sections, up the right hand side
     (o.hdims || []).forEach(([yh, lab]) => dim(P(T, yh, d), P(w - T, yh, d), 0, 0, lab));              // the width of an opening
   }
@@ -14507,6 +14544,18 @@ const angSvgKit = (fs) => {
   return { out, line, text, poly, hdim, vdim, mute };
 };
 const angDeg = (a, b, w) => (Math.atan(Math.abs(a - b) / w) * 180 / Math.PI).toFixed(1);
+/* technical drawing (user, 28 Dec 2026): a chain of every gap up one side (base, open spaces, 18 panels) and notes under the drawing */
+const angChain = (k, fs, Y, x, panels, top, left) => {
+  const r = Math.round, pan = panels.filter(p => p[1] <= top + 0.5).map(p => [r(p[0]), r(p[1])]);
+  const marks = [0, r(top)].concat(...pan).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
+  for (let i = 0; i < marks.length - 1; i++) { const a = marks[i], b = marks[i + 1], g = b - a, y1 = Y(a), y2 = Y(b), f = pan.some(p => p[0] === a && p[1] === b) ? fs * 0.62 : fs * 0.8, s = String(g);
+    k.line(x, y1, x, y2, k.mute, fs * 0.05); k.line(x - fs * 0.3, y1, x + fs * 0.3, y1, k.mute, fs * 0.05); k.line(x - fs * 0.3, y2, x + fs * 0.3, y2, k.mute, fs * 0.05);
+    if (s.length * f * 0.6 < Math.abs(y1 - y2) * 0.92) k.text(x + (left ? -fs * 0.6 : fs * 0.6), (y1 + y2) / 2, s, { fs: f, rot: -90 });
+    else k.text(x + (left ? -fs * 0.45 : fs * 0.45), (y1 + y2) / 2, s, { fs: f, a: left ? 'end' : 'start' }); }
+};
+const angNotes = (k, fs, x, y, lines) => { lines.filter(Boolean).forEach((s, i) => k.text(x, y + i * fs * 1.2, s, { fs: fs * 0.72, a: 'start', c: k.mute })); return lines.filter(Boolean).length * fs * 1.2; };
+const angNoteLines = (b, pl, v, sd, inner, rails) => ['Side sizes, from the floor up:', (b ? (pl ? 'plinth' : 'legs') + ', ' : '') + 'open spaces and 18 panels', 'All panels 18mm thick', 'Back set in ' + v + 'mm from the wall', 'Shelves ' + sd + ' deep, 70 back from front',
+  b ? (pl ? 'Fix plinth ' + b + ' high' : 'Legs ' + b + ' high (adjustable)') : '', rails ? 'Rail ' + inner + ' long, 70 under its shelf' : '', rails ? '"rail X up" = above the bottom panel' : ''];
 function angDoorSvg() {
   const dd = robeAngDoors(), pair = dd.length > 1, H = Math.max(...dd.map(x => Math.max(x.a, x.b))), fs = Math.max(42, H * 0.03), gap = fs * 9;
   const k = angSvgKit(fs), tw = dd.reduce((a, x) => a + x.w, 0) + gap * (dd.length - 1); let x = 0;
@@ -14537,15 +14586,20 @@ function angSideSvg() {                                                         
   if (pl) k.poly([[d - 60, Y(0)], [d - 42, Y(0)], [d - 42, Y(b)], [d - 60, Y(b)]], '#bdb6a8');
   const lo = Math.min(hf, hb), ty = robeAngTy(), top = b + angTopY() - T, ns = robeAngShelves();
   const levels = ty === 'asr' ? Array.from({ length: ns }, (_, i) => b + T + (angTopY() - 2 * T) * (i + 1) / ns) : ty === 'adhr' ? [b + T + (top - b - T) / 2, top] : [top];
-  Array.from({ length: angBotN() }, (_, i) => b + ANG_BOT_GAP * (i + 1)).forEach(ys => k.poly([[v + T, Y(ys)], [d - 70, Y(ys)], [d - 70, Y(ys + T)], [v + T, Y(ys + T)]], '#efeae0', fs * 0.04));   /* bottom shelves */
-  levels.forEach(ys => { k.poly([[v + T, Y(ys)], [d - 70, Y(ys)], [d - 70, Y(ys + T)], [v + T, Y(ys + T)]], '#efeae0', fs * 0.04); if (ty !== 'asr') k.out.push(`<circle cx="${((v + d - 70) / 2).toFixed(1)}" cy="${Y(ys - 70).toFixed(1)}" r="${(fs * 0.4).toFixed(1)}" fill="#6d6a66"/>`); });
+  const bots = Array.from({ length: angBotN() }, (_, i) => b + ANG_BOT_GAP * (i + 1));
+  bots.forEach(ys => k.poly([[v + T, Y(ys)], [d - 70, Y(ys)], [d - 70, Y(ys + T)], [v + T, Y(ys + T)]], '#efeae0', fs * 0.04));   /* bottom shelves */
+  levels.forEach(ys => { k.poly([[v + T, Y(ys)], [d - 70, Y(ys)], [d - 70, Y(ys + T)], [v + T, Y(ys + T)]], '#efeae0', fs * 0.04); if (ty !== 'asr') { k.out.push(`<circle cx="${((v + d - 70) / 2).toFixed(1)}" cy="${Y(ys - 70).toFixed(1)}" r="${(fs * 0.4).toFixed(1)}" fill="#6d6a66"/>`); k.text((v + d - 70) / 2 + fs * 0.7, Y(ys - 70), 'rail ' + Math.round(ys - 70 - b - T) + ' up', { fs: fs * 0.62, a: 'start', c: k.mute }); } });
+  const pan = [[b, b + T]].concat(levels.concat(bots).map(ys => [ys, ys + T]));
+  angChain(k, fs, Y, -fs * 1.8, pan.concat([[b + hb - T, b + hb]]), b + hb, true);       // the back, floor up
+  angChain(k, fs, Y, d + fs * 1.8, pan.concat([[b + hf - T, b + hf]]), b + hf, false);   // the front, floor up
   k.hdim(0, d, H + fs * 1.8, d + ' deep', H);
-  k.vdim(-fs * 1.8, Y(0), Y(b + hb), 'Back ' + hb + (b ? ' + ' + b + ' base' : ''), 0, true);
-  k.vdim(d + fs * 1.8, Y(0), Y(b + hf), 'Front ' + hf + (b ? ' + ' + b + ' base' : ''), d);
+  k.hdim(v + T, d - 70, Y(b + T) - fs * 1.2, (d - 70 - v - T) + ' shelf');
+  k.vdim(-fs * 4.6, Y(0), Y(b + hb), 'Back ' + hb + (b ? ' + ' + b + ' base' : ''), 0, true);
+  k.vdim(d + fs * 4.6, Y(0), Y(b + hf), 'Front ' + hf + (b ? ' + ' + b + ' base' : ''), d);
   k.text(d / 2, Y(b + Math.max(hf, hb)) - fs * 1.4, 'top slope ' + angDeg(hf, hb, d) + '°', { c: k.mute });
   k.text(0, H + fs * 4.2, 'BACK', { c: k.mute }); k.text(d, H + fs * 4.2, 'FRONT', { c: k.mute });
-  const pad = fs * 5;
-  return `<svg viewBox="${-pad} ${-pad} ${d + 2 * pad + fs * 2} ${H + pad * 2}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">${k.out.join('')}</svg>`;
+  const pad = fs * 7.5, nh = angNotes(k, fs, -pad + fs, H + fs * 6, angNoteLines(b, pl, v, d - 70 - v - T, +ROBE.w - 36, ty !== 'asr'));
+  return `<svg viewBox="${-pad} ${-fs * 5} ${d + 2 * pad} ${H + fs * 11 + nh}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">${k.out.join('')}</svg>`;
 }
 function angElevSvg() {
   if (angFB()) return angSideSvg();
@@ -14559,15 +14613,17 @@ function angElevSvg() {
   else [fs * 2, w - fs * 2].forEach(lx => k.poly([[lx - fs * 0.6, Y(0)], [lx + fs * 0.6, Y(0)], [lx + fs * 0.6, Y(b)], [lx - fs * 0.6, Y(b)]], '#9a948a'));
   const lo = Math.min(hl, hr), ty = robeAngTy(), top = b + lo - 350, ns = robeAngShelves();
   const levels = ty === 'asr' ? Array.from({ length: ns }, (_, i) => b + T + (lo - 2 * T) * (i + 1) / (ns + 1)) : ty === 'adhr' ? [b + T + (top - b - T) / 2, top] : [top];
-  levels.forEach(ys => { k.poly([[T, Y(ys)], [w - T, Y(ys)], [w - T, Y(ys + T)], [T, Y(ys + T)]], '#efeae0', fs * 0.04); if (ty !== 'asr') k.line(T + 20, Y(ys - 70), w - T - 20, Y(ys - 70), '#6d6a66', fs * 0.18); });
-  if (ty !== 'asr') k.vdim(w / 2, Y(b + lo), Y(top), '350', null);
+  levels.forEach(ys => { k.poly([[T, Y(ys)], [w - T, Y(ys)], [w - T, Y(ys + T)], [T, Y(ys + T)]], '#efeae0', fs * 0.04); if (ty !== 'asr') { k.line(T + 20, Y(ys - 70), w - T - 20, Y(ys - 70), '#6d6a66', fs * 0.18); k.text(w / 2, Y(ys - 70) + fs * 0.7, 'rail ' + Math.round(ys - 70 - b - T) + ' up', { fs: fs * 0.62, c: k.mute }); } });
+  const pan = [[b, b + T]].concat(levels.map(ys => [ys, ys + T]));
+  angChain(k, fs, Y, -fs * 1.8, pan.concat([[b + hl - T, b + hl]]), b + hl, true);       // the LH gable, floor up
+  angChain(k, fs, Y, w + fs * 1.8, pan.concat([[b + hr - T, b + hr]]), b + hr, false);   // the RH gable, floor up
   k.hdim(0, w, H + fs * 1.8, w + ' wide', H);
-  k.vdim(-fs * 1.8, Y(0), Y(b + hl), 'LH ' + hl + (b ? ' + ' + b + ' base' : ''), 0, true);
-  k.vdim(w + fs * 1.8, Y(0), Y(b + hr), 'RH ' + hr + (b ? ' + ' + b + ' base' : ''), w);
-  if (b) k.vdim(w + fs * 4.4, Y(0), Y(b), b, w);
+  k.hdim(T, w - T, Y(b + T) - fs * 1.2, (w - 2 * T) + ' inside');
+  k.vdim(-fs * 4.6, Y(0), Y(b + hl), 'LH ' + hl + (b ? ' + ' + b + ' base' : ''), 0, true);
+  k.vdim(w + fs * 4.6, Y(0), Y(b + hr), 'RH ' + hr + (b ? ' + ' + b + ' base' : ''), w);
   k.text(w / 2, Y(b + Math.max(hl, hr)) - fs * 1.4, 'top slope ' + angDeg(hl, hr, w) + '°', { c: k.mute });
-  const pad = fs * 5;
-  return `<svg viewBox="${-pad} ${-pad} ${w + 2 * pad + fs * 2} ${H + pad * 2}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">${k.out.join('')}</svg>`;
+  const pad = fs * 7.5, nh = angNotes(k, fs, -pad + fs, H + fs * 4.5, angNoteLines(b, pl, +ROBE.v, +ROBE.d - 70 - +ROBE.v - T, w - 36, ty !== 'asr'));
+  return `<svg viewBox="${-pad} ${-fs * 5} ${w + 2 * pad} ${H + fs * 9.5 + nh}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">${k.out.join('')}</svg>`;
 }
 function angDetails(kind) {
   const bk = ROBE_KINDS[kind].bk, it = (robeWidths() || []).find(i => +i.w === +ROBE.w) || { w: ROBE.w }, w = +ROBE.w, d = ROBE.d, pl = ROBE.base === 'plinth', dd = robeAngDoors(), fb = angFB();
