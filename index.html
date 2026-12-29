@@ -763,6 +763,7 @@ button.kpi:hover{border-color:var(--ink-2)}
 body.rp-open .nostore-bar{display:none}
 @media (max-width:620px){ .nostore-bar{font-size:11.5px;padding:9px 12px} }
 
+.ws-part[open] .ws-show{font-size:0!important}.ws-part[open] .ws-show::after{content:'Hide drilling';font-size:12.5px}
 </style>
 <style>
 /* ============================================================
@@ -16548,6 +16549,7 @@ CH.wsMpr = async t => {
   const y = window.scrollY; render(); window.scrollTo(0, y);
 };
 A.wsClear = t => { delete WS_CMP[t.dataset.id]; const y = window.scrollY; render(); window.scrollTo(0, y); };
+A.wsAll = () => { UI.wsOpen = !UI.wsOpen; const y = window.scrollY; render(); window.scrollTo(0, y); };   /* open or close every part's drilling drawing at once */
 /* ---------- drawing of one part, with every hole ---------- */
 const WS_COL = { 'Hinge plate': '#c2410c', 'Shelf pin': '#2563eb', 'Shelf pin (locking)': '#2563eb', 'Leg insert': '#7c3aed', 'Wall hanger': '#be185d', 'Cam housing': '#0f766e', 'Screw to the base panel': '#a16207', 'Screw to the top panel': '#a16207' };
 const wsCol = w => WS_COL[w] || (/dowel/i.test(w) ? '#4d7c0f' : '#334155');
@@ -16616,11 +16618,11 @@ function aWsOrder(id) {
     if (!ps) return `<section class="card">${head}<p class="muted" style="padding:0 16px 16px;margin:0">Drilling for this cabinet is not built yet (L shape, diagonal, angled, curved and internal chest cabinets come later).</p></section>`;
     const checked = WS_CHECKED[u.spec.k];
     return `<section class="card">${head}<div style="padding:0 16px 6px" class="muted"><span style="font-size:13px">${esc(hw)}${checked ? ' · rules checked against CV on ' + esc(checked) : ''}</span></div>
-      <div style="padding:0 16px 14px" class="stack">${ps.map(p => { const cr = cvFor(u, p), best = cr[0]; return `<details style="border:1px solid var(--line);border-radius:10px;padding:8px 12px"><summary style="cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>${esc(p.name)}</b><span class="tnum">${p.l} x ${p.w} x ${p.t}</span><span class="muted">x ${p.q}</span><span class="tag">${p.holes.length} holes</span>${cr.length ? (cr.every(x => x.same || x.close) ? `<span class="tag" style="background:#e3f3ea;color:#17603a">CV ${cr.every(x => x.same) ? 'identical' : 'same within 1 mm'} (${cr.map(x => esc(x.cv.prog)).join(', ')})</span>` : `<span class="tag" style="background:#fbe9e4;color:#9a2c14">CV different (${cr.map(x => esc(x.cv.prog)).join(', ')})</span>`) : ''}</summary>
+      <div style="padding:0 16px 14px" class="stack">${ps.map(p => { const cr = cvFor(u, p), best = cr[0]; return `<details class="ws-part"${UI.wsOpen ? ' open' : ''} style="border:1px solid var(--line);border-radius:10px;padding:8px 12px"><summary style="cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>${esc(p.name)}</b><span class="tnum">${p.l} x ${p.w} x ${p.t}</span><span class="muted">x ${p.q}</span><span class="tag">${p.holes.length} holes</span>${cr.length ? (cr.every(x => x.same || x.close) ? `<span class="tag" style="background:#e3f3ea;color:#17603a">CV ${cr.every(x => x.same) ? 'identical' : 'same within 1 mm'} (${cr.map(x => esc(x.cv.prog)).join(', ')})</span>` : `<span class="tag" style="background:#fbe9e4;color:#9a2c14">CV different (${cr.map(x => esc(x.cv.prog)).join(', ')})</span>`) : ''}<span class="spacer" style="flex:1"></span><span class="ws-show" style="font-size:12.5px;font-weight:600;color:var(--accent,#2b5fd9)">Show drilling</span></summary>
         ${p.note ? `<div style="font-size:12.5px;margin:8px 0;color:#9a5b00">${esc(p.note)}</div>` : ''}<div class="muted" style="font-size:12.5px;margin:8px 0">${esc(p.axes)}${p.edge ? ' · Edging: ' + esc(p.edge) : ''}</div>${wsSvg(p, best ? best.ch : null)}${wsHoleTable(p)}</details>`; }).join('')}</div></section>`;
   };
   return `<button class="btn btn-ghost btn-sm" data-act="go" data-to="a-workshop" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Workshop</button>
-  <div class="page-head"><div><h1>Workshop · ${esc(o.number)}</h1><p>${esc(ordCustomer(o).company)}${o.reference ? ' · ' + esc(o.reference) : ''} · ${(o.units || []).length} cabinet${(o.units || []).length === 1 ? '' : 's'} · click a part to see its drilling</p></div><div class="actions"><button class="btn btn-secondary btn-sm" data-act="go" data-to="a-order:${o.id}">Open the order</button></div></div>
+  <div class="page-head"><div><h1>Workshop · ${esc(o.number)}</h1><p>${esc(ordCustomer(o).company)}${o.reference ? ' · ' + esc(o.reference) : ''} · ${(o.units || []).length} cabinet${(o.units || []).length === 1 ? '' : 's'} · click a part to see its drilling</p></div><div class="actions"><button class="btn btn-primary btn-sm" data-act="wsAll">${UI.wsOpen ? 'Close all drawings' : 'Show all drawings'}</button><button class="btn btn-secondary btn-sm" data-act="go" data-to="a-order:${o.id}">Open the order</button></div></div>
   <div class="stack" style="gap:20px">${wsCmpCard(o)}${(o.units || []).map(cab).join('')}</div>`;
 }
 function adminView(r, p) {
