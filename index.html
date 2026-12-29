@@ -9307,9 +9307,9 @@ const GOLA_CUT = { d: 27, h: 57 };                  // Gola (J profile) notch in
 const BASE_H = 720;                                   // base units are always 720 high
 const bh = s => s && s.mtm && +s.h > 0 ? +s.h : BASE_H;                 // a base's height: 720, or the customer's own on an MTM cabinet (user, 16 Dec 2026)
 const dpScaleHs = (hs, H) => { const sum = hs.reduce((a, b) => a + b, 0), gap = BASE_H - 5 - sum, k = (H - 5 - gap) / sum; return hs.map(x => Math.round(x * k * 10) / 10); };
-/* Legs, the same for every cabinet: 150 wide has 2, 200 to 600 has 4, 700 to 1200 has 5.
+/* Legs, the same for every cabinet: 150 wide has 2, 200 to 600 has 4, 700 to 1100 has 5, over 1100 has 6 (user, 29 Dec 2026).
    The plinth only runs along the front, so it takes a clip on each front leg only: 1, 2 and 3. */
-const legQty = w => w <= 150 ? 2 : w <= 600 ? 4 : 5;
+const legQty = w => w <= 150 ? 2 : w <= 600 ? 4 : w <= 1100 ? 5 : 6;
 const clipQty = w => w <= 150 ? 1 : w <= 600 ? 2 : 3;
 /* Door hinging: a 400, 500 or 600 wide cabinet with a single door can also be hinged on both sides, which makes it a pair of doors. */
 const bothOk = w => w === 400 || w === 500 || w === 600;
@@ -9327,7 +9327,7 @@ const hingeButtons = (act, cur, w, sel) => {
 };
 const legSpots = (w, d) => {                          // where the legs sit, from the left and the back, in mm
   const n = legQty(w), m = 50;
-  return n === 2 ? [[w / 2, m], [w / 2, d - m]] : n === 4 ? [[m, m], [w - m, m], [m, d - m], [w - m, d - m]] : [[m, m], [w - m, m], [m, d - m], [w - m, d - m], [w / 2, d - m]];
+  return n === 2 ? [[w / 2, m], [w / 2, d - m]] : n === 4 ? [[m, m], [w - m, m], [m, d - m], [w - m, d - m]] : [[m, m], [w - m, m], [m, d - m], [w - m, d - m], [w / 2, d - m]].concat(n > 5 ? [[w / 2, m]] : []);
 };
 const KITCHEN_OPTS = [
   { id: 'bases', name: 'All Bases', desc: 'Base units and drawer packs. Pick the width, door hand or drawer type.', icon: 'cube' },
@@ -9513,7 +9513,7 @@ function baseArt(w, d, h, hinge, vd, opts) {
     q([P(cm, yd, d), P(cx, yd, d), P(cx, y1, d), P(cm, y1, d)], baseShade(col, 0.14));                                 // front edge
     q([P(cm, y1, vd), P(cx, y1, vd), P(cx, y1, d), P(cm, y1, d)], baseShade(col, 0.28));                               // top edge
   }
-  if (o.flatPost && w > 700) {    // wall unit over 700 wide: one centre post lying flat to the front, 70 wide x 18 deep
+  if (o.flatPost && (w > 700 || (o.flatPost === 'base' && w > 600))) {    // wall unit over 700 wide (or a narrow base over 600): one centre post lying flat to the front, 70 wide x 18 deep
     const fx0 = w / 2 - 35, fx1 = w / 2 + 35, fz = d - 18;
     q([P(fx0, y0 + T, d), P(fx1, y0 + T, d), P(fx1, y1 - T, d), P(fx0, y1 - T, d)], baseShade(col, 0.14));                  // front face, 70 wide
     q([P(fx1, y0 + T, fz), P(fx1, y0 + T, d), P(fx1, y1 - T, d), P(fx1, y1 - T, fz)], baseShade(col, 0.04));                  // side, 18 deep
@@ -9833,7 +9833,7 @@ function baseCard() {
   const num = (k, label, v) => `<label class="field" style="flex:1"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="1" value="${v}" data-chg="baseDim" data-k="${k}"></label>`;
   return `<article class="card card-pad stack" id="bc" style="max-width:420px">
     <div class="row" style="gap:8px">${chip('H', bh(BASE))}${chip('W', w)}${chip('D', BASE.d)}${chip('Void', BASE.v)}</div>
-    <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${baseArt(w, BASE.d, bh(BASE), hArt(hinge), BASE.v, BASE.open ? { doors: false, noPost: true } : Object.assign({ gola: BASE.gola }, hOpts(hinge)))}</div>
+    <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${baseArt(w, BASE.d, bh(BASE), hArt(hinge), BASE.v, BASE.open ? { doors: false, noPost: true } : Object.assign({ gola: BASE.gola, flatPost: shallowBase(BASE.d) ? 'base' : false }, hOpts(hinge)))}</div>
     <div class="row"><div><h3 style="margin:0">${BASE.open ? 'Open Base Unit' : 'Highline Base Unit'}</h3><span class="mono">${baseCode(w)}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="baseMore">More Details ${ic('chevR', 14)}</button></div>
     <div class="muted">Width:</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${list.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x.w === w)}" data-act="baseW" data-w="${x.w}">${x.w}</button>`).join('')}</div>
@@ -9858,7 +9858,7 @@ function baseDetails() {
   return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} All Bases</button>
   <div class="two-col" style="align-items:start">
     <div class="stack">
-      ${panel(baseArt(w, d, bh(BASE), 'left', BASE.v, { doors: false, noPost: BASE.open, gola: BASE.gola && !BASE.open }), 320)}
+      ${panel(baseArt(w, d, bh(BASE), 'left', BASE.v, { doors: false, noPost: BASE.open, gola: BASE.gola && !BASE.open, flatPost: shallowBase(d) ? 'base' : false }), 320)}
       <h3 style="margin:8px 0 0;letter-spacing:.08em">SPECIFICATION</h3>
       <div>${row('Cabinet code', baseCode(w))}${row('Width', w + ' mm')}${row('Height (with legs)', (bh(BASE) + 150) + ' mm')}${row('Height (without legs)', bh(BASE) + ' mm')}${row('Depth', d + ' mm')}${row('Void', BASE.v + ' mm')}${row('Leg height', '150 mm')}</div>
     </div>
@@ -9870,7 +9870,7 @@ function baseDetails() {
       <div class="muted">Available widths:</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px">${list.map(x => `<button class="btn btn-secondary btn-sm" style="${x.w === w ? 'border-bottom:3px solid var(--ink)' : ''}" data-act="baseW" data-w="${x.w}">${x.w}</button>`).join('')}</div>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
-      <div>${row('CABINET', 'Code: ' + baseCode(w))}${row('HINGES', BASE.open ? 'None, open base (no door)' : 'Quantity: ' + (posts || hingeSide(BASE.hinge, w) === 'both' ? 4 : 2) + ' x hinges')}${row('LEGS', 'Quantity: ' + legQty(w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + clipQty(w) + ' x plinth clips')}${row('CABINET COMPONENT', posts ? 'Quantity: 2 x centre support post (' + poR(bh(BASE) - 36.4) + ' x 70 x 18 mm, base to top)' : 'None')}${posts && !BASE.open ? row('BACK DRILLING', '3 adjustable shelf holes in the middle of the back, so the full width shelf is held in the middle too') : ''}${BASE.gola ? row('GOLA', 'J profile cut-out on the front of each side panel, ' + GOLA_CUT.d + ' mm deep x ' + GOLA_CUT.h + ' mm high') : ''}</div>
+      <div>${row('CABINET', 'Code: ' + baseCode(w))}${row('HINGES', BASE.open ? 'None, open base (no door)' : 'Quantity: ' + (posts || hingeSide(BASE.hinge, w) === 'both' ? 4 : 2) + ' x hinges')}${row('LEGS', 'Quantity: ' + legQty(w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + clipQty(w) + ' x plinth clips')}${row('CABINET COMPONENT', posts ? (shallowBase(d) ? 'Quantity: 1 x centre post lying flat to the front (' + poR(bh(BASE) - 36.4) + ' x 70 x 18 mm, base to top)' : 'Quantity: 2 x centre support post (' + poR(bh(BASE) - 36.4) + ' x 70 x 18 mm, base to top)') : 'None')}${posts && !BASE.open ? row('BACK DRILLING', '3 adjustable shelf holes in the middle of the back, so the full width shelf is held in the middle too') : ''}${BASE.gola ? row('GOLA', 'J profile cut-out on the front of each side panel, ' + GOLA_CUT.d + ' mm deep x ' + GOLA_CUT.h + ' mm high') : ''}</div>
       ${ocDetail(it)}
       
       ${BASE.open ? '' : `<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-chg="baseGola" ${BASE.gola ? 'checked' : ''}><span>Gola (J profile cut-out)</span></label>`}
@@ -9879,7 +9879,7 @@ function baseDetails() {
     </div>
   </div>
   <h3 style="margin:24px 0 8px;letter-spacing:.08em">TECHNICAL IMAGE</h3>
-  <div style="max-width:620px">${panel(baseArt(w, d, bh(BASE), 'left', BASE.v, { doors: false, noPost: BASE.open, dims: true, gola: BASE.gola && !BASE.open }), 380)}</div>`;
+  <div style="max-width:620px">${panel(baseArt(w, d, bh(BASE), 'left', BASE.v, { doors: false, noPost: BASE.open, dims: true, gola: BASE.gola && !BASE.open, flatPost: shallowBase(d) ? 'base' : false }), 380)}</div>`;
 }
 /* Kitchen > All Bases: Single Sink Base Unit, 500 to 1200 wide, same card as the bases. */
 const SINK = { w: 600, hinge: 'left', d: 570, v: 50, rail: 'horizontal', liner: false, backOff: false, gola: false, mtm: false };
@@ -9892,7 +9892,7 @@ function sinkCard() {
   const num = (k, label, v) => `<label class="field" style="flex:1"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="1" value="${v}" data-chg="sinkDim" data-k="${k}"></label>`;
   return `<article class="card card-pad stack" id="sk" style="max-width:420px">
     <div class="row" style="gap:8px">${chip('H', bh(SINK))}${chip('W', w)}${chip('D', SINK.d)}${chip('Void', SINK.v)}</div>
-    <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${baseArt(w, SINK.d, bh(SINK), hArt(hinge), SINK.v, Object.assign({ rail: SINK.rail, gola: SINK.gola, fullTop: SINK.rail === 'solid', noRail: SINK.rail === 'solid' }, hOpts(hinge)))}</div>
+    <div style="height:250px;border-radius:12px;padding:8px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${baseArt(w, SINK.d, bh(SINK), hArt(hinge), SINK.v, Object.assign({ rail: SINK.rail, gola: SINK.gola, fullTop: SINK.rail === 'solid', noRail: SINK.rail === 'solid', flatPost: shallowBase(SINK.d) ? 'base' : false }, hOpts(hinge)))}</div>
     <div class="row"><div><h3 style="margin:0">Single Sink Base Unit</h3><span class="mono">${sinkCode(w)}</span></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="sinkMore">More Details ${ic('chevR', 14)}</button></div>
     <div class="muted">Width:</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${SINK_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x === w)}" data-act="sinkW" data-w="${x}">${x}</button>`).join('')}</div>
@@ -9916,7 +9916,7 @@ function sinkDetails() {
   return `<button class="btn btn-ghost btn-sm" data-act="orderBack" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} All Bases</button>
   <div class="two-col" style="align-items:start">
     <div class="stack">
-      ${panel(baseArt(w, d, bh(SINK), 'left', SINK.v, { doors: false, rail: SINK.rail, gola: SINK.gola, fullTop: SINK.rail === 'solid', noRail: SINK.rail === 'solid' }), 320)}
+      ${panel(baseArt(w, d, bh(SINK), 'left', SINK.v, { doors: false, rail: SINK.rail, gola: SINK.gola, fullTop: SINK.rail === 'solid', noRail: SINK.rail === 'solid', flatPost: shallowBase(d) ? 'base' : false }), 320)}
       <h3 style="margin:8px 0 0;letter-spacing:.08em">SPECIFICATION</h3>
       <div>${row('Cabinet code', sinkCode(w))}${row('Width', w + ' mm')}${row('Height (with legs)', (bh(SINK) + 150) + ' mm')}${row('Height (without legs)', bh(SINK) + ' mm')}${row('Depth', d + ' mm')}${row('Void', SINK.v + ' mm')}${row('Leg height', '150 mm')}</div>
     </div>
@@ -9927,7 +9927,7 @@ function sinkDetails() {
       <div class="muted">Available widths:</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px">${SINK_WIDTHS.map(x => `<button class="btn btn-secondary btn-sm" style="${sel(x === w)}" data-act="sinkW" data-w="${x}">${x}</button>`).join('')}</div>
       <h3 style="margin:12px 0 0;letter-spacing:.08em">CONFIGURE UNIT</h3>
-      <div>${row('CABINET', 'Code: ' + sinkCode(w))}${row('SHELF', 'Quantity: 1 x shelf')}${row('HINGES', 'Quantity: ' + (posts || hingeSide(SINK.hinge, w) === 'both' ? 4 : 2) + ' x hinges')}${row('LEGS', 'Quantity: ' + legQty(w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + clipQty(w) + ' x plinth clips')}${row(SINK.rail === 'solid' ? 'TOP' : 'FRONT TOP RAIL', railTxt)}${row('SINK LINER', SINK.liner ? 'Included' : 'Not included')}${row('REMOVABLE BACK', SINK.backOff ? 'Yes' : 'No')}${row('CABINET COMPONENT', posts ? 'Quantity: 2 x centre support post (' + poR(bh(SINK) - 36.4) + ' x 70 x 18 mm, base to top)' : 'None')}${SINK.gola ? row('GOLA', 'J profile cut-out on the front of each side panel, ' + GOLA_CUT.d + ' mm deep x ' + GOLA_CUT.h + ' mm high') : ''}</div>
+      <div>${row('CABINET', 'Code: ' + sinkCode(w))}${row('SHELF', 'Quantity: 1 x shelf')}${row('HINGES', 'Quantity: ' + (posts || hingeSide(SINK.hinge, w) === 'both' ? 4 : 2) + ' x hinges')}${row('LEGS', 'Quantity: ' + legQty(w) + ' x legs')}${row('PLINTH CLIPS', 'Quantity: ' + clipQty(w) + ' x plinth clips')}${row(SINK.rail === 'solid' ? 'TOP' : 'FRONT TOP RAIL', railTxt)}${row('SINK LINER', SINK.liner ? 'Included' : 'Not included')}${row('REMOVABLE BACK', SINK.backOff ? 'Yes' : 'No')}${row('CABINET COMPONENT', posts ? (shallowBase(d) ? 'Quantity: 1 x centre post lying flat to the front (' + poR(bh(SINK) - 36.4) + ' x 70 x 18 mm, base to top)' : 'Quantity: 2 x centre support post (' + poR(bh(SINK) - 36.4) + ' x 70 x 18 mm, base to top)') : 'None')}${SINK.gola ? row('GOLA', 'J profile cut-out on the front of each side panel, ' + GOLA_CUT.d + ' mm deep x ' + GOLA_CUT.h + ' mm high') : ''}</div>
       <div class="muted">Top:</div>
       <div class="row" style="gap:6px">${['horizontal', 'vertical', 'solid'].map(r => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;${sel(SINK.rail === r)}" data-act="sinkRail" data-r="${r}">${SINK.rail === r ? '&#9745;' : '&#9744;'} ${r === 'solid' ? 'Solid top' : r[0].toUpperCase() + r.slice(1)}</button>`).join('')}<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;${sel(SINK.liner)}" data-act="sinkLiner">${SINK.liner ? '&#9745;' : '&#9744;'} Sink liner</button><button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;${sel(SINK.backOff)}" data-act="sinkBack">${SINK.backOff ? '&#9745;' : '&#9744;'} Removable back</button></div>
       ${ocDetail(null)}
@@ -9938,7 +9938,7 @@ function sinkDetails() {
     </div>
   </div>
   <h3 style="margin:24px 0 8px;letter-spacing:.08em">TECHNICAL IMAGE</h3>
-  <div style="max-width:620px">${panel(baseArt(w, d, bh(SINK), 'left', SINK.v, { doors: false, dims: true, rail: SINK.rail, gola: SINK.gola, fullTop: SINK.rail === 'solid', noRail: SINK.rail === 'solid' }), 380)}</div>`;
+  <div style="max-width:620px">${panel(baseArt(w, d, bh(SINK), 'left', SINK.v, { doors: false, dims: true, rail: SINK.rail, gola: SINK.gola, fullTop: SINK.rail === 'solid', noRail: SINK.rail === 'solid', flatPost: shallowBase(d) ? 'base' : false }), 380)}</div>`;
 }
 A.sinkMore = () => { UI.orderCat = 'sinkdetails'; render(); window.scrollTo(0, 0); };
 const sinkRefresh = () => { if (UI.orderCat === 'sinkdetails') { const y = window.scrollY; render(); window.scrollTo(0, y); return; } const el = $('#sk'); if (el) el.outerHTML = sinkCard(); else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
@@ -12611,7 +12611,10 @@ const ocEdgeText = () => { const e = ocEdge(); return ocEdgeType() + ' edging, '
 /* ---------- Doors from the door companies ----------
    The customer picks a door company, then a style, then a colour. Every cabinet then lists its doors and drawer fronts as sub-rows (1.1, 1.2 ...)
    with their sizes. Styles, colours and prices are added per company in DOOR_RANGE (or DB.doorRange) as the user sends them. */
-const DOOR_COS = ['OS Doors', 'PWS', 'TKC', 'UForm', 'Trade Mouldings', 'Integral', 'BA Components'];
+/* PVC Edge Door (user, 29 Dec 2026): the in-house door, cut from our own boards, so its colours are the cabinet colours (U702, H3368, W1200 ...) */
+const PVC_CO = 'PVC Edge Door', PVC_STYLE = 'pvc';
+const pvcRange = () => ({ styles: [{ id: PVC_STYLE, name: 'Slab door, 18mm board, 2mm PVC edged', colours: ocList().map(c => ({ id: c.id, name: c.code + ' ' + c.name, hex: c.hex })) }] });
+const DOOR_COS = [PVC_CO, 'OS Doors', 'PWS', 'TKC', 'UForm', 'Trade Mouldings', 'Integral', 'BA Components'];
 const DOOR_RANGE = {};                                                                             // { 'OS Doors': { styles: [{ id, name, colours: [{ id, name, hex }] }] } }
 /* OS Doors, made to measure (user, 26 Nov 2026): painted and sanded ranges only, standard list price, no trade discount, no markup.
    Source: "OS Doors Prices July 2025 - UK.xlsx" (prices per door, ex VAT, July 2025 rise included), extracted to painted-mtm-prices.json:
@@ -12703,7 +12706,7 @@ const DOOR_PROFILE = { 'Arena': { t: 'hl' }, 'Belair': { t: 'slab' }, 'Hyde': { 
 function doorSkinNow() {
   const d = UI.orderDoors; if (!d || !d.co || !d.style) return null;
   const c = doorColOf(d.co, d.style, d.colour), s = doorStyleOf(d.co, d.style);
-  return { style: s ? s.name.replace(/ \(.*\)$/, '') : d.style, colour: c ? c.name : 'colour not chosen', hex: c ? c.hex : '#ece9e2', pf: DOOR_PROFILE[d.style] || { t: 'shaker', f: 70 } };
+  return { style: s ? s.name.replace(/ \(.*\)$/, '') : d.style, colour: c ? c.name : 'colour not chosen', hex: c ? c.hex : '#ece9e2', pf: DOOR_PROFILE[d.style] || (d.co === PVC_CO ? { t: 'slab' } : { t: 'shaker', f: 70 }), co: d.co };
 }
 /* paints one closed door face: A(x, y) maps door millimetres (x across from the hinge side, y up from the bottom) to the picture */
 function skinPaint(q, ln, A, W, H, sk, handle) {
@@ -12733,11 +12736,20 @@ function withDoorsView(html) {
   { const s = doorRowsPriced(l, Object.assign({}, l.doors || {}, doorPick(UI.orderDoors))).find(r => r.split); if (s) sk.split = s.split; }   // a larder split 1245 + 715 / 895
   let card = ''; ART_SKIN = sk; try { card = fn(); } catch (e) { console.error(e); } finally { ART_SKIN = null; }
   const svg = (card.match(/<svg[\s\S]*?<\/svg>/g) || []).find(s => s.includes('<polygon')); if (!svg) return html;
-  const panel = `<h3 style="margin:8px 0 0;letter-spacing:.08em">WITH YOUR DOORS</h3><div class="muted" style="font-size:13px">${esc('OS Doors · ' + sk.style + ' · ' + sk.colour)}, doors closed</div><div style="height:380px;border-radius:12px;padding:10px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${svg.replace(/style="[^"]*"/, 'style="width:100%;height:100%"')}</div>`;
+  const panel = `<h3 style="margin:8px 0 0;letter-spacing:.08em">WITH YOUR DOORS</h3><div class="muted" style="font-size:13px">${esc((sk.co || 'OS Doors') + ' · ' + sk.style + ' · ' + sk.colour)}, doors closed</div><div style="height:380px;border-radius:12px;padding:10px;background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#eeeeeb 70%,#e3e3df 100%)">${svg.replace(/style="[^"]*"/, 'style="width:100%;height:100%"')}</div>`;
   const m = html.match(/<h3[^>]*>SPECIFICATION<\/h3>/); return m ? html.replace(m[0], panel + m[0]) : html;
-}/* the price of one door row under a cabinet: { each, total, txt, note } (each / total are null when it can't be priced) */
+}/* PVC Edge Door price, each: priced like an 18mm panel of the same size and colour (board at the colour's sheet price + 2mm edging all round + the panel labour rule), then overhead and markup */
+function pvcDoorCost(d, r) {
+  const col = DB.cabColours.find(x => x.id === (d.colourId || d.colour)); if (!col) return { txt: 'TBC', note: 'Choose the door colour' };
+  const c = costCfg(), wf = 1 + c.waste / 100, bp = +col.sheetPrice > 0 ? +col.sheetPrice : c.board1, g = ocGroup(col);
+  const board = r.h * r.w / (c.sheetL * c.sheetW) * bp * wf, edge = 2 * (r.h + r.w) / 1000 * c['edge' + g] * wf, lh = pnlLabour(r.h, r.w, c), labour = lh * c.labourRate;
+  const cost = (board + edge + labour) * (1 + c.overhead / 100), each = r2(cost * (1 + c.markup / 100));
+  return { each, total: r2(each * r.q), txt: GBP(r2(each * r.q)), short: 'Made in house', note: 'In house PVC edged door, ' + col.code + ', priced like an 18mm panel: board, 2mm edging, ' + lh + ' h labour' + (r.q > 1 ? ' (' + GBP(each) + ' each, x ' + r.q + ')' : '') };
+}
+/* the price of one door row under a cabinet: { each, total, txt, note } (each / total are null when it can't be priced) */
 function doorRowCost(d, r) {
   if (!d || !d.co) return { txt: '', note: '' };
+  if (d.co === PVC_CO) return pvcDoorCost(d, r);
   if (d.co !== 'OS Doors' || !d.styleId) return { txt: 'TBC', note: 'Door price to be confirmed' };
   const NA = why => ({ na: true, txt: 'Not available', note: why });                                    // the OS sheet has no price for it: tell the customer when they choose (user, 26 Nov 2026)
   if (/curved/i.test(r.kind)) return NA('OS curved doors are not on the made-to-measure list');
@@ -12767,7 +12779,7 @@ function doorRowsPriced(l, d) {
   return out;
 }
 const doorsTotal = rows => r2((rows || []).reduce((a, r) => a + ((r.cost && r.cost.total) || 0), 0));
-const doorRange = co => (DB.doorRange && DB.doorRange[co]) || DOOR_RANGE[co] || { styles: [] };
+const doorRange = co => co === PVC_CO ? pvcRange() : (DB.doorRange && DB.doorRange[co]) || DOOR_RANGE[co] || { styles: [] };
 const doorStyles = co => co ? doorRange(co).styles || [] : [];
 const doorStyleOf = (co, id) => doorStyles(co).find(s => s.id === id) || null;
 const doorColours = (co, sid) => { const s = doorStyleOf(co, sid); return (s && s.colours) || doorRange(co).colours || []; };
@@ -12792,7 +12804,7 @@ function doorPickers(st, chg) {
     + sel('colour', 'Door colour', cols.map(c => [c.id, c.name]), st.colour || '', !co || !cols.length, !co ? 'Choose a door company first' : cols.length ? 'Select a door colour' : 'Colours coming soon (to be confirmed)')
     + (co === 'OS Doors' ? sel('drill', 'Hinge drilling', [['yes', 'Yes, ' + GBP(OS_DRILL) + ' a door'], ['no', 'No drilling']], st.drill === false ? 'no' : 'yes', false, '') : '');
 }
-const doorChoose = (st, f, v) => { if (f === 'drill') { st.drill = v !== 'no'; return; } st[f] = v || null; if (f === 'co') { st.style = null; st.colour = null; } if (f === 'style') st.colour = null; };
+const doorChoose = (st, f, v) => { if (f === 'drill') { st.drill = v !== 'no'; return; } st[f] = v || null; if (f === 'co') { st.style = v === PVC_CO ? PVC_STYLE : null; st.colour = null; } if (f === 'style') st.colour = null; };
 CH.qDoor = t => { const d = UI.draft; if (!d) return; d.doors = d.doors || {}; doorChoose(d.doors, t.dataset.f, t.value); finishChanged('Doors updated'); };
 CH.ordDoor = t => { UI.orderDoors = UI.orderDoors || {}; doorChoose(UI.orderDoors, t.dataset.f, t.value); save(); const y = window.scrollY; render(); window.scrollTo(0, y); };
 /* Two-tone kitchens (user, 17 Dec 2026): the customer says how many colours (1 to 3). Each accent keeps its own cabinet colour,
@@ -13230,7 +13242,7 @@ function aOrder(id) {
 function ordDoorList(o) {
   const by = {};
   (o.units || []).forEach(u => (u.doorRows || []).forEach((r, i) => {
-    const d = u.doors || {}; const co = d.co || 'Door company not chosen';
+    const d = u.doors || {}; if (d.co === PVC_CO) return; const co = d.co || 'Door company not chosen';   /* PVC Edge Doors are made in house: on the Cabinet List, not on a supplier's door order */
     let c = r.cost; if (!c || c.each == null) { try { c = doorRowCost(d, r); } catch (e) { c = null; } }       // the price each door was ordered at (OS list price, hinge drilling included)
     const each = c && !c.na && c.each != null ? c.each : null;
     (by[co] = by[co] || []).push({ ref: u.n + '.' + (i + 1), cab: u.code, kind: r.kind, style: d.style || '', colour: d.colour || '', h: r.h, w: r.w, q: r.q, each, line: each == null ? null : r2(each * r.q), why: c && c.na ? 'Not available' : 'TBC' });
@@ -13423,6 +13435,15 @@ const PO = { L: 2800, W: 2070, trim: 10, kerf: 12, waste: 0.10 };              /
 const poKerf = () => { const c = typeof costCfg === 'function' ? costCfg() : {}; return +c.routerMm > 0 ? +c.routerMm : PO.kerf; };
 const PO_T = 18.2;
 const poR = n => Math.round(n * 10) / 10;
+const SHALLOW_BASE = 350;                                                        /* a base this deep or less is a narrow unit (user, 29 Dec 2026: e.g. 300 deep) */
+const shallowBase = d => +d > 0 && +d <= SHALLOW_BASE;
+function poShallowSb(o) {                                                         /* 23 from the front, as CV did on a 300 deep base, unless a shelf would sit in front of a hinge */
+  if (!shallowBase(o.d) || !o.shelves) return false;
+  const T = PO_T, n = o.shelves, g = (o.h - 2 * T - n * T) / (n + 1), dh = (o.doors || [])[0] && (o.doors || [])[0][1];
+  const hs = dh && typeof hingeRule === 'function' ? hingeRule(dh).map(c => c + 2.5) : [];
+  for (let i = 1; i <= n; i++) { const top = T + i * g + (i - 1) * T; if (hs.some(c => c > top - 35 && c < top + T + 35)) return false; }
+  return true;
+}
 function poCarcase(o) {
   const T = PO_T, fe = o.fe, parts = [], glass = [];
   const f = { mp: 0, wd: 0, pegs: 0, hinges: 0, legs: 0, clips: 0, runners: {}, hangers: 0, plates: 0, caps: 0, gas: 0, hk: 0, other: {}, glassPegs: 0 };
@@ -13436,11 +13457,11 @@ function poCarcase(o) {
   const midSup = !!(o.posts && o.back && o.shelves && !o.glassShelves);                                  /* centre posts: the shelf runs the full width, so the back is drilled with 3 adjustable shelf holes in the middle and 1 more peg holds the shelf there (user + CV r58-0031, 29 Dec 2026) */
   if (o.back) { add(midSup ? 'Back (3 shelf support holes in the middle)' : 'Back', o.backH || o.h, inner, 1, 0, 0); f.mp += 6; }
   if (o.shelves) {
-    const sd = o.d - o.v - (o.back ? T : 0) - (o.setback != null ? o.setback : 75);                 // the shelf sits back from the front (75 on a base, as in the Cabinet Vision file: 570 - 50 - 18.2 - 75 = 426.8)
+    const sd = o.d - o.v - (o.back ? T : 0) - (o.setback != null ? o.setback : poShallowSb(o) ? 23 : 75);   /* a shallow (narrow) base: 23 from the front when the shelf is clear of the hinges (user, 29 Dec 2026) */                 // the shelf sits back from the front (75 on a base, as in the Cabinet Vision file: 570 - 50 - 18.2 - 75 = 426.8)
     if (o.glassShelves) { const gs = { w: poR(o.w - 43), d: poR(o.d - (o.v + T) - (o.setback != null ? o.setback : 20)) }; for (let i = 0; i < o.shelves; i++) glass.push({ what: 'Glass shelf', w: gs.w, d: gs.d }); f.glassPegs += 4 * o.shelves; }
     else { add('Shelf', inner - 1, sd, o.shelves, inner - 1, inner - 1); f.pegs += (midSup ? 5 : 4) * o.shelves; }
   }
-  if (o.posts) { add('Centre post', o.postLen, 70, o.posts, 0, 0); f.mp += 2 * o.posts; f.wd += 2 * o.posts; }
+  if (o.posts) { add(o.flatPost ? 'Centre post (flat to the front, 70 wide)' : 'Centre post', o.postLen, 70, o.posts, 0, 0); f.mp += 2 * o.posts; f.wd += 2 * o.posts; }
   const faces = [];                                                                                                                      // doors and fronts: not in the cutting list, but the price calculator needs them
   (o.doors || []).forEach(dd => faces.push({ l: dd[1], w: dd[0], q: 1, kind: 'Door' }));
   (o.fronts || []).forEach(dd => faces.push({ l: dd[1], w: dd[0], q: 1, kind: 'Drawer front' }));
@@ -13495,9 +13516,9 @@ function poUnit0(u) {
   };
   const sup = (r, key, label) => { r.f.other[label] = (r.f.other[label] || 0) + 1; return r; };
   if (k === 'base' && s.open) return C({ top: 'rail', back: true, shelves: 1, legs: true });   // open base: no door, no hinges, no centre posts
-  if (k === 'base') return C({ top: 'rail', back: true, shelves: 1, doors: doorSet(w, H, pairBase), posts: w > 600 ? 2 : 0, postLen: H - 2 * T, legs: true });   /* centre posts run base to top: H - 36.4, 70 deep (user + CV 683.6 x 70, 29 Dec 2026) */
+  if (k === 'base') return C({ top: 'rail', back: true, shelves: 1, doors: doorSet(w, H, pairBase), posts: w > 600 ? (shallowBase(d) ? 1 : 2) : 0, flatPost: shallowBase(d), postLen: H - 2 * T, legs: true });   /* a narrow (shallow) base has ONE post lying flat, 70 wide (user, 29 Dec 2026); centre posts run base to top: H - 36.4, 70 deep (user + CV 683.6 x 70, 29 Dec 2026) */
   if (k === 'sink') return C({ top: s.rail === 'solid' ? 'full' : 'rail', rail: s.rail === 'vertical' ? 70 : 160, back: true, shelves: 1,      // a sink base always comes with a shelf; solid top = a full top panel, no rails
-    doors: doorSet(w, H, pairBase), posts: w > 600 ? 2 : 0, postLen: H - 2 * T, legs: true });
+    doors: doorSet(w, H, pairBase), posts: w > 600 ? (shallowBase(d) ? 1 : 2) : 0, flatPost: shallowBase(d), postLen: H - 2 * T, legs: true });
   if (k === 'dl') {
     const dbl = false, fr = [[w - 4, 140]];   // user, 27 Nov 2026: ONE drawer, front (width - 4) x 140 at every width, over a 570 door (140 + 5 + 570 = 715)
     const r = C({ top: 'rail', back: true, shelves: 1, fronts: fr, doors: doorSet(w, H - 145, pairBase), legs: true });   /* no centre posts on a drawerline base, even 1000 wide (user, 29 Dec 2026) */
@@ -13588,7 +13609,8 @@ function poUnit0(u) {
       /* built like Cabinet Vision's MFC drawer (job 20174, user 29 Dec 2026): a box W x H x D of 5 parts in the cabinet board - 2 sides D x H (rebated 10 x 2.3 along the bottom edge for the runner),
          front and back (W - 36.4) x (H - 30.2) between the sides standing on the bottom, and the bottom D x (W - 36.4) between the sides, 10 up; joined with 8 cams and bolts and 4 dowels */
       [...new Set(pf)].forEach(fh => { const n = pf.filter(x => x === fh).length, hb = fh - 40, tg = fh === PAN_PAN ? ', pan drawer' : '', iw = bw - 2 * T;
-        ap('MFC drawer side (10 x 2.3 rebate on the bottom edge)' + tg, L, hb, 2 * n, L); ap('MFC drawer front and back' + tg, iw, hb - 30.2, 2 * n, iw); ap('MFC drawer bottom' + tg, L, iw, n, 0); });
+        const bd = L - 10;                                                                      /* the box is 10 shorter than its runner, as in CV (user, 29 Dec 2026) */
+        ap('MFC drawer side (10 x 2.3 rebate on the bottom edge)' + tg, bd, hb, 2 * n, bd); ap('MFC drawer front and back' + tg, iw, hb - 30.2, 2 * n, iw); ap('MFC drawer bottom' + tg, bd, iw, n, 0); });
       r.f.mfcRun = pf.length; r.f.mp += 8 * pf.length; r.f.wd += 4 * pf.length; r.mfcL = L;
     } else if (chest) { const ns = pf.filter(x => x === PAN_DR).length; r.drw = antDr(ns, PAN_DR, { h: (s.uh || [])[0] || 'M', run: s.run, hd: s.uhd, inner: true }).concat(panPanType(s) ? antDr(pf.filter(x => x === PAN_PAN).length, PAN_PAN, { h: 'D', run: s.run, hd: s.uhd, inner: true }) : []).map(x => Object.assign(x, { board: true, slab: panSlab(s) })); r.f.runners[s.sys || 'Antaro'] = 3; } return r;       // 3 internal drawers with scalloped internal fronts
   }
@@ -13618,7 +13640,7 @@ function poUnit0(u) {
     const r = C({ top: 'full', back: false, v: v + T, shelves: 0, fixed: 1, legs: true, extra: [{ name: 'Back (top section)', l: up, w: inner, q: 1 }, { name: 'Removable back', l: FF_RB, w: inner - 60, q: 1 }] });
     r.f.mp += 6; r.f.hinges = 5; return lgPo(r, s);
   }      // the 5 appliance hinges come with the cabinet
-  if (k === 'mtm') return C({ top: s.top === 'full' ? 'full' : 'rail', back: true, backH: s.back === 'custom' ? Math.min(s.backH || 400, H - 36) : H, shelves: s.shelves || 0, posts: w > 600 ? 2 : 0, postLen: H - 2 * T, legs: true });
+  if (k === 'mtm') return C({ top: s.top === 'full' ? 'full' : 'rail', back: true, backH: s.back === 'custom' ? Math.min(s.backH || 400, H - 36) : H, shelves: s.shelves || 0, posts: w > 600 ? (shallowBase(d) ? 1 : 2) : 0, flatPost: shallowBase(d), postLen: H - 2 * T, legs: true });
   if (k === 'corner') {
     const wd = cornerWideOf(Object.assign({}, s, { w })), mb = s.mtm ? cornerMtmBlank(s) : 0;   // MTM: the blank is set (500 to 550) and the door is what is left; over 1300 the customer sets 1 or 2 door widths and the blank follows
     const door = wd ? wd.opening : Math.min(Math.max(s.door || 500, 300), Math.floor(w - T - 50), DOOR_MAX), blank = wd ? wd.blank : poR(w - door - T);
@@ -14049,9 +14071,18 @@ function rptDrawers(u) {
 }
 function buildCabListPdf(o) {
   const R = rptDoc(o, 'Cabinet List', 'FOR THE FACTORY');
-  R.tbl('1. CABINETS', ['No.', 'Code', 'Cabinet', 'W x H x D', 'Void', 'Hinge', 'Colour'],
-    o.units.map(u => [String(u.n), u.code || '', u.name || '', rptSize(u), u.v == null ? '-' : String(u.v), rptHinge(u), (u.group ? u.group + ': ' : '') + (u.colour || '')]),
-    { 0: { cellWidth: 10 }, 3: { cellWidth: 30 }, 4: { cellWidth: 11, halign: 'right' }, 5: { cellWidth: 12, halign: 'center' } }, ['Total', '', o.units.length + ' cabinets', '', '', '', '']);
+  /* UNIVERSAL (user, 29 Dec 2026): each cabinet first, then ITS OWN doors and fronts straight under it, numbered N.1, N.2 (the same refs as the door order), so every door can be traced to its cabinet */
+  let nDoors = 0;
+  const cabRows = [];
+  o.units.forEach(u => {
+    cabRows.push([String(u.n), u.code || '', u.name || '', rptSize(u), u.v == null ? '-' : String(u.v), rptHinge(u), (u.group ? u.group + ': ' : '') + (u.colour || '')]);
+    let drs = u.doorRows; if (!drs || !drs.length) { try { drs = doorRowsOf(Object.assign({}, u, { doors: u.doors || {} })); } catch (e) { drs = []; } }   /* always listed, even with no door company (in-house doors) */
+    const d = u.doors || {}, src = d.co ? [d.co, d.style, d.colour].filter(Boolean).join(' · ') : 'In house (no door company)';
+    (drs || []).forEach((r, i) => { nDoors += r.q || 1; cabRows.push(['   ' + u.n + '.' + (i + 1), '', '   ' + (r.kind || 'Door') + (r.q > 1 ? ' x ' + r.q : ''), r.h + ' x ' + r.w + ' (H x W)', '', '', src]); });
+  });
+  R.tbl('1. CABINETS, WITH THEIR DOORS AND FRONTS', ['No.', 'Code', 'Cabinet', 'W x H x D', 'Void', 'Hinge', 'Colour'],
+    cabRows,
+    { 0: { cellWidth: 13 }, 3: { cellWidth: 30 }, 4: { cellWidth: 11, halign: 'right' }, 5: { cellWidth: 12, halign: 'center' } }, ['Total', '', o.units.length + ' cabinets, ' + nDoors + ' doors and fronts', '', '', '', '']);
   let panels = 0;
   if (R.y > 250) { R.doc.addPage(); R.y = 18; }
   R.T('2. PANELS BY CABINET', R.M, R.y, { b: 1, s: 10, c: R.oak }); R.y += 6;
