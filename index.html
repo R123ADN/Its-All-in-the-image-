@@ -13644,7 +13644,7 @@ function poUnit0(u) {
   if (k === 'corner') {
     const wd = cornerWideOf(Object.assign({}, s, { w })), mb = s.mtm ? cornerMtmBlank(s) : 0;   // MTM: the blank is set (500 to 550) and the door is what is left; over 1300 the customer sets 1 or 2 door widths and the blank follows
     const door = wd ? wd.opening : Math.min(Math.max(s.door || 500, 300), Math.floor(w - T - 50), DOOR_MAX), blank = wd ? wd.blank : poR(w - door - T);
-    const r = C({ top: 'rail', back: true, shelves: s.carousel && !wd ? 0 : 1, doors: wd ? wd.dws.map(x => [x, H - 5]) : [[door - 4, H - 5]], legs: true, extra: [{ name: 'Blank panel', l: H - 2 * T, w: blank, q: 1, ef: H - 2 * T, er: 0 }] });
+    const r = C({ top: 'rail', back: true, shelves: s.carousel && !wd ? 0 : 1, doors: wd ? wd.dws.map(x => [x, H - 5]) : [[door - 4, H - 5]], legs: true, legCount: w === 1000 ? 6 : undefined, extra: [{ name: 'Blank panel', l: H - 2 * T, w: blank, q: 1, ef: H - 2 * T, er: 0 }] });
     if (s.carousel && !wd) { const sw = swiftFor(door, s.side); if (sw) r.binSet = { name: sw.name, p: sw.p }; else sup(r, 'car', 'Corner pull-out (Swift 2.0 for a ' + door + ' door is not made)'); } return r;
   }
   if (k === 'lsh') {
@@ -16326,13 +16326,283 @@ A.staffPw = t => {
   A._staffPwSave = async () => { const v = ($('#sp-new') || {}).value || ''; if (v.length < 8) { toast('Use at least 8 characters', { err: 1 }); return; } try { await staffFn({ action: 'update', id: s.id, password: v }); closeModal(); toast('New password set for ' + s.name); } catch (e) { toast(e.message, { err: 1 }); } };
   openModal(`${modalHead('New password for ' + esc(s.name))}<div class="modal-b stack" style="gap:12px"><div class="field"><label class="lbl" for="sp-new">New password</label><input class="input" id="sp-new" type="text" autocomplete="new-password"></div><p class="hint">At least 8 characters. Tell ${esc(s.name.split(' ')[0] || 'them')} the new password; they can change it later with “Forgot password?”.</p></div><div class="modal-f"><button class="btn btn-secondary" data-act="closeModal">Cancel</button><button class="btn btn-primary" data-act="_staffPwSave">Set password</button></div>`, 'sm');
 };
+/* =========================================================
+   Workshop (user, 29 Dec 2026): every order shows here the moment it is placed. Each cabinet is broken into its parts with the
+   drilling of every part, drawn the way Cabinet Vision draws it, and CV's .mpr files for the same job can be dropped in to check
+   the portal part by part (Identical / Different). Built first for the 600 base (BHL600) and the 300 wall (WT300).
+   The hole rules are read from CV: job R39 (BHL600, 570 deep, 2mm edging) and job 19236 (WT300, 900 x 300, 0.8mm edging).
+   Coordinates are CV's: on a gable X runs from the TOP end and Y from the FRONT edge (the RH gable is the mirror, Y = depth - Y);
+   on the other parts X runs along the length and Y across (CV's top rail measures Y from its back edge).
+   ========================================================= */
+const WS_CHECKED = { base: 'BHL600 (CV jobs R39, 19236)', wall: 'WT300 900 high (CV job 19236)', 'dp:d3': 'B3D600A (CV job 19290)', tlr: 'LT600 (CV job 19290)', corner: 'BCHL1000RB (CV job 19326)', srobe: 'SR1-400 (CV job 19292)' };
+let WS_CMP = {};                                                                   /* the last CV check of each order: { orderId: { files, rows } } (not saved) */
+const wsOk = u => !!(u && u.spec && u.spec.k && !WS_SKIP.includes(u.spec.k));
+/* every cabinet built as a box (gables, base, top or rail, back, shelves) is drilled by the same rules, read from the CV jobs:
+   base R39 / 19236 / 19290, wall 19236 / 20302, tall larder LT600 19290, robe SR1-400 19292, drawers B3D600A 19290, corner BCHL1000RB 19326.
+   L shape, diagonal, angled, curved and internal-chest cabinets are not built yet (no CV reference read for them). */
+const WS_SKIP = ['lsh', 'larobe', 'lbrobe', 'lcrobe', 'lwall', 'dwall', 'dlw', 'dlr', 'crv', 'awall', 'aarobe', 'abrobe', 'acrobe', 'farobe', 'fbrobe', 'fcrobe', 'ichest', 'khole'];
+const WS_NOGABLEHINGE = ['corner', 'lc', 'cwall'];                                /* the door hangs on the blank: no hinge holes in the gables (CV BCHL1000) */
+function wsParts(u) {
+  if (!wsOk(u)) return null;
+  let r; try { r = poUnit(u); } catch (e) { r = null; } if (!r || !r.parts) return null;
+  const T = PO_T, k = u.spec.k, s = u.spec.s || {}, H = u.h || BASE_H, D = u.d, v = u.v == null ? 0 : u.v, e = u.edgeType === '0.8mm' ? 0.8 : 2, w = u.w;
+  const base = n => n.replace(/\s*\(.*$/, '');
+  const P = n => r.parts.find(x => base(x.name) === n);
+  const gab = r.parts.find(x => /^Gable\b/.test(x.name));
+  if (!gab || r.parts.filter(x => /^Gable\b/.test(x.name)).some(x => x.q !== 2 && x !== gab) || gab.q !== 2) return null;
+  const bot = P('Base panel'), top = P('Top panel'), rail = P('Front top rail'), back = r.parts.find(x => /^Back\b/.test(x.name) && Math.abs(x.l - H) < 0.5), shelf = P('Shelf');
+  const V = (what, x, y, d, t, bm) => ({ f: 'V', what, x: poR(x), y: poR(y), d, t, bm: bm || 'LS' });
+  const Hh = (what, x, y, bm) => ({ f: 'H', what, x: poR(x), y: poR(y), z: 9.2, d: 8, t: 34, bm });
+  const jr = dp => [25, 217, 441].filter(p => p + 32 <= dp - 13);                 /* joint rows across a panel: cam at p, dowel at p + 32 (CV: 25 / 217 / 441) */
+  const wall = (r.f.hangers || 0) > 0, robe = /to the floor/.test(gab.name), plinth = robe ? gab.l - H : 0, tall = H > 1200 || robe;
+  const dw = wall ? 12 : 13;                                                       /* the dowel holes in the gable: 12 deep on wall units, 13 on floor units */
+  const backX = wall ? (() => { const a = [25, H - 25]; for (let x = H - 25 - 288; x > 25 + 150; x -= 288) a.push(x); return a.sort((p, q) => p - q); })()
+    : tall ? (() => { const n = Math.max(1, Math.ceil((H - 100) / 400)); return Array.from({ length: n + 1 }, (_, i) => 50 + (H - 100) * i / n); })()
+    : (() => { const a = []; for (let x = 25; x <= H - 100; x += 288) a.push(x); return a; })();   /* back cams: base 25 / 313 / 601, wall 900 25 / 299 / 587 / 875, tall 50 to H - 50 evenly, 400 at most */
+  const screwY = W => { if (k === 'corner' && w === 1000) return [50, 306, 594, W - 100]; const a = [50]; for (let y = 50 + 192; y < W - 150; y += 192) a.push(y); a.push(W - 100); return a; };
+  const nSh = shelf ? shelf.q : 0, g = nSh ? (H - 2 * T - nSh * T) / (nSh + 1) : 0;
+  const unders = Array.from({ length: nSh }, (_, i) => T + (i + 1) * g + (i + 1) * T - (k === 'corner' ? 9 : 0));   /* the corner base shelf sits 9 higher, as CV BCHL1000RB (360.1; user: use the CV rule, 29 Dec 2026) */   /* the shelf underside, from the top: base 369.1, wall 900 238.65 / 459.1 / 679.55 */
+  const sb = shelf ? D - v - T - shelf.w : 0, mode = shelfHoles(s), midSup = !!(back && shelf && (/shelf support holes in the middle/.test(back.name) || (k === 'corner' && shelf.l > 900)));   /* the 1000 corner base: CV drills the back for a middle shelf support too (BCHL1000RB) */
+  const todo = [];
+  /* hinges: the doors from the top of the gable; the door sits 2.5 below it, and doors stacked one over another have a 5 gap (CV COA 1970: 102.5 / 625 / 1147.5 / 1352.5 / 1867.5) */
+  const doors = (r.faces || []).filter(f => (f.kind || 'Door') === 'Door'), fronts = (r.faces || []).filter(f => /drawer front/i.test(f.kind || ''));
+  let hingeX = [];
+  if (doors.length && (r.f.hinges || 0) > 0 && !s.undrHinge && !WS_NOGABLEHINGE.includes(k)) {
+    const hs = [...new Set(doors.map(d => d.l))].sort((a, b) => b - a);
+    if (hs.length === 1) { const off = k === 'dl' && fronts.length ? 2.5 + fronts[0].l + 5 : 2.5; hingeX = hingeRule(hs[0]).map(c => c + off); }
+    else if (hs.length === 2 && Math.abs(hs[0] + hs[1] + 5 - (H - 5)) < 1) hingeX = hingeRule(hs[0]).map(c => c + 2.5).concat(hingeRule(hs[1]).map(c => c + 2.5 + hs[0] + 5));
+    else todo.push('hinge positions (doors of different heights: ' + hs.join(' / ') + ')');
+  }
+  const pairDoors = w > 600 || hingeSide(s.hinge, w) === 'both' || doors.filter(d => d.l === (doors[0] || {}).l).reduce((a, d) => a + (d.q || 1), 0) > 1;
+  const side = hingeSide(s.hinge, w);
+  /* Antaro runners: 4 holes 19 / 37 / 165 / 261 from the front, the row 49.5 above the bottom of its drawer front (CV B3D600A: 93 / 380.5 / 667.8) */
+  let runX = [];
+  const sys = Object.keys(r.f.runners || {})[0];
+  if (fronts.length && sys) {
+    if (sys !== 'Antaro') todo.push(sys + ' runner holes');
+    else if (/^dp:g/.test(k) || (s.gola && s.gola !== 'none')) todo.push('Gola drawer runner holes');
+    else if (doors.length && k !== 'dl') todo.push('runner holes (drawers behind a door)');
+    else if (k === 'dl') runX = [2.5 + fronts[0].l - 49.5];
+    else {
+      const fl = fronts.map(f => f.l), gap = fl.length > 1 ? (H - 5 - fl.reduce((a, b) => a + b, 0)) / (fl.length - 1) : 0;
+      let y = 2.5; fl.forEach(h => { y += h; runX.push(y - 49.5); y += gap; });
+    }
+  } else if (sys) todo.push('internal drawer runner holes');
+  /* Java = DTC drawers on Blum Movento: 4 holes 19 / 37 / 147 / 165 from the front, the row 56.5 above the bottom of its drawer front (CV job 20174, chest gables 161 / 381 / 600.8) */
+  let javaX = [];
+  if (r.java && r.java.length) {
+    if (r.parts.some(x => /^Internal chest top/.test(x.name)) || !fronts.length) todo.push('Java runner holes for an internal chest');
+    else { const fl = fronts.map(f => f.l), d0 = doors.length && k !== 'dl' ? doors[0].l + 5 : 0, gap = fl.length > 1 ? (H - 5 - d0 - fl.reduce((a, b) => a + b, 0)) / (fl.length - 1) : 0; let y = 2.5 + d0; fl.forEach(h => { y += h; javaX.push(y - 56.5); y += gap; }); }
+  }
+  const inner = r.parts.filter(x => /^(Fixed shelf|Central shelf|Divider|Internal chest top|Pull-out shelf)/.test(x.name)).map(x => base(x.name).toLowerCase());
+  if (inner.length) todo.push('the gable joints for the ' + [...new Set(inner)].join(', '));
+  const gable = rh => {
+    const hs = [], L = gab.l, Xb = L - plinth - 9;
+    if (top) jr(top.w).forEach(p => { hs.push(V('Top panel joint (cam bolt)', 9, e + p, 5, 13), V('Top panel joint (dowel)', 9, e + p + 32, 8, dw)); });
+    if (!top && rail) hs.push(V('Top rail joint (cam bolt)', 9, e + 25, 5, 13), V('Top rail joint (cam bolt)', 9, e + rail.w - 39, 5, 13), V('Top rail joint (dowel)', 9, e + 57, 8, 12));
+    if (bot) jr(bot.w).forEach(p => { hs.push(V('Base panel joint (cam bolt)', Xb, e + p, 5, 13), V('Base panel joint (dowel)', Xb, e + p + 32, 8, dw)); });
+    if (back) backX.forEach(x => hs.push(V('Back joint (cam bolt)', x, D - v - 9, 5, 13)));
+    if (nSh && mode !== 'fixed') unders.forEach(u0 => { const xs = mode === 'one' ? [0] : mode === 'five' ? [-64, -32, 0, 32, 64] : [-32, 0, 32]; [sb + 30, D - v - T - 30].forEach(y => xs.forEach(o => hs.push(V('Shelf pin', u0 + o, y, 5, 12)))); });
+    if (hingeX.length && (pairDoors || (rh ? side === 'right' : side === 'left'))) hingeX.forEach(c => [-16, 16].forEach(o => hs.push(V('Hinge plate', c + o, 37, 5, 12))));
+    runX.forEach(x => [19, 37, 165, 261].forEach(y => hs.push(V('Drawer runner', x, y, 5, 12))));
+    javaX.forEach(x => [19, 37, 147, 165].forEach(y => hs.push(V('Drawer runner (Java / DTC, Movento)', x, y, 5, 12))));
+    if (wall) [74, 106, 138, 170].forEach(x => hs.push(V('Wall hanger', x, D - 11, 10, 14)));
+    if (rh) hs.forEach(h => { h.y = poR(D - h.y); });
+    return { id: rh ? 'rh' : 'lh', name: rh ? 'RH gable' : 'LH gable', l: gab.l, w: gab.w, q: 1, holes: hs, gable: true, axes: 'X from the top end, Y from the front edge' + (rh ? ' (mirrored: Y from the back, as CV draws the RH end)' : ''), edge: e + 'mm on the front edge, 0.8mm on the others', note: todo.length ? 'Not built yet: ' + todo.join(', ') + '.' : '' };
+  };
+  const out = [gable(false), gable(true)];
+  const panel = (pt, id, name, legs) => {
+    const L = pt.l, W = pt.w, hs = [];
+    jr(W).forEach(p => { [34, L - 34].forEach(x => hs.push(V('Cam housing', x, p, 15, 13.2))); [p, p + 32].forEach(y => { hs.push(Hh(y === p ? 'Edge hole (cam bolt)' : 'Edge hole (dowel)', 0, y, 'XP'), Hh(y === p ? 'Edge hole (cam bolt)' : 'Edge hole (dowel)', L, y, 'XM')); }); });
+    if (legs) {
+      const n = r.f.legs, cx = [44.8, L - 44.8], fy = 89 - e, by = W - 67.8, c = [[cx[0], fy], [cx[1], fy], [cx[0], by], [cx[1], by]];
+      if (n >= 5) c.push([L / 2, fy]); if (n >= 6) c.push([L / 2, by]);
+      if (n === 2) c.splice(0, 4, [L / 2, fy], [L / 2, by]);
+      c.forEach(([x, y]) => [[-32, -32], [32, -32], [-32, 32], [32, 32]].forEach(([a, b]) => hs.push(V('Leg insert', x + a, y + b, 10, 12))));
+    }
+    return { id, name, l: L, w: W, q: pt.q, holes: hs, axes: 'X along the length, Y from the front edge', edge: e + 'mm on the front edge' };
+  };
+  if (bot) out.push(panel(bot, 'base', 'Base panel', (r.f.legs || 0) > 0 && !robe));
+  if (k === 'corner' && w === 1000) {                                              /* the blank panel is screwed through the base panel and the rail (CV BCHL1000RB; mirrored for LB) */
+    const lb = /LB/.test(u.code || '') || s.blank === 'left' || s.side === 'left', mx = (pt, x) => lb ? pt.l - x : x, bp = out.find(x => x.id === 'base');
+    if (bp) [50, 236.6, 428.6].forEach(x => bp.holes.push(V('Screw for the blank panel', mx(bp, x), 9.4, 5, 18.4, 'LSL')));
+    if (bp) bp.note = 'Blank screw positions copied from CV BCHL1000RB (1000 wide only).';
+  }
+  if (top) out.push(panel(top, 'top', 'Top panel', false));
+  if (rail && !top) {
+    const L = rail.l, W = rail.w, hs = [];
+    [39, W - 25].forEach(y => [34, L - 34].forEach(x => hs.push(V('Cam housing', x, y, 15, 13.2))));
+    [39, W - 57, W - 25].forEach(y => [[0, 'XP'], [L, 'XM']].forEach(([x, bm]) => hs.push(Hh(y === W - 57 ? 'Edge hole (dowel)' : 'Edge hole (cam bolt)', x, y, bm))));
+    if (k === 'corner' && w === 1000) { const lb = /LB/.test(u.code || ''); [35, 227, 413.6].forEach(x => hs.push(V('Screw for the blank panel', lb ? L - x : x, W - 9.4, 5, 18.4, 'LSL'))); }
+    out.push({ id: 'rail', name: 'Front top rail', l: L, w: W, q: rail.q, holes: hs, axes: 'X along the length, Y from the back edge (as CV)', edge: e + 'mm on the front edge' });
+  }
+  if (back) {
+    const L = back.l, W = back.w, hs = [];
+    backX.forEach(x => { hs.push(V('Cam housing', x, 34, 15, 13.2), V('Cam housing', x, W - 34, 15, 13.2), Hh('Edge hole (cam bolt)', x, 0, 'YP'), Hh('Edge hole (cam bolt)', x, W, 'YM')); });
+    if (bot) screwY(W).forEach(y => hs.push(V('Screw to the base panel', L - 9.1, y, 5, 18.4, 'LSL')));
+    if (top) screwY(W).forEach(y => hs.push(V('Screw to the top panel', 9.1, W - y, 5, 18.4, 'LSL')));
+    if (midSup) unders.forEach(u0 => [-32, 0, 32].forEach(o => hs.push(V('Shelf pin (middle of the back)', u0 + o, W / 2, 5, 12, 'LSU'))));
+    out.push({ id: 'back', name: base(back.name), l: L, w: W, q: back.q, holes: hs, axes: 'X from the top end, Y across', edge: 'Not edged', note: W > 600 && !(k === 'corner' && w === 1000) ? 'The back screws on a back over 600 wide are spaced 192 apart; CV spaced them differently on the 1000 corner base (50 / 306 / 594 / 863.6).' : '' });
+  }
+  if (shelf) {
+    const L = shelf.l, W = shelf.w, drilled = !s.undrShelf && mode !== 'fixed', hs = drilled ? [[9.5, 30], [9.5, W - 30], [L - 9.5, 30], [L - 9.5, W - 30]].map(([x, y]) => V('Shelf pin (locking)', x, y, 5, 12)) : [];
+    if (drilled && midSup) hs.push(V('Shelf pin (locking, middle of the back)', L / 2, W - 9, 5, 12));
+    out.push({ id: 'shelf', name: 'Shelf' + (drilled ? '' : ' (undrilled, plain pegs)'), l: L, w: W, q: shelf.q, holes: hs, axes: 'X along the length, Y from the front edge', edge: e + 'mm on the front edge' });
+  }
+  const used = [gab, bot, top, rail, back, shelf].filter(Boolean); if (rail && top) used.splice(used.indexOf(rail), 1);
+  r.parts.filter(x => !used.includes(x)).forEach((x, i) => out.push({ id: 'x' + i, name: x.name, l: x.l, w: x.w, q: x.q, holes: [], todo: 'Drilling for this part is not built yet.', axes: '', edge: '' }));
+  out.forEach(p => { p.t = T; });
+  return out;
+}
+/* ---------- reading CV's .mpr (woodWOP) files ---------- */
+function wsParseMpr(txt, file) {
+  const hd = {}, ops = []; let sec = '', cur = null;
+  String(txt).split(/\r?\n/).forEach(ln => {
+    let m;
+    if ((m = ln.match(/^\[(\w+)/))) { sec = m[1]; cur = null; return; }
+    if ((m = ln.match(/^<(\d+) \\(\w+)\\/))) { cur = { op: m[2] }; ops.push(cur); return; }
+    if ((m = ln.match(/^(\w+)="(.*)"\s*$/))) { if (cur) { if (!(m[1] in cur)) cur[m[1]] = m[2]; } else if (sec === '001' && !(m[1] in hd)) hd[m[1]] = m[2]; }
+  });
+  const holes = ops.filter(o => /^Bohr/.test(o.op)).map(o => ({ f: o.op === 'BohrVert' ? 'V' : 'H', x: +o.XA || 0, y: +o.YA || 0, z: +o.ZA || 0, d: +o.DU || 0, t: +o.TI || 0, bm: o.BM || '' }));
+  return { prog: String(file).replace(/\.mpr$/i, ''), l: +hd.L || 0, w: +hd.W || 0, t: +hd.T || 0, holes, other: [...new Set(ops.filter(o => !/^(Bohr|WerkStck|Kommentar)/.test(o.op)).map(o => o.op))] };
+}
+const WS_SWAP = { XP: 'XM', XM: 'XP', YP: 'YM', YM: 'YP' };
+function wsTf(h, L, W, fx, fy, tr) {
+  let x = h.x, y = h.y, bm = h.bm;
+  if (tr) { [x, y] = [y, x]; bm = { XP: 'YP', XM: 'YM', YP: 'XP', YM: 'XM' }[bm] || bm; }
+  if (fx) { x = L - x; if (/^X/.test(bm)) bm = WS_SWAP[bm]; }
+  if (fy) { y = W - y; if (/^Y/.test(bm)) bm = WS_SWAP[bm]; }
+  return Object.assign({}, h, { x: poR(x), y: poR(y), bm });
+}
+function wsMatch(ph, ch) {
+  const used = new Set(), hit = new Set(), depth = [];
+  ph.forEach((a, i) => {
+    let best = -1, bd = 1e9;
+    ch.forEach((b, j) => { if (used.has(j) || a.f !== b.f || Math.abs(a.d - b.d) > 0.3 || (a.f === 'H' && a.bm !== b.bm)) return; const dd = Math.hypot(a.x - b.x, a.y - b.y); if (dd <= 0.35 && dd < bd) { bd = dd; best = j; } });
+    if (best >= 0) { used.add(best); hit.add(i); if (Math.abs(a.t - ch[best].t) > 0.25) depth.push({ a, b: ch[best] }); }
+  });
+  const near = [];                                                                /* second pass: holes within 1 mm of each other (CV's own rounding, e.g. its tall shelf spacing) */
+  ph.forEach((a, i) => { if (hit.has(i)) return; let best = -1, bd = 1e9; ch.forEach((b, j) => { if (used.has(j) || a.f !== b.f || Math.abs(a.d - b.d) > 0.3 || (a.f === 'H' && a.bm !== b.bm)) return; const dd = Math.hypot(a.x - b.x, a.y - b.y); if (dd <= 1.0 && dd < bd) { bd = dd; best = j; } }); if (best >= 0) { used.add(best); hit.add(i); near.push({ a, b: ch[best], dd: poR(bd) }); } });
+  return { n: hit.size, onlyP: ph.filter((a, i) => !hit.has(i)), onlyC: ch.filter((b, j) => !used.has(j)), depth, near };
+}
+/* every CV file is paired with the portal part it fits best (same size within 2.5 mm, any way round except gables, which keep their faces) */
+function wsCompare(o, files) {
+  const cand = [];
+  (o.units || []).forEach(u => { const ps = wsParts(u); if (ps) ps.forEach(p => { if (!p.todo) cand.push({ u, p }); }); });
+  const used = new Map();
+  return files.map(cv => {
+    let best = null;
+    cand.forEach(c => {
+      const p = c.p;
+      [false, true].forEach(tr => {
+        const L = tr ? cv.w : cv.l, W = tr ? cv.l : cv.w, dl = Math.abs(L - p.l), dw = Math.abs(W - p.w);
+        if (dl > 2.5 || dw > 2.5) return;
+        const tfs = p.gable ? [[false, false]] : [[false, false], [true, false], [false, true], [true, true]];
+        tfs.forEach(([fx, fy]) => {
+          const ch = cv.holes.map(h => wsTf(h, p.l, p.w, fx, fy, tr)), m = wsMatch(p.holes, ch);
+          const score = m.n * 10 - m.onlyP.length - m.onlyC.length - m.depth.length * 0.5 - (dl + dw) * 3 - (tr ? 0.2 : 0) - (fx || fy ? 0.1 : 0) - ((used.get(p) || 0) >= p.q ? 0.3 : 0);   /* a part already matched as often as it is cut gives way to its twin (top panel / base panel) */
+          if (!best || score > best.score) best = { score, u: c.u, p, m, ch, fx, fy, tr, dl, dw, L, W };
+        });
+      });
+    });
+    if (!best) return { cv, none: true };
+    used.set(best.p, (used.get(best.p) || 0) + 1);
+    const close = !best.m.onlyP.length && !best.m.onlyC.length && !best.m.depth.length && best.dl < 0.05 && best.dw < 0.05 && !cv.other.length, same = close && !best.m.near.length;
+    return Object.assign(best, { cv, same, close: close && !same });
+  });
+}
+CH.wsMpr = async t => {
+  const o = (DB.orders || []).find(x => x.id === t.dataset.id); if (!o) return;
+  const fs = Array.from(t.files || []).filter(f => /\.mpr$/i.test(f.name));
+  if (!fs.length) { toast('Choose the .mpr files of the job (one file per part)', { err: 1 }); return; }
+  const files = await Promise.all(fs.map(f => f.text().then(x => wsParseMpr(x, f.name))));
+  files.sort((a, b) => a.prog.localeCompare(b.prog));
+  WS_CMP[o.id] = { files, rows: wsCompare(o, files) };
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+};
+A.wsClear = t => { delete WS_CMP[t.dataset.id]; const y = window.scrollY; render(); window.scrollTo(0, y); };
+/* ---------- drawing of one part, with every hole ---------- */
+const WS_COL = { 'Hinge plate': '#c2410c', 'Shelf pin': '#2563eb', 'Shelf pin (locking)': '#2563eb', 'Leg insert': '#7c3aed', 'Wall hanger': '#be185d', 'Cam housing': '#0f766e', 'Screw to the base panel': '#a16207', 'Screw to the top panel': '#a16207' };
+const wsCol = w => WS_COL[w] || (/dowel/i.test(w) ? '#4d7c0f' : '#334155');
+function wsSvg(p, cvHoles) {
+  const pad = 40, s = Math.min(620 / p.l, 300 / p.w), W = p.l * s + 2 * pad, H = p.w * s + 2 * pad, X = x => pad + x * s, Y = y => pad + y * s;
+  const dot = h => {
+    const c = wsCol(h.what || ''), tip = `<title>${esc((h.what ? h.what + ': ' : '') + (h.f === 'H' ? 'edge hole ' + h.bm + ', ' : '') + 'Ø' + h.d + ' x ' + h.t + ' deep, X ' + h.x + ', Y ' + h.y)}</title>`;
+    if (h.f === 'H') {
+      const len = Math.max(6, h.t * s), x0 = X(h.x), y0 = Y(h.y), dir = { XP: [1, 0], XM: [-1, 0], YP: [0, 1], YM: [0, -1] }[h.bm] || [1, 0];
+      return `<line x1="${x0}" y1="${y0}" x2="${x0 + dir[0] * len}" y2="${y0 + dir[1] * len}" stroke="${c}" stroke-width="3" stroke-linecap="round">${tip}</line>`;
+    }
+    return `<circle cx="${X(h.x)}" cy="${Y(h.y)}" r="${Math.max(1.8, h.d / 2 * s)}" fill="${c}">${tip}</circle>`;
+  };
+  const ring = h => h.f === 'H' ? `<circle cx="${X(h.x)}" cy="${Y(h.y)}" r="5" fill="none" stroke="#0ea5e9" stroke-width="1.4"><title>${esc('CV: edge hole ' + h.bm + ' Ø' + h.d + ' x ' + h.t + ', X ' + h.x + ', Y ' + h.y)}</title></circle>`
+    : `<circle cx="${X(h.x)}" cy="${Y(h.y)}" r="${Math.max(1.8, h.d / 2 * s) + 2.6}" fill="none" stroke="#0ea5e9" stroke-width="1.4"><title>${esc('CV: Ø' + h.d + ' x ' + h.t + ', X ' + h.x + ', Y ' + h.y)}</title></circle>`;
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${Math.round(W)}px;height:auto;display:block;background:var(--surface-2, #f6f5f1);border-radius:10px" role="img" aria-label="${esc(p.name + ' ' + p.l + ' x ' + p.w)}">
+    <rect x="${X(0)}" y="${Y(0)}" width="${p.l * s}" height="${p.w * s}" fill="#efe6d6" stroke="#6b5b45" stroke-width="1.2"/>
+    <text x="${X(p.l / 2)}" y="${pad - 12}" text-anchor="middle" font-size="12" fill="currentColor">${p.l}</text>
+    <text x="${pad - 12}" y="${Y(p.w / 2)}" text-anchor="middle" font-size="12" fill="currentColor" transform="rotate(-90 ${pad - 12} ${Y(p.w / 2)})">${p.w}</text>
+    <circle cx="${X(0)}" cy="${Y(0)}" r="3" fill="#111"/><text x="${X(0) + 5}" y="${Y(0) - 4}" font-size="10" fill="currentColor">0,0</text>
+    <text x="${X(p.l) - 2}" y="${Y(p.w) + 16}" text-anchor="end" font-size="10" fill="currentColor">X →   Y ↓</text>
+    ${(p.holes || []).map(dot).join('')}${(cvHoles || []).map(ring).join('')}</svg>`;
+}
+function wsHoleTable(p) {
+  if (!p.holes.length) return `<p class="muted" style="margin:6px 0">${p.todo ? 'Drilling for this part is not built yet.' : 'No drilling.'}</p>`;
+  const g = {}; p.holes.forEach(h => { const k = h.what + '|' + h.f + '|' + h.d + '|' + h.t + '|' + (h.f === 'H' ? h.bm : ''); (g[k] = g[k] || []).push(h); });
+  return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>What</th><th>Hole</th><th class="num">Qty</th><th>Positions (X, Y)</th></tr></thead><tbody>${Object.values(g).map(a => { const h = a[0]; return `<tr><td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${wsCol(h.what)};margin-right:6px"></span>${esc(h.what)}</td><td class="tnum">Ø${h.d} x ${h.t} deep${h.f === 'H' ? ', in the edge (' + h.bm + ')' : ', face'}</td><td class="num tnum">${a.length}</td><td class="tnum" style="font-size:12.5px">${a.map(x => x.x + ', ' + x.y).join(' · ')}</td></tr>`; }).join('')}</tbody></table></div>`;
+}
+/* ---------- the pages ---------- */
+function aWorkshop() {
+  const all = (DB.orders || []).slice().sort((a, b) => String(b.submitted || '').localeCompare(String(a.submitted || '')));
+  const row = o => { const c = ordCustomer(o), n = (o.units || []).filter(wsOk).length; return `<tr class="click" data-act="go" data-to="a-wsorder:${o.id}"><td class="mono strong">${esc(o.number)}</td><td><div class="strong">${esc(c.company)}</div><div class="muted" style="font-size:12.5px">${esc(o.reference || '')}</div></td><td class="tnum">${esc(fmtDT(o.submitted))}</td><td class="num strong">${(o.units || []).length}</td><td class="num">${n}</td><td>${pill(o.status)}</td></tr>`; };
+  return `<div class="page-head"><div><h1>Workshop</h1><p>Every order, as soon as it is placed: each cabinet's parts and their drilling, and a check against Cabinet Vision</p></div></div>
+  <section class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Order</th><th>Customer</th><th>Placed</th><th class="num">Cabinets</th><th class="num">Drilling ready</th><th>Status</th></tr></thead><tbody>${all.map(row).join('') || `<tr><td colspan="6"><div class="empty"><div class="ico">${ic('grid', 22)}</div><h4>No orders yet</h4><p>Orders appear here as soon as one is placed from New Orders.</p></div></td></tr>`}</tbody></table></div></section>
+  <p class="muted" style="font-size:13px;margin-top:12px">Drilling is built for every box cabinet (kitchen and bedroom) from the rules read in the CV jobs, and checked against CV on ${Object.values(WS_CHECKED).join(', ')}. L shape, diagonal, angled and curved cabinets come later; anything not built yet is marked on its part.</p>`;
+}
+function wsCmpCard(o) {
+  const C = WS_CMP[o.id];
+  const pick = `<label class="btn btn-primary btn-sm" style="cursor:pointer">${ic('upload', 15)} Choose CV .mpr files<input type="file" accept=".mpr" multiple data-chg="wsMpr" data-id="${o.id}" style="display:none"></label>`;
+  if (!C) return `<section class="card"><div class="card-head"><h3>Check against Cabinet Vision</h3><span class="spacer"></span>${pick}</div><p class="muted" style="padding:0 16px 16px;margin:0">Make the same job in Cabinet Vision, then choose its .mpr files here (all of them at once: one file per part). Each file is matched to its part below and marked Identical or Different, hole by hole. Nothing is changed or saved.</p></section>`;
+  const ok = C.rows.filter(r => r.same).length;
+  const why = r => {
+    if (r.none) return 'No part in this order has this size (' + r.cv.l + ' x ' + r.cv.w + ')';
+    const a = [];
+    if (r.dl >= 0.05 || r.dw >= 0.05) a.push('Size: CV ' + r.L + ' x ' + r.W + ', portal ' + r.p.l + ' x ' + r.p.w + (Math.abs(r.dw - 1.2) < 0.05 || Math.abs(r.dl - 1.2) < 0.05 ? ' (1.2 mm: probably the edging, 0.8mm in CV and 2mm on the order)' : ''));
+    if (r.m.onlyC.length) a.push(r.m.onlyC.length + ' hole' + (r.m.onlyC.length === 1 ? '' : 's') + ' only in CV: ' + r.m.onlyC.map(h => 'Ø' + h.d + 'x' + h.t + (h.f === 'H' ? ' edge ' + h.bm : '') + ' at ' + h.x + ', ' + h.y).join(' · ') + (r.p.gable && r.m.onlyC.every(h => h.f === 'V' && h.d === 5 && Math.abs(h.t - 12) < 0.3 && (Math.abs(h.y - 37) < 0.4 || Math.abs(h.y - (r.p.w - 37)) < 0.4)) ? '. These are hinge plates: the portal drills only the gable on the hinge side chosen on the order (user rule), so this is expected when CV drilled both gables' : ''));
+    if (r.m.onlyP.length) a.push(r.m.onlyP.length + ' hole' + (r.m.onlyP.length === 1 ? '' : 's') + ' only in the portal: ' + r.m.onlyP.map(h => h.what + ' Ø' + h.d + 'x' + h.t + ' at ' + h.x + ', ' + h.y).join(' · '));
+    if (r.m.near.length) a.push(r.m.near.length + ' hole' + (r.m.near.length === 1 ? '' : 's') + ' within 1 mm: ' + r.m.near.map(x => x.a.what + ' portal ' + x.a.x + ', ' + x.a.y + ' / CV ' + x.b.x + ', ' + x.b.y).join(' · '));
+    if (r.m.depth.length) a.push('Depth: ' + r.m.depth.map(x => x.a.what + ' at ' + x.a.x + ', ' + x.a.y + ' CV ' + x.b.t + ' / portal ' + x.a.t).join(' · '));
+    if (r.cv.other.length) a.push('CV also has: ' + r.cv.other.join(', ') + ' (not compared)');
+    return a.join('<br>') || 'Identical';
+  };
+  const chip = r => r.same ? `<span class="tag" style="background:#e3f3ea;color:#17603a">Identical</span>` : r.close ? `<span class="tag" style="background:#fff3d6;color:#8a5a00">Same within 1 mm</span>` : `<span class="tag" style="background:#fbe9e4;color:#9a2c14">Different</span>`;
+  return `<section class="card"><div class="card-head"><h3>Check against Cabinet Vision</h3><span class="tag">${ok} of ${C.rows.length} identical</span><span class="spacer"></span>${pick}<button class="btn btn-ghost btn-sm" data-act="wsClear" data-id="${o.id}">Clear</button></div>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>CV program</th><th>CV size</th><th class="num">Holes</th><th>Portal part</th><th>Result</th><th>What differs</th></tr></thead><tbody>${C.rows.map(r => `<tr><td class="mono">${esc(r.cv.prog)}</td><td class="tnum">${r.cv.l} x ${r.cv.w} x ${r.cv.t}</td><td class="num tnum">${r.cv.holes.length}</td><td>${r.none ? '-' : esc(r.u.n + ' ' + r.u.code + ' · ' + r.p.name) + (r.fx || r.fy || r.tr ? `<div class="muted" style="font-size:12px">CV drew it ${[r.tr ? 'turned' : '', r.fx ? 'end for end' : '', r.fy ? 'face down / front to back' : ''].filter(Boolean).join(', ')}</div>` : '')}</td><td>${r.none ? `<span class="tag">No match</span>` : chip(r)}</td><td style="font-size:12.5px">${r.same ? '' : why(r)}</td></tr>`).join('')}</tbody></table></div>
+  <p class="muted" style="font-size:12.5px;padding:0 16px 14px;margin:0">Holes are compared to 0.35 mm. In the drawings below, CV's holes show as blue rings round the portal's holes: a ring with nothing inside is a hole only CV drills.</p></section>`;
+}
+function aWsOrder(id) {
+  const o = (DB.orders || []).find(x => x.id === id);
+  if (!o) return `<div class="empty"><h4>Order not found</h4><button class="btn btn-secondary btn-sm" data-act="go" data-to="a-workshop">Back to Workshop</button></div>`;
+  const C = WS_CMP[o.id], cvFor = (u, p) => C ? C.rows.filter(r => !r.none && r.u === u && r.p.id === p.id) : [];
+  const cab = u => {
+    const ps = wsParts(u), r = (() => { try { return poUnit(u); } catch (e) { return null; } })(), f = (r && r.f) || {};
+    const hw = [['Legs', f.legs], ['Plinth clips', f.clips], ['Hinges', f.hinges], ['Cams and bolts', f.mp], ['Dowels', f.wd], ['Shelf pins', f.pegs], ['Wall hangers', f.hangers]].filter(x => x[1] > 0).map(x => x[0] + ' ' + x[1]).join(' · ');
+    const head = `<div class="card-head"><h3>${esc(u.n + ' · ' + u.code)}</h3><span class="muted" style="font-size:13px">${esc(u.name || '')} · ${u.w} x ${u.h || BASE_H} x ${u.d}${u.v ? ', void ' + u.v : ''} · ${esc(u.opt || '')} · ${esc(u.edgeType || '2mm')} edging</span><span class="spacer"></span>${ps ? `<span class="tag">${ps.length} parts</span>` : ''}</div>`;
+    if (!ps) return `<section class="card">${head}<p class="muted" style="padding:0 16px 16px;margin:0">Drilling for this cabinet is not built yet (L shape, diagonal, angled, curved and internal chest cabinets come later).</p></section>`;
+    const checked = WS_CHECKED[u.spec.k];
+    return `<section class="card">${head}<div style="padding:0 16px 6px" class="muted"><span style="font-size:13px">${esc(hw)}${checked ? ' · rules checked against CV on ' + esc(checked) : ''}</span></div>
+      <div style="padding:0 16px 14px" class="stack">${ps.map(p => { const cr = cvFor(u, p), best = cr[0]; return `<details style="border:1px solid var(--line);border-radius:10px;padding:8px 12px"><summary style="cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>${esc(p.name)}</b><span class="tnum">${p.l} x ${p.w} x ${p.t}</span><span class="muted">x ${p.q}</span><span class="tag">${p.holes.length} holes</span>${cr.length ? (cr.every(x => x.same || x.close) ? `<span class="tag" style="background:#e3f3ea;color:#17603a">CV ${cr.every(x => x.same) ? 'identical' : 'same within 1 mm'} (${cr.map(x => esc(x.cv.prog)).join(', ')})</span>` : `<span class="tag" style="background:#fbe9e4;color:#9a2c14">CV different (${cr.map(x => esc(x.cv.prog)).join(', ')})</span>`) : ''}</summary>
+        ${p.note ? `<div style="font-size:12.5px;margin:8px 0;color:#9a5b00">${esc(p.note)}</div>` : ''}<div class="muted" style="font-size:12.5px;margin:8px 0">${esc(p.axes)}${p.edge ? ' · Edging: ' + esc(p.edge) : ''}</div>${wsSvg(p, best ? best.ch : null)}${wsHoleTable(p)}</details>`; }).join('')}</div></section>`;
+  };
+  return `<button class="btn btn-ghost btn-sm" data-act="go" data-to="a-workshop" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Workshop</button>
+  <div class="page-head"><div><h1>Workshop · ${esc(o.number)}</h1><p>${esc(ordCustomer(o).company)}${o.reference ? ' · ' + esc(o.reference) : ''} · ${(o.units || []).length} cabinet${(o.units || []).length === 1 ? '' : 's'} · click a part to see its drilling</p></div><div class="actions"><button class="btn btn-secondary btn-sm" data-act="go" data-to="a-order:${o.id}">Open the order</button></div></div>
+  <div class="stack" style="gap:20px">${wsCmpCard(o)}${(o.units || []).map(cab).join('')}</div>`;
+}
 function adminView(r, p) {
   const u = admin(); if (!u) { UI.session.adminId = null; return adminLoginView(); }
-  const V = { 'a-dash': aDash, 'a-orders': cOrders, 'a-basket': cBasket, 'a-orderlist': aOrderList, 'a-order': aOrder, 'a-quotes': aQuotes, 'a-quote': aQuote, 'a-customers': aCustomers, 'a-discounts': aDiscounts, 'a-files': aFiles, 'a-pricing': aPricing, 'a-roles': aRoles, 'a-settings': aSettings };
+  const V = { 'a-dash': aDash, 'a-orders': cOrders, 'a-basket': cBasket, 'a-orderlist': aOrderList, 'a-order': aOrder, 'a-quotes': aQuotes, 'a-quote': aQuote, 'a-workshop': aWorkshop, 'a-wsorder': aWsOrder, 'a-customers': aCustomers, 'a-discounts': aDiscounts, 'a-files': aFiles, 'a-pricing': aPricing, 'a-roles': aRoles, 'a-settings': aSettings };
   if (CLOUD.on) V['a-users'] = aStaffCloud;                                       // shared database: real staff logins
   const so = salesOnly(); if (so && !SALES_ROUTES.includes(r)) { r = 'a-orders'; UI.route = r; }
   const content = V[r] ? V[r](p) : ENT[r.slice(2)] ? entPage(r.slice(2)) : aDash();
-  const act = r === 'a-quote' ? 'a-quotes' : r === 'a-order' ? 'a-orderlist' : r === 'a-basket' ? 'a-orders' : r;
+  const act = r === 'a-quote' ? 'a-quotes' : r === 'a-wsorder' ? 'a-workshop' : r === 'a-order' ? 'a-orderlist' : r === 'a-basket' ? 'a-orders' : r;
   const pend = DB.quotes.filter(q => q.status === 'Submitted').length;
   const n = (id, icon, label, extra = '') => `<button class="nav ${act === id ? 'on' : ''}" data-act="go" data-to="${id}">${ic(icon, 18)}<span>${label}</span>${extra}</button>`;
   return `<div class="app admin${UI.nav ? ' nav-open' : ''}${so && SALES_RO.includes(r) ? ' sales-ro' : ''}">
@@ -16340,6 +16610,7 @@ function adminView(r, p) {
       <a data-act="go" data-to="a-dash" style="text-decoration:none">${logo(true)}</a>
       ${n('a-dash', 'chart', 'Dashboard')}
       <div class="grp">Sales</div>${n('a-orders', 'cube', 'New Orders').replace('data-act="go"', 'data-act="orders"')}${n('a-orderlist', 'file', 'Orders', (DB.orders || []).some(o => o.status === 'Submitted') ? `<span class="badge">${DB.orders.filter(o => o.status === 'Submitted').length}</span>` : '')}${n('a-quotes', 'file', 'Quotes', pend ? `<span class="badge">${pend}</span>` : '')}${so ? '' : n('a-customers', 'users', 'Customers')}${so ? '' : n('a-discounts', 'percent', 'Discounts') + n('a-files', 'clip', 'Designs / Attachments')}
+      ${so ? '' : `<div class="grp">Workshop</div>${n('a-workshop', 'grid', 'Workshop')}`}
       ${so ? '' : `<div class="grp">Catalogue</div>${n('a-items', 'box', 'Items')}${n('a-categories', 'grid', 'Categories')}${n('a-rooms', 'room', 'Rooms')}${n('a-cabColours', 'palette', 'Cabinet Colours')}${n('a-doorStyles', 'door', 'Door Styles')}${n('a-doorColours', 'palette', 'Door Colours')}${n('a-edgingColours', 'palette', 'Edging Colours')}${n('a-drawerTypes', 'layers', 'Drawer Types')}${n('a-worktopColours', 'worktop', 'Worktop Colours')}${n('a-legTypes', 'layers', 'Legs & Plinths')}${n('a-pricing', 'pound', 'Pricing')}
       <div class="grp">System</div>${n('a-users', 'user', 'Users')}${n('a-roles', 'shield', 'Roles & Permissions')}${n('a-settings', 'settings', 'Settings')}`}
       <button class="nav" data-act="alogout">${ic('logout', 18)}<span>Logout</span></button>
