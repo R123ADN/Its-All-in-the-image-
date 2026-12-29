@@ -1373,14 +1373,11 @@ body.rp-open .demo-bar{display:none!important}
     const X = (x) => x0 + x * s, Y = (y) => y0 + h - y * s;
     o.push(`<text x="${(x0 + w / 2).toFixed(1)}" y="${Math.min(292, y0 - 10).toFixed(1)}" ${F} font-size="31" text-anchor="middle" fill="#000">${esc(trim(part.L))}</text>`);
     o.push(`<text x="0" y="0" ${F} font-size="31" text-anchor="middle" fill="#000" transform="translate(78 ${cy}) rotate(-90)">${esc(trim(part.W))}</text>`);
-    if (part.notch) {
-      // L-shaped panel: outline without the notch, as in the CV drawing
-      const n = part.notch;
-      const pts = n.x === 0
-        ? [[n.w, 0], [part.L, 0], [part.L, part.W], [0, part.W], [0, n.h], [n.w, n.h]]
-        : [[0, 0], [n.x, 0], [n.x, n.h], [part.L, n.h], [part.L, part.W], [0, part.W]];
+    if (part.notch || (part.cuts && part.cuts.length)) {
+      // shaped panel (L shape, Gola J / C cut-outs): the outline the nest cuts, as in the CV drawing (portal, 29 Dec 2026: any corner and edge cut-outs, from EasyCabNest.outline)
+      const pts = root.EasyCabNest.outline(part);
       o.push(`<polygon points="${pts.map(([a, b]) => X(a).toFixed(1) + ',' + Y(b).toFixed(1)).join(' ')}" fill="none" stroke="#000" stroke-width="1.2"/>`);
-      o.push(`<rect x="${X(n.x).toFixed(1)}" y="${Y(n.y + n.h).toFixed(1)}" width="${(n.w * s).toFixed(1)}" height="${(n.h * s).toFixed(1)}" fill="none" stroke="#777" stroke-width="0.8"/>`);
+      [part.notch].concat(part.cuts || []).filter(Boolean).forEach(n => o.push(`<rect x="${X(n.x).toFixed(1)}" y="${Y(n.y + n.h).toFixed(1)}" width="${(n.w * s).toFixed(1)}" height="${(n.h * s).toFixed(1)}" fill="none" stroke="#777" stroke-width="0.8"/>`));
     } else {
       o.push(`<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="none" stroke="#000" stroke-width="1.2"/>`);
     }
@@ -1629,9 +1626,9 @@ body.rp-open .demo-bar{display:none!important}
   function outline(part) {
     const { L, W } = part;
     const n = part.notch;
-    if (!n) return [[0, 0], [L, 0], [L, W], [0, W]];
+    const pts = n ? [] : [[0, 0], [L, 0], [L, W], [0, W]];
+    if (n) {
     // square L-shape: one corner rectangle removed
-    const pts = [];
     const corners = [[0, 0], [L, 0], [L, W], [0, W]];
     for (const [cx, cy] of corners) {
       const inX = cx >= n.x - 1e-6 && cx <= n.x + n.w + 1e-6, inY = cy >= n.y - 1e-6 && cy <= n.y + n.h + 1e-6;
@@ -1643,6 +1640,18 @@ body.rp-open .demo-bar{display:none!important}
       const b = [nx, ny];
       const c = (prev[1] === cy) ? [cx, ny] : [nx, cy];
       pts.push(a, b, c);
+    }
+    }
+    // cut-outs in the middle of a long edge (portal, 29 Dec 2026: the Gola C profile, 73 x 27 in the front edge of a gable): {x, y: 0 or W - h, w, h}
+    for (const c of part.cuts || []) {
+      const top = c.y <= 1e-6, ey = top ? 0 : W, iy = top ? c.h : W - c.h, a = c.x, b = c.x + c.w;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i], q = pts[(i + 1) % pts.length];
+        if (Math.abs(p[1] - ey) > 1e-6 || Math.abs(q[1] - ey) > 1e-6) continue;
+        if (a < Math.min(p[0], q[0]) - 1e-6 || b > Math.max(p[0], q[0]) + 1e-6) continue;
+        pts.splice(i + 1, 0, ...(q[0] > p[0] ? [[a, ey], [a, iy], [b, iy], [b, ey]] : [[b, ey], [b, iy], [a, iy], [a, ey]]));
+        break;
+      }
     }
     return pts;
   }
@@ -9886,6 +9895,7 @@ const baseCode = w => (BASE.gola && !BASE.open ? 'GBCHL' : 'BHL') + w + (BASE.op
 const GOLA_WALL_SB = 22;                              // Gola wall unit: the base panel is set back 22 from the front
 const GOLA_C = { d: 27, h: 73 };                      // Gola C profile notch between two drawers of a drawer pack, mm
 const golaRows = (hs, yb, yt) => { const g = hs.length > 1 ? (yt - yb - hs.reduce((a, b) => a + b, 0)) / (hs.length - 1) : 0; let top = yt; return hs.map(h => { const r = { ytop: top, ybot: top - h }; top -= h + g; return r; }); };   // Gola drawer pack: fronts at their real heights, the left-over height shared between the gaps
+const GOLA_DOOR_DED = 35;                            // Gola base door = cabinet height - 35 (685 on a 720), user 29 Dec 2026
 const GOLA_CUT = { d: 27, h: 57 };                  // Gola (J profile) notch in the front top corner of each side panel of a normal base, mm
 const BASE_H = 720;                                   // base units are always 720 high
 const bh = s => s && s.mtm && +s.h > 0 ? +s.h : BASE_H;                 // a base's height: 720, or the customer's own on an MTM cabinet (user, 16 Dec 2026)
@@ -10225,7 +10235,7 @@ function baseArt(w, d, h, hinge, vd, opts) {
     [[T, T + f.w, 'l'], [w - T - f.w, w - T, 'r']].filter(x => !f.sides || f.sides.includes(x[2])).forEach(([xa, xb]) => q([P(xa, y0 + T, d), P(xb, y0 + T, d), P(xb, y0 + f.h, d), P(xa, y0 + f.h, d)], baseShade(col, 0.16), 1.2));
   }
   const door = (hx, sgn, dw, ang, ylo, yhi) => {
-    const c = ART_SKIN ? 1 : Math.cos(ang || TH), s = ART_SKIN ? 0 : Math.sin(ang || TH), cl = o.blank && o.blank.inside ? 2.5 : 3, yb = ylo != null ? ylo : (o.doorFrom != null ? o.doorFrom : y0) + cl, yt = yhi != null ? yhi : y1 - cl - (o.gola ? GOLA_CUT.h : 0) - (o.drawers && o.drawers.h && !o.drawers.bottom ? o.drawers.h + 4 : 0);   // a Gola door stops below the notch; a drawerline unit keeps its drawer above the door
+    const c = ART_SKIN ? 1 : Math.cos(ang || TH), s = ART_SKIN ? 0 : Math.sin(ang || TH), cl = o.blank && o.blank.inside ? 2.5 : 3, yb = ylo != null ? ylo : (o.doorFrom != null ? o.doorFrom : y0) + cl, yt = yhi != null ? yhi : y1 - cl - (o.gola ? GOLA_DOOR_DED - 2.5 - cl : 0) - (o.drawers && o.drawers.h && !o.drawers.bottom ? o.drawers.h + 4 : 0);   // a Gola door stops below the notch; a drawerline unit keeps its drawer above the door
     const at = (t, y) => P(hx + sgn * dw * c * t, y, d + dw * s * t);
     const m = Math.min(0.2, 55 / dw);
     if (ART_SKIN && !o.glass) { skinPaint(q, ln, (x, y) => at(x / dw, yb + y), dw, yt - yb, ART_SKIN, !o.gola && !o.golaWall); return; }   // More Details "with your doors": closed, in the door style and colour
@@ -11987,7 +11997,7 @@ const LSH = { rh: 900, lh: 900, d: 570, v: 50, hinge: '155', hand: 'right', gola
    720 cabinet has a 715 door. Bifold hinges join the two doors so they fold together;
    155 hinges hang each door on its own wing. */
 const L_DOOR_DEDUCT = 24;                                       // L shape door = wing width - cabinet depth - 24 (user, 24 Nov 2026)
-const lshDoors = () => ({ rh: LSH.rh - LSH.d - L_DOOR_DEDUCT, lh: LSH.lh - LSH.d - L_DOOR_DEDUCT, h: BASE_H - 5 - (LSH.gola ? GOLA_CUT.h : 0) });   // a Gola door stops below the J profile cut-out
+const lshDoors = () => ({ rh: LSH.rh - LSH.d - L_DOOR_DEDUCT, lh: LSH.lh - LSH.d - L_DOOR_DEDUCT, h: LSH.gola ? BASE_H - GOLA_DOOR_DED : BASE_H - 5 });   // a Gola door is H - 35 (685), user 29 Dec 2026
 const GOLA_L_D = 60;                                  // on an L shape the top is set back 60 from the front (a normal base is 27)
 const lshGolaText = () => 'J profile cut-out ' + GOLA_CUT.d + ' x ' + GOLA_CUT.h + ' mm at the top front, with the top set back ' + GOLA_L_D + ' mm from the front of both wings';
 const lshHingeText = () => LSH.hinge === 'bifold' ? '2 x 155 hinges (door to carcass) + 2 x bifold hinges (between the doors), ' + LSH.hand + ' hand (hinged on the ' + LSH.hand + ', opens the other way)' : '4 x 155 hinges';
@@ -12041,13 +12051,13 @@ function lshArt(o) {
   if (o.doors) {                                                                                                     // one door on each wing, each on two 155 degree hinges
     const dA = d + 22 + 2, dB = rh - 2, lA = d + 22 + 2, lB = lh - 2;                                                // each door starts 22 (the other door's thickness) + 2 clear of the corner and stops 2 short of its gable end, so the width is wing - depth - 24
     const dz = d + 22;                                                                                               // the doors stand 22 proud of the carcass fronts, so they meet at the corner with only the 2mm clearance
-    q([P(dA, y0 + 2.5, dz), P(dB, y0 + 2.5, dz), P(dB, y1 - 2.5 - gh, dz), P(dA, y1 - 2.5 - gh, dz)], baseShade(ART_SKIN ? ART_SKIN.hex : col, 0.24), 1.3);   // 715 high (less the Gola cut-out)
+    q([P(dA, y0 + 2.5, dz), P(dB, y0 + 2.5, dz), P(dB, y1 - (G ? GOLA_DOOR_DED - 2.5 : 2.5), dz), P(dA, y1 - (G ? GOLA_DOOR_DED - 2.5 : 2.5), dz)], baseShade(ART_SKIN ? ART_SKIN.hex : col, 0.24), 1.3);   // 715 high (Gola: 685)
     q([P(dA + 55, y0 + 78, dz), P(dB - 55, y0 + 78, dz), P(dB - 55, y1 - 78 - gh, dz), P(dA + 55, y1 - 78 - gh, dz)], baseShade(ART_SKIN ? ART_SKIN.hex : col, 0.08), 1);
     // Handles: with 155 hinges each door hangs on its own outer gable, so both handles sit by the corner (the middle).
     // With bifold hinges the two doors fold as one: the hand is the side the hinges are on, and the handle is on the free door at the far end.
     const bif = S.hinge === 'bifold', hxR = bif ? (S.hand === 'left' ? rh - 90 : null) : d + 90, hzL = bif ? (S.hand === 'right' ? lh - 90 : null) : d + 90;
     if (!G && hxR !== null) ln(P(hxR, (y0 + y1) / 2 - 90, dz), P(hxR, (y0 + y1) / 2 + 90, dz), '#3a3631', 4);          // Gola is handleless
-    q([P(dz, y0 + 2.5, lA), P(dz, y0 + 2.5, lB), P(dz, y1 - 2.5 - gh, lB), P(dz, y1 - 2.5 - gh, lA)], baseShade(ART_SKIN ? ART_SKIN.hex : col, 0.24), 1.3);
+    q([P(dz, y0 + 2.5, lA), P(dz, y0 + 2.5, lB), P(dz, y1 - (G ? GOLA_DOOR_DED - 2.5 : 2.5), lB), P(dz, y1 - (G ? GOLA_DOOR_DED - 2.5 : 2.5), lA)], baseShade(ART_SKIN ? ART_SKIN.hex : col, 0.24), 1.3);
     q([P(dz, y0 + 78, lA + 55), P(dz, y0 + 78, lB - 55), P(dz, y1 - 78 - gh, lB - 55), P(dz, y1 - 78 - gh, lA + 55)], baseShade(ART_SKIN ? ART_SKIN.hex : col, 0.08), 1);
     if (!G && hzL !== null) ln(P(dz, (y0 + y1) / 2 - 90, hzL), P(dz, (y0 + y1) / 2 + 90, hzL), '#3a3631', 4);
   } else {                                                                                                           // open fronts: just the floor edge of each wing
@@ -14076,6 +14086,11 @@ function poUnit(u) {                                            /* the lighting 
       else if (mode !== 'three') x.name += ' (' + (mode === 'one' ? 'one-position holes' : '5 adjustment holes, 32 apart') + ')';
     });
   }
+  /* UNIVERSAL (user, 29 Dec 2026): a Gola base is handleless, so its door is always H - 35 high (685 on a 720 cabinet, as CV GBHL400), 2.5 above the bottom, its top 32.5 below the gable top */
+  if (r && sp && sp.s && sp.s.gola === true && !/^(wall|wallg)$/.test(sp.k) && r.faces) {
+    const H = u.h || BASE_H;
+    r.faces.forEach(f => { if ((f.kind || 'Door') === 'Door' && f.l >= H - 5 - GOLA_CUT.h - 1 && f.l <= H - 5 + 0.5) f.l = H - GOLA_DOOR_DED; });
+  }
   return r;
 }
 function poUnit0(u) {
@@ -15827,7 +15842,7 @@ const golaDpId = () => UI.golaN === 2 ? 'gd2' : 'gd3';
 A.golaN = t => { const was = golaDpId(), el = $('#dp-' + was); UI.golaN = +t.dataset.v === 2 ? 2 : 3; const now = golaDpId();
   if (now !== was && DPK[was] && DPK[now]) { ['w', 'd', 'v', 'sys', 'run'].forEach(k => { if (DPK[was][k] != null) DPK[now][k] = DPK[was][k]; }); if (!dpWidths(dpType(now)).includes(DPK[now].w)) DPK[now].w = dpWidths(dpType(now))[0]; }
   if (el) el.outerHTML = dpCard(now); else { const y = window.scrollY; render(); window.scrollTo(0, y); } };
-const golaDpPick = (t, sel) => t.gola ? `<div class="muted">Drawers:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${[[3, '3 drawers (160 + 160 + 325)'], [2, '2 drawers (325 + 325)']].map(([n, tx]) => { const on = (t.id === 'gd2') === (n === 2); return `<button class="btn btn-secondary btn-sm" style="width:100%;min-width:0;padding:0 6px;font-size:12px;white-space:nowrap;${sel(on)}" data-act="golaN" data-v="${n}">${on ? '&#9745;' : '&#9744;'} ${tx}</button>`; }).join('')}</div>` : '';
+const golaDpPick = (t, sel) => t.gola ? `<div class="muted">Drawers:</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${[[3, '3 drawers', '160 + 160 + 325'], [2, '2 drawers', '325 + 325']].map(([n, tx, sz]) => { const on = (t.id === 'gd2') === (n === 2); return `<button class="btn btn-secondary btn-sm" style="width:100%;min-width:0;height:auto;min-height:40px;padding:4px 6px;font-size:12px;line-height:1.25;flex-direction:column;gap:1px;${sel(on)}" data-act="golaN" data-v="${n}"><span>${on ? '&#9745;' : '&#9744;'} ${tx}</span><span style="font-size:11px;opacity:.7">${sz}</span></button>`; }).join('')}</div>` : '';
 function dpCard(id) {
   const t = dpType(id), s = DPK[id], w = s.w; dpSync(t, s);
   const chip = (k, v) => `<span style="flex:1;text-align:center;padding:10px 4px;border-radius:6px;background:var(--surface-2,#2a2f2d);font-weight:700">${k} ${v}</span>`;
@@ -16980,7 +16995,7 @@ function wsParts(u) {
   let hingeX = [];
   if (doors.length && (r.f.hinges || 0) > 0 && !s.undrHinge && !WS_NOGABLEHINGE.includes(k)) {
     const hs = [...new Set(doors.map(d => d.l))].sort((a, b) => b - a);
-    if (hs.length === 1 && golaJ) hingeX = hingeRule(H - 43).map(c => c + 36.5);       /* Gola base: CV hinges at 136.5 / 613.5 on a 720 gable (its door is 677, the portal's is still 715: asked the user) */
+    if (hs.length === 1 && golaJ) hingeX = hingeRule(H - 43).map(c => c + 36.5);       /* Gola base: CV hinges at 136.5 / 613.5 on a 720 gable, 104 from each end of the 685 door (top 32.5 below the gable top) */
     else if (hs.length === 1) { const off = k === 'dl' && fronts.length ? 2.5 + fronts[0].l + 5 : 2.5; hingeX = hingeRule(hs[0]).map(c => c + off); }
     else if (hs.length === 2 && Math.abs(hs[0] + hs[1] + 5 - (H - 5)) < 1) hingeX = hingeRule(hs[0]).map(c => c + 2.5).concat(hingeRule(hs[1]).map(c => c + 2.5 + hs[0] + 5));
     else if (k === 'ohl') { const p = ohlPOf(Object.assign({}, s, { h: H })); if (!p.open) hingeX = hingeX.concat(hingeRule(p.top).map(c => c + 2.5)); if (!p.dr) hingeX = hingeX.concat(hingeRule(p.bot).map(c => c + H - 2.5 - p.bot)); }   /* oven housing: the top door 2.5 below the top, the bottom door 2.5 above the bottom (CV OHT570TX570B: doors 825 / 715) */
@@ -17015,6 +17030,8 @@ function wsParts(u) {
     if (r.parts.some(x => /^Internal chest top/.test(x.name)) || !fronts.length) todo.push('Java runner holes for an internal chest');
     else { const fl = fronts.map(f => f.l), d0 = doors.length && k !== 'dl' ? doors[0].l + 5 : 0, gap = fl.length > 1 ? (H - 5 - d0 - fl.reduce((a, b) => a + b, 0)) / (fl.length - 1) : 0; let y = 2.5 + d0; fl.forEach(h => { y += h; javaX.push(y - 56.5); y += gap; }); }
   }
+  /* the Gola C cut-out on a Gola drawer pack: 73 high x 27 in, from 54.5 above to 18.5 below the top edge of the bottom (325) front, as CV GBD3D900A (job 20481 nest: 338 to 411 on the 720 gable) */
+  const cTop = /^dp:g/.test(k) && fronts.length > 1 ? poR(H - 2.5 - fronts[fronts.length - 1].l - 54.5) : null;
   const inner = r.parts.filter(x => x !== fixd && /^(Fixed shelf|Central shelf|Divider|Internal chest top|Pull-out shelf)/.test(x.name)).map(x => base(x.name).toLowerCase());
   if (inner.length) todo.push('the gable joints for the ' + [...new Set(inner)].join(', '));
   const gable = rh => {
@@ -17039,7 +17056,9 @@ function wsParts(u) {
     const gs = golaSide(rh), GW = gs ? D - 20 : D;
     if (gs) hs.forEach(h => { h.y = poR(h.y - 20); });
     if (rh) hs.forEach(h => { h.y = poR(GW - h.y); });
-    return { id: rh ? 'rh' : 'lh', name: (rh ? 'RH gable' : 'LH gable') + (gs ? ' (Gola side, 20 shallower)' : ''), l: gab.l, w: GW, q: 1, holes: hs, gable: true, axes: 'X from the top end, Y from the front edge' + (rh ? ' (mirrored: Y from the back, as CV draws the RH end)' : ''), edge: e + 'mm on the front edge, 0.8mm on the others', note: todo.length ? 'Not built yet: ' + todo.join(', ') + '.' : '' };
+    const jn = golaJ ? { x: 0, y: rh ? poR(GW - GOLA_CUT.d) : 0, w: GOLA_CUT.h, h: GOLA_CUT.d } : undefined;   /* the Gola J cut-out, 57 down from the top x 27 in from the front, cut on the nest (the RH end mirrored) */
+    const cc = cTop != null ? [{ x: cTop, y: rh ? poR(GW - GOLA_C.d) : 0, w: GOLA_C.h, h: GOLA_C.d }] : undefined;
+    return { id: rh ? 'rh' : 'lh', name: (rh ? 'RH gable' : 'LH gable') + (gs ? ' (Gola side, 20 shallower)' : '') + (jn ? ' (Gola J cut-out ' + GOLA_CUT.d + ' x ' + GOLA_CUT.h + (cc ? ', C cut-out ' + GOLA_C.d + ' x ' + GOLA_C.h : '') + ')' : ''), l: gab.l, w: GW, q: 1, holes: hs, gable: true, notch: jn, cuts: cc, axes: 'X from the top end, Y from the front edge' + (rh ? ' (mirrored: Y from the back, as CV draws the RH end)' : ''), edge: e + 'mm on the front edge, 0.8mm on the others', note: todo.length ? 'Not built yet: ' + todo.join(', ') + '.' : '' };
   };
   const out = [gable(false), gable(true)];
   const panel = (pt, id, name, legs) => {
@@ -17132,7 +17151,7 @@ function wsPartsL(u, r) {
     if (hingeOn(rh)) hingeX.forEach(c => [-16, 16].forEach(o => hs.push(V('Hinge plate', c + o, 37, 5, 12))));
     if (hang) [74, 106, 138, 170].forEach(x => hs.push(V('Wall hanger', x, D - 11, 10, 14)));
     if (rh) hs.forEach(h => { h.y = poR(D - h.y); });
-    return { id: rh ? 'rh' : 'lh', name: rh ? 'RH gable' : 'LH gable', l: gab.l, w: D, q: 1, holes: hs, gable: true, axes: 'X from the top end, Y from the front edge' + (rh ? ' (mirrored: Y from the back, as CV draws the RH end)' : ''), edge: e + 'mm on the front edge, 0.8mm on the others' };
+    return { id: rh ? 'rh' : 'lh', name: rh ? 'RH gable' : 'LH gable', l: gab.l, w: D, q: 1, holes: hs, gable: true, note: s.gola && !wall ? 'Not built yet: Gola on the L shape (the J cut-out and the set-back top).' : '', axes: 'X from the top end, Y from the front edge' + (rh ? ' (mirrored: Y from the back, as CV draws the RH end)' : ''), edge: e + 'mm on the front edge, 0.8mm on the others' };
   };
   const lpanel = (pt, id, name, legs) => {                                          /* the L panel from the front: gable 1 on the X = 0 edge, gable 2 on the Y = 0 edge, the notch in the front corner */
     const hs = [];
@@ -17229,6 +17248,8 @@ A.wsAll = () => { UI.wsOpen = !UI.wsOpen; const y = window.scrollY; render(); wi
 /* ---------- drawing of one part, with every hole ---------- */
 const WS_COL = { 'Hinge plate': '#c2410c', 'Shelf pin': '#2563eb', 'Shelf pin (locking)': '#2563eb', 'Leg insert': '#7c3aed', 'Wall hanger': '#be185d', 'Cam housing': '#0f766e', 'Screw to the base panel': '#a16207', 'Screw to the top panel': '#a16207' };
 const wsCol = w => WS_COL[w] || (/dowel/i.test(w) ? '#4d7c0f' : '#334155');
+/* a part's outline with its corner and edge cut-outs: the same outline the nest cuts */
+const wsOutline = p => EasyCabNest.outline({ L: p.l, W: p.w, notch: p.notch, cuts: p.cuts });
 function wsSvg(p, cvHoles) {
   const pad = 40, s = Math.min(620 / p.l, 300 / p.w), W = p.l * s + 2 * pad, H = p.w * s + 2 * pad, X = x => pad + x * s, Y = y => pad + y * s;
   const dot = h => {
@@ -17242,7 +17263,8 @@ function wsSvg(p, cvHoles) {
   const ring = h => h.f === 'H' ? `<circle cx="${X(h.x)}" cy="${Y(h.y)}" r="5" fill="none" stroke="#0ea5e9" stroke-width="1.4"><title>${esc('CV: edge hole ' + h.bm + ' Ø' + h.d + ' x ' + h.t + ', X ' + h.x + ', Y ' + h.y)}</title></circle>`
     : `<circle cx="${X(h.x)}" cy="${Y(h.y)}" r="${Math.max(1.8, h.d / 2 * s) + 2.6}" fill="none" stroke="#0ea5e9" stroke-width="1.4"><title>${esc('CV: Ø' + h.d + ' x ' + h.t + ', X ' + h.x + ', Y ' + h.y)}</title></circle>`;
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${Math.round(W)}px;height:auto;display:block;background:var(--surface-2, #f6f5f1);border-radius:10px" role="img" aria-label="${esc(p.name + ' ' + p.l + ' x ' + p.w)}">
-    <rect x="${X(0)}" y="${Y(0)}" width="${p.l * s}" height="${p.w * s}" fill="#efe6d6" stroke="#6b5b45" stroke-width="1.2"/>
+    ${p.notch || (p.cuts && p.cuts.length) ? `<polygon points="${wsOutline(p).map(([a, b]) => X(a) + ',' + Y(b)).join(' ')}" fill="#efe6d6" stroke="#6b5b45" stroke-width="1.2"/>${[p.notch].concat(p.cuts || []).filter(Boolean).map(n => `<text x="${X(n.x + n.w / 2)}" y="${n.y > 0 ? Y(n.y) - 4 : Y(n.y + n.h) + 11}" text-anchor="middle" font-size="9" fill="#b45309">${n.w} x ${n.h} cut${n.w > 60 ? ' at ' + poR(n.x) : ''}</text>`).join('')}`
+    : `<rect x="${X(0)}" y="${Y(0)}" width="${p.l * s}" height="${p.w * s}" fill="#efe6d6" stroke="#6b5b45" stroke-width="1.2"/>`}
     <text x="${X(p.l / 2)}" y="${pad - 12}" text-anchor="middle" font-size="12" fill="currentColor">${p.l}</text>
     <text x="${pad - 12}" y="${Y(p.w / 2)}" text-anchor="middle" font-size="12" fill="currentColor" transform="rotate(-90 ${pad - 12} ${Y(p.w / 2)})">${p.w}</text>
     <circle cx="${X(0)}" cy="${Y(0)}" r="3" fill="#111"/><text x="${X(0) + 5}" y="${Y(0) - 4}" font-size="10" fill="currentColor">0,0</text>
@@ -17285,7 +17307,7 @@ function wsMachine(o) {
       const marks = Object.assign({}, EasyCabLabels.LABEL_EDGES[role] || {}); if (thin) Object.keys(marks).forEach(k => { marks[k] = 'I'; });   /* a 0.8mm job: every edge 0.8 */
       for (let q = 0; q < (p.q || 1); q++) {
         const pid = String(++id).padStart(4, '0');
-        parts.push({ id: pid, name: nm, role, L: p.l, W: p.w, T: PO_T, notch: p.notch ? (flip ? { x: p.notch.x, y: poR(p.w - p.notch.y - p.notch.h), w: p.notch.w, h: p.notch.h } : Object.assign({}, p.notch)) : undefined, material: mat, grain: col && col.finish === 'wood' ? true : undefined, holes, edgeSides: marks, labelEdges: marks,
+        parts.push({ id: pid, name: nm, role, L: p.l, W: p.w, T: PO_T, notch: p.notch ? (flip ? { x: p.notch.x, y: poR(p.w - p.notch.y - p.notch.h), w: p.notch.w, h: p.notch.h } : Object.assign({}, p.notch)) : undefined, cuts: p.cuts ? p.cuts.map(c => Object.assign({}, c)) : undefined, material: mat, grain: col && col.finish === 'wood' ? true : undefined, holes, edgeSides: marks, labelEdges: marks,
           routes: role === 'back' && wall ? [{ x: 83, y: 18, dia: 18 }, { x: 83, y: poR(p.w - 18), dia: 18 }] : undefined,   /* wall backs: two 18 routed holes for the hanger adjusters, cut on the nest (CV R04) */
           program: holes.length ? job.toLowerCase() + 'b' + pid : null, partNumber: ++pn, cabinetNumber: u.n, cabinetCode: u.code, room, section: sec, job: job + (cust ? ' ' + cust : ''),
           edgeText: { E: '2mm ' + ec, B: '2mm ' + ec, I: '0.8mm ' + ec } });
@@ -18856,6 +18878,26 @@ function impFoot() {
     <button class="btn btn-primary" data-act="catImportGo" ${n ? '' : 'disabled'}>${n ? `Import ${n} ${fNew || fUpd ? 'record' : 'item'}${n === 1 ? '' : 's'}` : 'Nothing to import'}</button>`;
 }
 
+</script>
+<script>
+/* UNIVERSAL (user, 29 Dec 2026): no button text is ever cut off, on any card or page. After anything is drawn, a button whose text does not fit
+   first loses some side padding; if it still does not fit, its text wraps onto a second line (the button grows taller) instead of being clipped. */
+function fitBtns(root) {
+  (root || document).querySelectorAll('.btn').forEach(b => {
+    if (b.dataset.fit || !b.clientWidth || b.scrollWidth <= b.clientWidth + 1) return;
+    b.dataset.fit = '1';
+    b.style.setProperty('padding-left', '4px', 'important'); b.style.setProperty('padding-right', '4px', 'important');
+    if (b.scrollWidth <= b.clientWidth + 1) return;
+    b.style.setProperty('white-space', 'normal', 'important'); b.style.setProperty('height', 'auto', 'important');
+    b.style.minHeight = '32px'; b.style.lineHeight = '1.2'; b.style.paddingTop = '4px'; b.style.paddingBottom = '4px'; b.style.textAlign = 'center';
+  });
+}
+(() => {
+  let q = 0; const run = () => { q = 0; try { fitBtns(); } catch (e) { } };
+  const later = () => { if (!q) q = requestAnimationFrame(run); };
+  new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('resize', later); later();
+})();
 </script>
 </body>
 </html>
