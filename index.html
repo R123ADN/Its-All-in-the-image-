@@ -1268,6 +1268,588 @@ body.rp-open .demo-bar{display:none!important}
     window.jspdf.jsPDF = Wrapped; window.ecbStamp = ecbStamp;
   })();
   </script>
+<script>
+/* Machine files engine, copied unchanged from the STM generator (KK Project\STM\STM\index.html), proven on the SOPH machines with job R90 (user, 27 Dec 2026): labels + .pts (EasyCabLabels) and nesting + .NC (EasyCabNest). The portal's Workshop feeds it the parts and holes (wsParts). */
+(function (root) {
+  'use strict';
+
+  // ---------- Code 39 ----------
+  // 9 elements per character (bar, space, bar ...), 1 = wide
+  const C39 = {
+    '0': '000110100', '1': '100100001', '2': '001100001', '3': '101100000', '4': '000110001',
+    '5': '100110000', '6': '001110000', '7': '000100101', '8': '100100100', '9': '001100100',
+    A: '100001001', B: '001001001', C: '101001000', D: '000011001', E: '100011000',
+    F: '001011000', G: '000001101', H: '100001100', I: '001001100', J: '000011100',
+    K: '100000011', L: '001000011', M: '101000010', N: '000010011', O: '100010010',
+    P: '001010010', Q: '000000111', R: '100000110', S: '001000110', T: '000010110',
+    U: '110000001', V: '011000001', W: '111000000', X: '010010001', Y: '110010000',
+    Z: '011010000', '-': '010000101', '.': '110000100', ' ': '011000100', '*': '010010100',
+    $: '010101000', '/': '010100010', '+': '010001010', '%': '000101010',
+  };
+
+  /** bars as [x, width] in narrow-module units, plus total width */
+  function code39Bars(text, ratio = 3) {
+    const s = '*' + String(text).toUpperCase() + '*';
+    const bars = [];
+    let x = 0;
+    for (let c = 0; c < s.length; c++) {
+      const p = C39[s[c]];
+      if (!p) throw new Error('Character not allowed in Code 39: ' + s[c]);
+      for (let i = 0; i < 9; i++) {
+        const w = p[i] === '1' ? ratio : 1;
+        if (i % 2 === 0) bars.push([x, w]);
+        x += w;
+      }
+      if (c < s.length - 1) x += 1; // inter-character gap
+    }
+    return { bars, width: x };
+  }
+
+  // ---------- where CV draws the edging markers on the label ----------
+  // (fixed per part type, read off the R04 labels; top/bottom/left/right of the drawing)
+  const LABEL_EDGES = {
+    lhEnd: { top: 'E', left: 'I', right: 'I', bottom: 'I' },
+    rhEnd: { top: 'E', left: 'I', right: 'I', bottom: 'I' },
+    back: { left: 'I', right: 'I' },
+    rail: { top: 'E', bottom: 'I' },
+    top: { bottom: 'E' },
+    base: { bottom: 'E' },
+    bottom: { top: 'E' },
+    shelf: { top: 'B', left: 'I', right: 'I', bottom: 'I' },
+    plinth: { top: 'I', bottom: 'I' },
+    fixshelf: { bottom: 'E' },
+    post: {},
+  };
+
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  /**
+   * SVG for one label, 600 x 600 user units.
+   * part: from EasyCabEngine.buildOrder (needs name, partNumber, cabinetCode, cabinetNumber,
+   *       room, job, material, L, W, holes, role, program, noEdgeMarks?)
+   * opts.rotate: 0 | 90 | -90 (the labeller sometimes needs it turned to suit the nest)
+   * opts.edges: EDGES text map {E:'2MM Board Match E-Plain', ...}
+   */
+  function labelSvg(part, opts = {}) {
+    const EDG = opts.edges || { E: '2MM Board Match E-Plain', B: '2MM Board Match E-Plain', I: '0.8mm Board Match E-Plain' };
+    const noEdging = part.edgeSides && Object.keys(part.edgeSides).length === 0;
+    const marks = part.labelEdges || (noEdging ? {} : LABEL_EDGES[part.role] || {});
+    const codes = [];
+    for (const k of ['top', 'left', 'right', 'bottom']) if (marks[k] && !codes.includes(marks[k])) codes.push(marks[k]);
+    // CV lists 2mm first, then 0.8mm
+    codes.sort((a, b) => (a === 'I') - (b === 'I'));
+    const F = "font-family=\"Arial, 'Liberation Sans', Helvetica, sans-serif\"";
+    const o = [];
+    o.push(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">`);
+    o.push(`<g transform="${opts.rotate ? `rotate(${opts.rotate} 300 300)` : ''}">`);
+    o.push(`<rect width="600" height="600" fill="#fff"/>`);
+    // header block
+    const rows = [
+      ['Job:', part.job || 'Job', 88, true],
+      ['Room:', part.room || 'Room 1', 122],
+      ['Cab:', part.cabinetCode, 122],
+      ['Part:', `${part.partNumber}: ${part.name}`, 122],
+      ['Material:', part.material, 160],
+    ];
+    rows.forEach(([k, v, vx, italic], i) => {
+      const y = 25 + i * 24;
+      o.push(`<text x="48" y="${y}" ${F} font-size="19" fill="#000">${esc(k)}</text>`);
+      o.push(`<text x="${vx}" y="${y}" ${F} font-size="19" fill="#000"${italic ? ' font-style="italic"' : ''}>${esc(v)}</text>`);
+    });
+    o.push(`<text x="48" y="145" ${F} font-size="19" fill="#000">Edging</text>`);
+    codes.forEach((c, i) => {
+      o.push(`<text x="160" y="${i === 0 ? 146 : 202}" ${F} font-size="21" fill="#000">${esc(c + ': ' + EDG[c])}</text>`);
+    });
+    // grain arrow
+    if (part.grain !== false) {
+      o.push(`<circle cx="82" cy="243" r="73" fill="none" stroke="#000" stroke-width="1.3"/>`);
+      o.push(`<path d="M82 312 V176 M82 176 L36 224 M82 176 L128 224" fill="none" stroke="#000" stroke-width="1.3"/>`);
+    }
+    // part drawing (machine coordinates, Y up)
+    const boxW = 190, boxH = 190, cx = 187, cy = 400;
+    const s = Math.min(boxW / part.L, boxH / part.W);
+    const w = part.L * s, h = part.W * s;
+    const x0 = cx - w / 2, y0 = cy - h / 2;
+    const X = (x) => x0 + x * s, Y = (y) => y0 + h - y * s;
+    o.push(`<text x="${(x0 + w / 2).toFixed(1)}" y="${Math.min(292, y0 - 10).toFixed(1)}" ${F} font-size="31" text-anchor="middle" fill="#000">${esc(trim(part.L))}</text>`);
+    o.push(`<text x="0" y="0" ${F} font-size="31" text-anchor="middle" fill="#000" transform="translate(78 ${cy}) rotate(-90)">${esc(trim(part.W))}</text>`);
+    if (part.notch) {
+      // L-shaped panel: outline without the notch, as in the CV drawing
+      const n = part.notch;
+      const pts = n.x === 0
+        ? [[n.w, 0], [part.L, 0], [part.L, part.W], [0, part.W], [0, n.h], [n.w, n.h]]
+        : [[0, 0], [n.x, 0], [n.x, n.h], [part.L, n.h], [part.L, part.W], [0, part.W]];
+      o.push(`<polygon points="${pts.map(([a, b]) => X(a).toFixed(1) + ',' + Y(b).toFixed(1)).join(' ')}" fill="none" stroke="#000" stroke-width="1.2"/>`);
+      o.push(`<rect x="${X(n.x).toFixed(1)}" y="${Y(n.y + n.h).toFixed(1)}" width="${(n.w * s).toFixed(1)}" height="${(n.h * s).toFixed(1)}" fill="none" stroke="#777" stroke-width="0.8"/>`);
+    } else {
+      o.push(`<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="none" stroke="#000" stroke-width="1.2"/>`);
+    }
+    for (const r of part.routes || []) {
+      // holes routed on the nesting machine (e.g. hanging-bracket access in wall-unit backs): CV draws a cross
+      const px = X(r.x), py = Y(r.y), k = 5;
+      o.push(`<path d="M${(px - k).toFixed(1)} ${(py - k).toFixed(1)} L${(px + k).toFixed(1)} ${(py + k).toFixed(1)} M${(px - k).toFixed(1)} ${(py + k).toFixed(1)} L${(px + k).toFixed(1)} ${(py - k).toFixed(1)}" stroke="#000" stroke-width="1.2"/>`);
+    }
+    for (const hole of part.holes || []) {
+      if (hole.op === 'V') {
+        if (hole.dia >= 15) {
+          // CV draws connector housings as a short mark from the joint edge
+          const left = hole.x < part.L / 2;
+          const xe = left ? X(0) : X(part.L);
+          o.push(`<line x1="${xe.toFixed(1)}" y1="${Y(hole.y).toFixed(1)}" x2="${(xe + (left ? 5 : -5)).toFixed(1)}" y2="${Y(hole.y).toFixed(1)}" stroke="#000" stroke-width="2.2"/>`);
+        } else {
+          o.push(`<rect x="${(X(hole.x) - 0.8).toFixed(1)}" y="${(Y(hole.y) - 0.8).toFixed(1)}" width="1.6" height="1.6" fill="#000"/>`);
+        }
+      } else {
+        const len = Math.max(4, hole.depth * s);
+        let a, b;
+        if (hole.bm === 'XP') { a = [X(0), Y(hole.y)]; b = [X(0) + len, Y(hole.y)]; }
+        else if (hole.bm === 'XM') { a = [X(part.L), Y(hole.y)]; b = [X(part.L) - len, Y(hole.y)]; }
+        else if (hole.bm === 'YP') { a = [X(hole.x), Y(0)]; b = [X(hole.x), Y(0) - len]; }
+        else { a = [X(hole.x), Y(part.W)]; b = [X(hole.x), Y(part.W) + len]; }
+        o.push(`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#000" stroke-width="1"/>`);
+      }
+    }
+    const mark = (mx, my, c) => {
+      o.push(`<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="7" fill="#fff" stroke="#000" stroke-width="1"/>`);
+      o.push(`<text x="${mx.toFixed(1)}" y="${(my + 4).toFixed(1)}" ${F} font-size="11" text-anchor="middle" fill="#000">${c}</text>`);
+    };
+    if (marks.top) mark(x0 + w / 2, y0, marks.top);
+    if (marks.bottom) mark(x0 + w / 2, y0 + h, marks.bottom);
+    if (marks.left) mark(x0, cy, marks.left);
+    if (marks.right) mark(x0 + w, cy, marks.right);
+    // right-hand block
+    o.push(`<text x="336" y="294" ${F} font-size="32" fill="#000">Cabinet number:</text>`);
+    o.push(`<text x="455" y="384" ${F} font-size="68" text-anchor="middle" fill="#000">${esc(part.cabinetNumber)}</text>`);
+    o.push(`<text x="320" y="452" ${F} font-size="32" fill="#000">Program Name:</text>`);
+    if (part.program) {
+      o.push(`<text x="435" y="497" ${F} font-size="32" text-anchor="middle" fill="#000">${esc(part.program)}</text>`);
+      const bc = code39Bars(part.program);
+      const unit = Math.min(3, 482 / bc.width);
+      const bx = 48 + (482 - bc.width * unit) / 2;
+      o.push(`<g fill="#000">` + bc.bars.map(([x, wd]) => `<rect x="${(bx + x * unit).toFixed(2)}" y="525" width="${(wd * unit).toFixed(2)}" height="66"/>`).join('') + `</g>`);
+    }
+    o.push(`</g></svg>`);
+    return o.join('');
+  }
+
+  function trim(v) { return String(Math.round(v * 100) / 100); }
+
+  // ---------- .pts: label positions on one sheet ----------
+  /**
+   * points: [{x, y}] in the labeller's sheet coordinates (mm, as in your files: both negative)
+   * Returns the file text exactly as Cabinet Vision writes it (CRLF, 3 decimals, N9999 end).
+   */
+  function toPts(points) {
+    const L = ['N0000', String(points.length)];
+    points.forEach((p, i) => {
+      L.push('N' + String(i + 1).padStart(4, '0'));
+      L.push(`X${p.x.toFixed(3)} Y${p.y.toFixed(3)}`);
+    });
+    L.push('N9999');
+    return L.join('\r\n') + '\r\n';
+  }
+
+  function parsePts(text) {
+    const lines = text.replace(/\r/g, '').split('\n').filter(Boolean);
+    const pts = [];
+    for (const l of lines) {
+      const m = l.match(/^X(-?[\d.]+) Y(-?[\d.]+)$/);
+      if (m) pts.push({ x: +m[1], y: +m[2] });
+    }
+    return pts;
+  }
+
+  /** sheet program name as used on the nesting machine: job + material + sheet + N, e.g. R040101N */
+  function sheetName(job, material, sheet) {
+    return String(job).toUpperCase() + String(material).padStart(2, '0') + String(sheet).padStart(2, '0') + 'N';
+  }
+  /** label image file names: one per part (r04p0001.jpg) and one per sheet position (R040101N_0001.jpg) */
+  const partLabelFile = (job, id) => String(job).toLowerCase() + 'p' + id + '.jpg';
+  const sheetLabelFile = (sheet, n) => sheet + '_' + String(n).padStart(4, '0') + '.jpg';
+
+  const api = { code39Bars, labelSvg, toPts, parsePts, sheetName, partLabelFile, sheetLabelFile, LABEL_EDGES };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.EasyCabLabels = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+(function (root) {
+  const DEFAULTS = {
+    sheetL: 2800, sheetW: 2070,     // along machine X, along machine Y
+    margin: 18,                     // parts start this far in from the origin edges
+    farMargin: 11.2,                // and stay this far from the other two edges
+    gap: 15,                        // between parts
+    tool: 12,                       // router diameter
+    rotate: true,                   // allow parts to be turned 90 degrees (plain boards)
+    labelW: 102, labelD: 76,
+    tabDepth: 16.7,                 // first pass depth for narrow parts
+    narrow: 100,                    // parts this narrow or less get the first pass
+  };
+
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  const nc = (v) => { const n = r3(v); return Number.isInteger(n) ? n + '.' : String(n); };
+
+  // ---------------------------------------------------------------- packing (MaxRects)
+  function packSheets(items, binW, binH, heuristic, order) {
+    let rest = items.slice().sort(order);
+    const sheets = [];
+    while (rest.length) {
+      let free = [{ x: 0, y: 0, w: binW, h: binH }];
+      const placed = [];
+      for (;;) {
+        let best = null;
+        for (const it of rest) {
+          const opts = [[it.w, it.h, false]];
+          if (it.canRotate && it.w !== it.h) opts.push([it.h, it.w, true]);
+          for (const [w, h, rot] of opts) {
+            for (const f of free) {
+              if (w > f.w + 1e-6 || h > f.h + 1e-6) continue;
+              const s = score(heuristic, f, w, h);
+              if (!best || s[0] < best.s[0] - 1e-9 || (Math.abs(s[0] - best.s[0]) < 1e-9 && s[1] < best.s[1])) {
+                best = { it, w, h, rot, x: f.x, y: f.y, s };
+              }
+            }
+          }
+        }
+        if (!best) break;
+        placed.push(best);
+        rest = rest.filter((r) => r !== best.it);
+        free = splitFree(free, { x: best.x, y: best.y, w: best.w, h: best.h });
+      }
+      if (!placed.length) throw new Error('Part too big for the sheet: ' + rest[0].part.name + ' ' + rest[0].part.L + ' x ' + rest[0].part.W);
+      placed.free = free;
+      sheets.push(placed);
+    }
+    return sheets;
+  }
+  function score(h, f, w, hh) {
+    const dw = f.w - w, dh = f.h - hh;
+    if (h === 'bssf') return [Math.min(dw, dh), Math.max(dw, dh)];
+    if (h === 'baf') return [f.w * f.h - w * hh, Math.min(dw, dh)];
+    if (h === 'cols') return [f.x + w, f.y];                  // fill from the origin end, leave a full-width strip at the far end
+    return [f.y + hh, f.x];                                   // bottom-left
+  }
+  function splitFree(free, r) {
+    const out = [];
+    for (const f of free) {
+      if (r.x >= f.x + f.w || r.x + r.w <= f.x || r.y >= f.y + f.h || r.y + r.h <= f.y) { out.push(f); continue; }
+      if (r.x > f.x) out.push({ x: f.x, y: f.y, w: r.x - f.x, h: f.h });
+      if (r.x + r.w < f.x + f.w) out.push({ x: r.x + r.w, y: f.y, w: f.x + f.w - r.x - r.w, h: f.h });
+      if (r.y > f.y) out.push({ x: f.x, y: f.y, w: f.w, h: r.y - f.y });
+      if (r.y + r.h < f.y + f.h) out.push({ x: f.x, y: r.y + r.h, w: f.w, h: f.y + f.h - r.y - r.h });
+    }
+    // drop rectangles contained in others
+    return out.filter((a, i) => a.w > 0.01 && a.h > 0.01 && !out.some((b, j) => j !== i &&
+      a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h && (j < i || a.w !== b.w || a.h !== b.h || a.x !== b.x || a.y !== b.y)));
+  }
+
+  /**
+   * parts: output of EasyCabEngine.buildOrder (each has id, L, W, T, material, ...)
+   * Returns [{ name, material, materialNo, sheetNo, T, placements:[{part, u0,v0,u1,v1, along:'u'|'v'}] }]
+   */
+  function nestOrder(parts, opts = {}) {
+    const o = Object.assign({}, DEFAULTS, opts);
+    if (opts.tool && opts.gap === undefined) o.gap = r3(opts.tool + 3);   // router diameter + 3mm between parts
+    const job = String(o.job || 'R00').toUpperCase();
+    const groups = new Map();
+    for (const p of parts) {
+      const key = (p.material || 'Board') + '|' + (p.T || 18.2);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(p);
+    }
+    const binW = o.sheetL - o.margin - o.farMargin + o.gap;
+    const binH = o.sheetW - o.margin - o.farMargin + o.gap;
+    const orders = [
+      (a, b) => b.w * b.h - a.w * a.h,
+      (a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h),
+      (a, b) => (b.w + b.h) - (a.w + a.h),
+    ];
+    const out = [];
+    let materialNo = 0;
+    for (const [key, list] of groups) {
+      materialNo++;
+      const items = list.map((part) => ({ part, w: part.L + o.gap, h: part.W + o.gap, canRotate: o.rotate && part.grain !== true }));
+      let best = null;
+      for (const h of ['bssf', 'baf', 'bl']) for (const ord of orders) {
+        const sh = packSheets(items, binW, binH, h, ord);
+        // fewest sheets, then the emptiest last sheet (more usable offcut)
+        const last = sh[sh.length - 1].reduce((s, p) => s + p.w * p.h, 0);
+        const k = [sh.length, last];
+        if (!best || k[0] < best.k[0] || (k[0] === best.k[0] && k[1] < best.k[1])) best = { sh, k };
+      }
+      // last sheet: re-pack its parts to leave the biggest single offcut for the next job in this colour
+      const lastIdx = best.sh.length - 1;
+      const lastItems = best.sh[lastIdx].map((pl) => pl.it);
+      let keep = { sh: best.sh[lastIdx], off: biggest(best.sh[lastIdx].free) };
+      for (const h of ['cols', 'bl', 'bssf', 'baf']) for (const ord of orders) {
+        const one = packSheets(lastItems, binW, binH, h, ord);
+        if (one.length !== 1) continue;
+        const off = biggest(one[0].free);
+        if (off.area > keep.off.area + 1) keep = { sh: one[0], off };
+      }
+      best.sh[lastIdx] = keep.sh;
+      best.sh.forEach((placed, i) => {
+        const name = (opts.sheetName || defaultSheetName)(job, materialNo, i + 1);
+        out.push({
+          name, material: key.split('|')[0], T: +key.split('|')[1], materialNo, sheetNo: i + 1,
+          sheetL: o.sheetL, sheetW: o.sheetW, tool: o.tool,
+          offcut: offcutOf(biggest(placed.free), binW, binH, o),
+          placements: placed.map((pl) => {
+            const u0 = r3(o.margin + pl.x), v0 = r3(o.margin + pl.y);
+            const u1 = r3(u0 + pl.w - o.gap), v1 = r3(v0 + pl.h - o.gap);
+            return { part: pl.it.part, u0, v0, u1, v1, along: pl.rot ? 'v' : 'u' };
+          }),
+        });
+      });
+    }
+    return out;
+  }
+  function biggest(free) {
+    let b = { area: 0 };
+    for (const f of free || []) if (f.w * f.h > b.area) b = { x: f.x, y: f.y, w: f.w, h: f.h, area: f.w * f.h };
+    return b;
+  }
+  /** the free area as real board left after cutting (sheet coordinates), or null if it is too small to keep */
+  function offcutOf(f, binW, binH, o) {
+    if (!f || !f.area) return null;
+    const u0 = f.x <= 1e-6 ? 0 : o.margin + f.x - o.gap + o.tool;
+    const v0 = f.y <= 1e-6 ? 0 : o.margin + f.y - o.gap + o.tool;
+    const u1 = f.x + f.w >= binW - 1e-6 ? o.sheetL : o.margin + f.x + f.w - o.gap;
+    const v1 = f.y + f.h >= binH - 1e-6 ? o.sheetW : o.margin + f.y + f.h - o.gap;
+    const L = Math.floor(u1 - u0), W = Math.floor(v1 - v0);
+    if (Math.min(L, W) < 200) return null;
+    return { u0: r3(u0), v0: r3(v0), L, W };
+  }
+  const defaultSheetName = (job, m, s) => job + String(m).padStart(2, '0') + String(s).padStart(2, '0') + 'N';
+
+  // ------------------------------------------------- part frame -> sheet (u along 2800, v along 2070)
+  // A proper rotation (no mirror): length along u -> turned 180; length along v -> turned 90.
+  function toSheet(pl, x, y) {
+    if (pl.along === 'u') return [pl.u1 - x, pl.v1 - y];
+    return [pl.u1 - y, pl.v0 + x];
+  }
+  function outline(part) {
+    const { L, W } = part;
+    const n = part.notch;
+    if (!n) return [[0, 0], [L, 0], [L, W], [0, W]];
+    // square L-shape: one corner rectangle removed
+    const pts = [];
+    const corners = [[0, 0], [L, 0], [L, W], [0, W]];
+    for (const [cx, cy] of corners) {
+      const inX = cx >= n.x - 1e-6 && cx <= n.x + n.w + 1e-6, inY = cy >= n.y - 1e-6 && cy <= n.y + n.h + 1e-6;
+      if (!(inX && inY)) { pts.push([cx, cy]); continue; }
+      // replace this corner by the three notch points, keeping the walk order
+      const nx = cx === 0 ? n.x + n.w : n.x, ny = cy === 0 ? n.y + n.h : n.y;
+      const prev = pts.length ? pts[pts.length - 1] : corners[3];
+      const a = (prev[1] === cy) ? [nx, cy] : [cx, ny];
+      const b = [nx, ny];
+      const c = (prev[1] === cy) ? [cx, ny] : [nx, cy];
+      pts.push(a, b, c);
+    }
+    return pts;
+  }
+  const area = (P) => P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
+
+  /** outward offset of a rectilinear polygon (mitred corners, as the CV toolpaths) */
+  function offsetRect(P, d) {
+    if (area(P) < 0) P = P.slice().reverse();               // make it counter-clockwise
+    const n = P.length, lines = [];
+    for (let i = 0; i < n; i++) {
+      const a = P[i], b = P[(i + 1) % n];
+      const dx = Math.sign(b[0] - a[0]), dy = Math.sign(b[1] - a[1]);
+      lines.push({ a, b, nx: dy, ny: -dx });                 // outward normal for a CCW polygon
+    }
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const l1 = lines[(i + n - 1) % n], l2 = lines[i];
+      const p = P[i];
+      out.push([p[0] + (l1.nx + l2.nx) * d, p[1] + (l1.ny + l2.ny) * d]);
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- G-code
+  const HEADER = [
+    '%',
+    'M8 (Main Spindle UP)',
+    'M176 (Dust Hood UP)',
+    'M85 (Vacuum Suction Open)',
+    'G04X1000',
+    'G0 G17 G40 G49 G80 G90',
+    'G0 G53 Z0',
+    'M7 (DRILL UNIT UP)',
+    'G54',
+    'T1 (SOPH 12MM FLAT ROUTER)',
+    'G43 H1',
+    'M3 S22000',
+    'M9 (ROUTER HD DOWN)',
+    'M175 (HOOD DOWN)',
+  ];
+  const FOOTER = ['//(Program End)', 'M45 (Main spindle stop and Dust hood lift)', 'G0 G53 Z0', 'G49', '%'];
+
+  /** one closed contour (machine XY, any orientation) cut counter-clockwise with a ramp in the middle of the longest edge */
+  function contour(L, XY, depth, ramp) {
+    if (area(XY) < 0) XY = XY.slice().reverse();
+    const n = XY.length;
+    let k = 0, best = -1, bestY = -Infinity, bestX = -Infinity;
+    for (let i = 0; i < n; i++) {
+      const a = XY[i], b = XY[(i + 1) % n], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      // longest edge; on a tie the upper one, then the one on the right (as CV)
+      const my = (a[1] + b[1]) / 2, mx = (a[0] + b[0]) / 2;
+      if (len > best + 1e-6 || (Math.abs(len - best) <= 1e-6 && (my > bestY + 1e-6 || (Math.abs(my - bestY) <= 1e-6 && mx > bestX)))) { best = len; k = i; bestY = my; bestX = mx; }
+    }
+    const a = XY[k], b = XY[(k + 1) % n];
+    const ux = (b[0] - a[0]) / best, uy = (b[1] - a[1]) / best;
+    const rl = Math.min(ramp, best / 2 - 14);                // keep the ramp on the edge
+    const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const s = [mid[0] - ux * rl, mid[1] - uy * rl];
+    const pt = (p, extra = '') => {
+      const parts = [];
+      if (Math.abs(p[0] - cur[0]) > 1e-6) parts.push('X' + nc(p[0]));
+      if (Math.abs(p[1] - cur[1]) > 1e-6) parts.push('Y' + nc(p[1]));
+      cur = p;
+      return parts.join(' ') + extra;
+    };
+    let cur = [NaN, NaN];
+    L.push('G0 X' + nc(s[0]) + ' Y' + nc(s[1]));
+    cur = s;
+    if (!L.atSafe) L.push('G0 Z25.');
+    L.push('G0 Z5.');
+    L.push('G1 ' + pt(mid, ' Z' + nc(-depth) + ' F5000'));
+    let first = true;
+    for (let i = 1; i <= n; i++) {
+      const p = XY[(k + i) % n];
+      L.push('G1 ' + pt(p, first ? ' F30000' : ''));
+      first = false;
+    }
+    L.push('G1 ' + pt(mid));
+    const over = [mid[0] + ux * 12, mid[1] + uy * 12];
+    L.push('G1 ' + pt(over));
+    L.push('G1 ' + pt([over[0] + ux * rl, over[1] + uy * rl], ' Z5.'));
+    L.push('G0 Z25.');
+    L.atSafe = true;
+  }
+
+  /** round hole bigger than the router, cut as in CV (plunge in the centre, arc lead-in, full circle) */
+  function hole(L, X, Y, dia, depth, tool) {
+    const rp = dia / 2 - tool / 2;
+    if (rp <= 0.05) {                                         // router-sized: plain plunge
+      L.push('G0 X' + nc(X) + ' Y' + nc(Y)); if (!L.atSafe) L.push('G0 Z25.'); L.push('G0 Z5.');
+      L.push('G1 Z' + nc(-depth) + ' F5000'); L.push('G0 Z25.'); L.atSafe = true;
+      return;
+    }
+    const P = (a, b) => 'X' + nc(X + a * rp) + ' Y' + nc(Y + b * rp);
+    L.push('G0 ' + P(-0.3307, -0.935));
+    if (!L.atSafe) L.push('G0 Z25.');
+    L.push('G0 Z5.');
+    L.push('G1 X' + nc(X) + ' Y' + nc(Y) + ' Z' + nc(-depth) + ' F5000');
+    L.push('G2 ' + P(1 / 3, 0.9428) + ' R' + nc(rp * 1.5) + ' F30000');
+    L.push('G2 ' + P(0.65, -0.76) + ' R' + nc(rp));
+    L.push('G2 ' + P(-0.9833, -0.1827) + ' R' + nc(rp));
+    L.push('G2 ' + P(1 / 3, 0.9428) + ' R' + nc(rp));
+    L.push('G0 Z25.');
+    L.atSafe = true;
+  }
+
+  /** order of cutting: holes, first pass of narrow parts, then all parts (smallest first, biggest last) */
+  function cutOrder(sheet, o) {
+    const pls = sheet.placements.slice();
+    pls.sort((a, b) => (a.part.L * a.part.W) - (b.part.L * b.part.W));
+    return pls;
+  }
+
+  function toNC(sheet, opts = {}) {
+    const o = Object.assign({}, DEFAULTS, sheet.tool ? { tool: sheet.tool } : {}, opts);
+    const T = sheet.T;
+    const R = o.tool / 2;
+    const L = [
+      '//' + sheet.name,
+      '//ROUTER DIAMETER:' + nc(o.tool),
+      `//DX=${nc(sheet.sheetW)}DY=${nc(sheet.sheetL)}DZ=${nc(T)}`,
+      '//MATERIAL : ' + sheet.material,
+      '//TEXTURE:',
+      `//LABELWIDTH:${o.labelW}LABELDEPTH:${o.labelD}`,
+    ].concat(HEADER);
+    const order = cutOrder(sheet, o);
+    // 1. router holes (before anything is cut free)
+    for (const pl of order) for (const h of pl.part.routes || []) {
+      const [u, v] = toSheet(pl, h.x, h.y);
+      hole(L, -u, -v, h.dia, T, o.tool);
+    }
+    // 2. first pass on narrow parts
+    for (const pl of order) {
+      if (Math.min(pl.part.L, pl.part.W) > o.narrow) continue;
+      contour(L, path(pl, R), o.tabDepth, 2 * (o.tabDepth + 5));
+    }
+    // 3. through cut
+    for (const pl of order) contour(L, path(pl, R), T, 2 * T);
+    return L.concat(FOOTER).join('\r\n') + '\r\n';
+  }
+  function path(pl, R) {
+    const P = outline(pl.part).map(([x, y]) => toSheet(pl, x, y));
+    return offsetRect(P, R).map(([u, v]) => [-u, -v]);
+  }
+
+  /** label points (machine coordinates) in the same order as the sheet label images */
+  function labelPoints(sheet, opts = {}) {
+    const o = Object.assign({}, DEFAULTS, opts);
+    return cutOrder(sheet, o).map((pl) => {
+      const [u, v] = toSheet(pl, pl.part.L / 2, o.labelD / 2);
+      return { x: -u, y: -v, part: pl.part };
+    });
+  }
+
+  /** small SVG of a sheet layout, for previews */
+  function sheetSvg(sheet, opts = {}) {
+    const o = Object.assign({}, DEFAULTS, opts);
+    const s = (opts.width || 700) / sheet.sheetL;
+    const k = (opts.width || 700) / 700;              // text and line sizes grow with the drawing
+    const W = sheet.sheetL * s, H = sheet.sheetW * s;
+    const out = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W.toFixed(1)} ${H.toFixed(1)}" width="${W.toFixed(0)}" height="${H.toFixed(0)}" font-family="Arial,Helvetica,sans-serif">`];
+    out.push(`<rect x="0" y="0" width="${W.toFixed(1)}" height="${H.toFixed(1)}" fill="#efe9df" stroke="#888"/>`);
+    if (sheet.offcut) {
+      const c = sheet.offcut;
+      out.push(`<rect x="${(c.u0 * s).toFixed(1)}" y="${(c.v0 * s).toFixed(1)}" width="${(c.L * s).toFixed(1)}" height="${(c.W * s).toFixed(1)}" fill="#dfe8d3" stroke="#6b8a4e" stroke-dasharray="4 3"/>`);
+      out.push(`<text x="${((c.u0 + c.L / 2) * s).toFixed(1)}" y="${((c.v0 + c.W / 2) * s + 4).toFixed(1)}" font-size="12" text-anchor="middle" fill="#3f5a2a">offcut ${c.L} × ${c.W}</text>`);
+    }
+    const pts = labelPoints(sheet, o);
+    pts.forEach((lp, i) => {
+      const pl = sheet.placements.find((q) => q.part === lp.part);
+      const P = outline(pl.part).map(([x, y]) => toSheet(pl, x, y));
+      out.push(`<polygon points="${P.map(([u, v]) => (u * s).toFixed(1) + ',' + (v * s).toFixed(1)).join(' ')}" fill="#fff" stroke="#333" stroke-width="0.8"/>`);
+      for (const h of pl.part.routes || []) {
+        const [u, v] = toSheet(pl, h.x, h.y);
+        out.push(`<circle cx="${(u * s).toFixed(1)}" cy="${(v * s).toFixed(1)}" r="${Math.max(1.5, h.dia / 2 * s).toFixed(1)}" fill="none" stroke="#333" stroke-width="0.6"/>`);
+      }
+      if (opts.holes) {
+        // drilling from the boring program, shown on the part where it lies on the sheet
+        for (const h of pl.part.holes || []) {
+          const [u, v] = toSheet(pl, h.x, h.y);
+          if (h.op === 'V') {
+            const col = h.dia >= 15 ? '#1f5fa8' : h.dia >= 8 ? '#2f8a4a' : h.bm === 'LSL' ? '#8a5a1f' : '#555';
+            out.push(`<circle cx="${(u * s).toFixed(2)}" cy="${(v * s).toFixed(2)}" r="${Math.max(0.7, h.dia / 2 * s).toFixed(2)}" fill="${h.dia >= 15 ? 'none' : col}" stroke="${col}" stroke-width="${h.dia >= 15 ? (1.2 * k).toFixed(2) : 0}"/>`);
+          } else {
+            const d = { XP: [1, 0], XM: [-1, 0], YP: [0, 1], YM: [0, -1] }[h.bm] || [0, 0];
+            const [u2, v2] = toSheet(pl, h.x + d[0] * h.depth, h.y + d[1] * h.depth);
+            out.push(`<line x1="${(u * s).toFixed(2)}" y1="${(v * s).toFixed(2)}" x2="${(u2 * s).toFixed(2)}" y2="${(v2 * s).toFixed(2)}" stroke="#c0392b" stroke-width="${Math.max(0.8, h.dia * s).toFixed(2)}"/>`);
+          }
+        }
+      }
+      const lu = -lp.x * s, lv = -lp.y * s;
+      const lw = (pl.along === 'u' ? o.labelW : o.labelD) * s, lh = (pl.along === 'u' ? o.labelD : o.labelW) * s;
+      out.push(`<rect x="${(lu - lw / 2).toFixed(1)}" y="${(lv - lh / 2).toFixed(1)}" width="${lw.toFixed(1)}" height="${lh.toFixed(1)}" fill="#f4c542" opacity="${opts.holes ? 0.45 : 0.8}"/>`);
+      const cu = (pl.u0 + pl.u1) / 2 * s, cv = (pl.v0 + pl.v1) / 2 * s;
+      const fs = Math.max(7 * k, Math.min(13 * k, Math.min(pl.u1 - pl.u0, pl.v1 - pl.v0) * s / 2.4));
+      if (opts.holes) out.push(`<circle cx="${cu.toFixed(1)}" cy="${(cv - fs * 0.35).toFixed(1)}" r="${(fs * 0.85).toFixed(1)}" fill="#fff" stroke="#222" stroke-width="${k.toFixed(2)}"/>`);
+      out.push(`<text x="${cu.toFixed(1)}" y="${(cv + fs / 3 - (opts.holes ? fs * 0.35 : 0)).toFixed(1)}" font-size="${fs.toFixed(1)}" font-weight="${opts.holes ? 700 : 400}" text-anchor="middle" fill="#222">${i + 1}</text>`);
+    });
+    out.push('</svg>');
+    return out.join('');
+  }
+
+  const api = { DEFAULTS, nestOrder, toNC, labelPoints, sheetSvg, outline, toSheet };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.EasyCabNest = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
   <!-- Shared database (Supabase): the client library, then this site's connection details. Without cloud-config.js the app keeps everything in the browser. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="cloud-config.js" onerror="window.ECB_CLOUD = null"></script>
@@ -16579,6 +17161,190 @@ function wsHoleTable(p) {
   return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>What</th><th>Hole</th><th class="num">Qty</th><th>Positions (X, Y)</th></tr></thead><tbody>${Object.values(g).map(a => { const h = a[0]; return `<tr><td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${wsCol(h.what)};margin-right:6px"></span>${esc(h.what)}</td><td class="tnum">Ø${h.d} x ${h.t} deep${h.f === 'H' ? ', in the edge (' + h.bm + ')' : ', face'}</td><td class="num tnum">${a.length}</td><td class="tnum" style="font-size:12.5px">${a.map(x => x.x + ', ' + x.y).join(' · ')}</td></tr>`; }).join('')}</tbody></table></div>`;
 }
 /* ---------- the pages ---------- */
+/* ---------- Machine files (user, 29 Dec 2026): one job folder per order, laid out like the CV / STM job folders (R22), to copy on a USB stick for the nesting and boring machines.
+   The job name is P + the order number (OR-2026-00010 = P10): programs p10b0001 ..., labels p10p0001 ..., sheets P100101N ..., so they never clash with Cabinet Vision's R numbers (user: "start with our codes").
+   Parts and holes come from wsParts (the Workshop drawings, checked against CV); the labels, nesting, .pts and .NC come from the STM engine (EasyCabLabels / EasyCabNest). ---------- */
+const WS_UNDRILLED = { corner: [/^Blank panel/], ohl: [/^Loose shelf/] };   /* parts cut with no drilling program: the corner blank as CV (BCHL1000RB: no .mpr); the oven housing's loose shelf in the oven opening (user, 29 Dec 2026: no drilling) */
+function wsJob(o) { const m = String(o.number || '').match(/(\d+)\s*$/); return 'P' + (m ? String(+m[1]) : '0'); }
+function wsMachine(o) {
+  const job = wsJob(o), parts = [], left = [], cust = ordCustomer(o).company || '';
+  let id = 0;
+  (o.units || []).forEach(u => {
+    let ps = null; try { ps = wsParts(u); } catch (e) { ps = null; }
+    if (!ps) { left.push({ u, why: 'its drilling is not built yet (L shape, diagonal, angled, curved and internal chest cabinets come later)' }); return; }
+    const bad = ps.filter(p => (p.todo && !/post/i.test(p.name) && !(WS_UNDRILLED[u.spec.k] || []).some(re => re.test(p.name))) || /^Not built yet/.test(p.note || ''));
+    if (bad.length) { left.push({ u, why: bad.map(p => p.name + ': ' + String(p.todo || p.note).replace(/^Not built yet: /, '') ).join('; ') + ' not built yet' }); return; }
+    const r = (() => { try { return poUnit(u); } catch (e) { return null; } })(), wall = !!(r && (r.f.hangers || 0) > 0);
+    const col = ocList().find(c => c.id === u.colourId) || (DB.cabColours || []).find(c => c.id === u.colourId);
+    const mat = col ? col.code + ' ' + col.name : String(u.colour || 'Board');
+    const ec = u.edgeColour && !/as cabinet/i.test(u.edgeColour) ? String(u.edgeColour) : mat;
+    const thin = u.edgeType === '0.8mm';
+    let pn = 0;
+    ps.forEach(p => {
+      const role = p.id === 'lh' ? 'lhEnd' : p.id === 'rh' ? 'rhEnd' : /^Top panel/.test(p.name) ? 'top' : /^Base panel/.test(p.name) ? (wall ? 'bottom' : 'base') : /^Front top rail/.test(p.name) ? 'rail' : /^Back/.test(p.name) ? 'back' : /^Fixed shelf/.test(p.name) ? 'fixshelf' : /^Shelf/.test(p.name) ? 'shelf' : 'post';
+      const nm = { lhEnd: 'LH End', rhEnd: 'RH End', top: 'Top', base: 'Base', bottom: 'Bottom', rail: 'Rail', back: 'Back', fixshelf: 'Fixed Shelf', shelf: 'Shelf' }[role] || p.name;
+      const flip = role === 'top';                                                   /* CV programs a top panel from its back edge (CV OHT570TX570B, WM600): turn it front to back */
+      const holes = (p.holes || []).map(h => ({ op: h.f, x: h.x, y: flip ? poR(p.w - h.y) : h.y, dia: h.d, depth: h.t, bm: flip && /^Y/.test(h.bm) ? WS_SWAP[h.bm] : h.bm, z: h.z }));
+      const marks = Object.assign({}, EasyCabLabels.LABEL_EDGES[role] || {}); if (thin) Object.keys(marks).forEach(k => { marks[k] = 'I'; });   /* a 0.8mm job: every edge 0.8 */
+      for (let q = 0; q < (p.q || 1); q++) {
+        const pid = String(++id).padStart(4, '0');
+        parts.push({ id: pid, name: nm, role, L: p.l, W: p.w, T: PO_T, material: mat, grain: col && col.finish === 'wood' ? true : undefined, holes, edgeSides: marks, labelEdges: marks,
+          routes: role === 'back' && wall ? [{ x: 83, y: 18, dia: 18 }, { x: 83, y: poR(p.w - 18), dia: 18 }] : undefined,   /* wall backs: two 18 routed holes for the hanger adjusters, cut on the nest (CV R04) */
+          program: holes.length ? job.toLowerCase() + 'b' + pid : null, partNumber: ++pn, cabinetNumber: u.n, cabinetCode: u.code, room: o.reference || 'Room 1', job: job + (cust ? ' ' + cust : ''),
+          edgeText: { E: '2mm ' + ec, B: '2mm ' + ec, I: '0.8mm ' + ec } });
+      }
+    });
+  });
+  return { job, parts, left };
+}
+/* the drilling program, written exactly as the CV post (and the STM engine) writes it */
+function wsMprText(p) {
+  const f = v => String(Math.round(v * 100) / 100), d = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' });
+  const L = ['[H', 'VERSION="4.0 Alpha"', 'IN="0"', 'GX="0"', 'GY="0"', 'GXY="0"', 'UP="0"', 'FM="1"', 'FW="1000"', 'HS="0"', 'OP="0"',
+    '[001', `L="${f(p.L)}"`, 'KM="Length"', `W="${f(p.W)}"`, 'KM="Width"', `T="${f(p.T)}"`, 'KM="Thickness"',
+    '<100 \\WerkStck\\', 'LA="L"', 'BR="W"', 'DI="T"', 'FNX="0"', 'FNY="0"', 'AX="0"', 'AY="0"', 'RNX="0"', 'RNY="0"', 'RNZ="0"',
+    '<101 \\Kommentar\\', `KM="Date: ${d}"`, `KM="File Name: ${String(p.program || '').toUpperCase()}"`, 'KM=""', 'KM=""', '[K'];
+  p.holes.forEach(h => {
+    if (h.op === 'V') L.push('<102 \\BohrVert\\', `XA="${f(h.x)}"`, `YA="${f(h.y)}"`, `BM="${h.bm}"`, `TI="${f(h.depth)}"`, `DU="${f(h.dia)}"`, 'AN="1"', 'MI="0"', 'AB="0"', 'MX="0"', 'MY="0"', 'MZ="0"');
+    else L.push('<103 \\BohrHoriz\\', 'MI="0"', `XA="${f(h.x)}"`, `YA="${f(h.y)}"`, `ZA="${f(h.z == null ? 9.2 : h.z)}"`, `DU="${f(h.dia)}"`, `TI="${f(h.depth)}"`, `BM="${h.bm}"`, 'AN="1"', 'AB="0"', 'F_="STANDARD"', 'MX="0"', 'MY="0"', 'MZ="0"');
+  });
+  L.push('!');
+  return L.join('\r\n') + '\r\n';
+}
+function wsSvgImg(svg, w, h, type) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })), img = new Image();
+    img.onload = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url); if (type === 'url') res(c.toDataURL('image/jpeg', 0.9)); else c.toBlob(b => b ? res(b) : rej(new Error('label drawing failed')), 'image/jpeg', 0.92); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('label drawing failed')); };
+    img.src = url;
+  });
+}
+const wsEdging = p => { const n = {}; Object.values(p.edgeSides || {}).forEach(v => { const k = v === 'I' ? '0.8mm' : '2mm'; n[k] = (n[k] || 0) + 1; }); return Object.entries(n).map(([k, c]) => c + ' x ' + k).join(', ') || 'none'; };
+const wsCsv = v => { v = String(v == null ? '' : v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+/* the paperwork: job sheet, one page per cabinet (its parts and where each is nested), one page per sheet with the nest and all drilling (as the STM job pack) */
+async function wsPaperwork(o, M, sheets) {
+  const doc = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' }), c = ordCustomer(o), job = M.job, where = {};
+  sheets.forEach(sh => EasyCabNest.labelPoints(sh).forEach((lp, k) => { where[lp.part.id] = sh.name + ' #' + (k + 1); }));
+  const table = (cols, rows, y, size) => {
+    const rh = 4.8, right = 287;
+    const head = () => { doc.setFontSize(size || 8); doc.setFont('helvetica', 'bold'); doc.setTextColor(20); cols.forEach(([x, t]) => doc.text(t, x, y)); doc.setDrawColor(150); doc.line(cols[0][0], y + 1.3, right, y + 1.3); y += 5.2; doc.setFont('helvetica', 'normal'); };
+    head();
+    rows.forEach((r, k) => { if (y > 196) { doc.addPage(); y = 16; head(); } if (k % 2) { doc.setFillColor(243, 240, 233); doc.rect(cols[0][0] - 1, y - 3.4, right - cols[0][0] + 1, rh, 'F'); } doc.setTextColor(20); r.forEach((t, i) => { const w = (i + 1 < cols.length ? cols[i + 1][0] : right) - cols[i][0] - 1.2; doc.text(doc.splitTextToSize(String(t == null ? '' : t), w)[0] || '', cols[i][0], y); }); y += rh; });
+    return y;
+  };
+  const units = (o.units || []).filter(u => M.parts.some(p => p.cabinetNumber === u.n));
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.text('Job ' + job, 10, 16);
+  doc.setFontSize(11); doc.setFont('helvetica', 'normal');
+  const info = [c.company, 'Order ' + o.number + (o.reference ? ' · ' + o.reference : '')].filter(Boolean);
+  info.forEach((t, i) => doc.text(String(t), 10, 24 + i * 5.5));
+  doc.setFontSize(9); doc.setTextColor(90);
+  doc.text(`${units.length} cabinets · ${M.parts.length} panels · ${M.parts.filter(p => p.program).length} drilling programs · ${sheets.length} sheets` + (M.left.length ? ` · ${M.left.length} cabinet${M.left.length > 1 ? 's' : ''} left out (drilling not built yet): ` + M.left.map(x => x.u.n + ' ' + x.u.code).join(', ') : ''), 10, 26 + info.length * 5.5);
+  table([[10, '#'], [18, 'Code'], [48, 'Cabinet'], [112, 'W x H x D'], [140, 'Details'], [250, 'Panels'], [266, 'Programs']],
+    units.map(u => { const ps = M.parts.filter(p => p.cabinetNumber === u.n), pr = ps.filter(p => p.program).map(p => p.program.toUpperCase()); return [u.n, u.code, u.name || '', `${u.w} x ${u.h || BASE_H} x ${u.d}`, u.opt || '', ps.length, pr.length ? pr[0].slice(-4) + '-' + pr[pr.length - 1].slice(-4) : '-']; }), 36 + info.length * 5.5, 8.5);
+  units.forEach(u => {
+    doc.addPage();
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(20); doc.text(`Cabinet ${u.n}: ${u.code}  ${u.name || ''}`, 10, 13);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(90);
+    doc.text(doc.splitTextToSize(`Job ${job} · ${u.w} x ${u.h || BASE_H} x ${u.d} mm${u.v ? ', void ' + u.v : ''} · ${u.opt || ''} · ${u.edgeType || '2mm'} edging`, 275), 10, 18.5);
+    table([[10, 'Part'], [62, 'L x W x T'], [100, 'Material'], [160, 'Edging'], [196, 'Holes'], [212, 'Program'], [240, 'On sheet']],
+      M.parts.filter(p => p.cabinetNumber === u.n).map(p => [p.partNumber + ': ' + p.name, `${p.L} x ${p.W} x ${p.T}`, p.material, wsEdging(p), p.holes.length + ((p.routes || []).length ? ' +' + p.routes.length + ' routed' : ''), p.program ? p.program.toUpperCase() : '-', where[p.id] || '']), 30, 8.5);
+  });
+  for (let i = 0; i < sheets.length; i++) {
+    const sh = sheets[i], used = Math.round(sh.placements.reduce((a, q) => a + q.part.L * q.part.W, 0) / (sh.sheetL * sh.sheetW) * 100);
+    doc.addPage(); doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(20);
+    doc.text(`${sh.name}   Sheet ${i + 1} of ${sheets.length}`, 10, 12);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+    doc.text(`Job ${job}${c.company ? ' · ' + c.company : ''} · ${sh.material} ${sh.T}mm · ${sh.sheetL} x ${sh.sheetW} · ${sh.placements.length} parts · ${used}% used${sh.offcut ? ' · offcut ' + sh.offcut.L + ' x ' + sh.offcut.W : ''}`, 10, 17.5);
+    const iw = 166, ih = iw * sh.sheetW / sh.sheetL;
+    doc.addImage(await wsSvgImg(EasyCabNest.sheetSvg(sh, { width: 1780, holes: true }), 1780, Math.round(1780 * sh.sheetW / sh.sheetL), 'url'), 'JPEG', 10, 22, iw, ih);
+    let ly = 22 + ih + 6; doc.setFontSize(7.5);
+    [['#1f5fa8', 'Cam housing 15 (circle)'], ['#2f8a4a', 'Dowel / leg plate 8-10'], ['#555555', 'Shelf pin, hinge, runner 5'], ['#8a5a1f', 'Back screw 5 through'], ['#c0392b', 'Edge bore (line = depth)'], ['#f4c542', 'Label']].forEach(([col, t], k) => { const x = 10 + (k % 3) * 60, y = ly + Math.floor(k / 3) * 5; doc.setFillColor(col); doc.rect(x, y - 2.6, 3, 3, 'F'); doc.setTextColor(40); doc.text(t, x + 4.5, y); });
+    doc.setTextColor(90); doc.text('Numbers match the label order (.pts). Drilling is done on the boring machine after cutting; shown here for checking.', 10, ly + 12);
+    const x0 = 181, cols = [[x0, '#'], [x0 + 5, 'Part'], [x0 + 30, 'Cabinet'], [x0 + 52, 'L x W'], [x0 + 72, 'Edging'], [x0 + 90, 'Program']], pts = EasyCabNest.labelPoints(sh);
+    let y = 25; doc.setFontSize(7.5); doc.setFont('helvetica', 'bold'); doc.setTextColor(20); cols.forEach(([x, t]) => doc.text(t, x, y)); doc.setDrawColor(150); doc.line(x0, y + 1.2, 288, y + 1.2); y += 5; doc.setFont('helvetica', 'normal');
+    const rh = Math.min(4.6, (196 - y) / Math.max(1, pts.length));
+    pts.forEach((lp, k) => { const p = lp.part; if (k % 2) { doc.setFillColor(243, 240, 233); doc.rect(x0 - 1, y - 3.3, 107, rh, 'F'); } doc.setTextColor(20); [String(k + 1), p.name, p.cabinetNumber + ' ' + p.cabinetCode, p.L + 'x' + p.W, wsEdging(p), p.program ? p.program.toUpperCase() : '-'].forEach((t, i) => doc.text(doc.splitTextToSize(String(t), (i + 1 < cols.length ? cols[i + 1][0] : 290) - cols[i][0] - 1)[0], cols[i][0], y)); y += rh; });
+  }
+  return doc.output('blob');
+}
+/* every file of the job folder: [{ path, data }] with paths like P10/MPR/p10b0001.mpr */
+async function wsJobFiles(o, say, tool) {
+  const M = wsMachine(o), job = M.job, out = [], add = (p, d) => out.push({ path: job + '/' + p, data: d });
+  if (!M.parts.length) throw new Error('No cabinet in this order has its drilling built yet, so there is nothing to send to the machines.');
+  const lab = p => EasyCabLabels.labelSvg(p, { edges: p.edgeText });
+  M.parts.forEach(p => { if (p.program) add('MPR/' + p.program + '.mpr', wsMprText(p)); });
+  let k = 0;
+  for (const p of M.parts) { add('Labels/' + EasyCabLabels.partLabelFile(job, p.id), await wsSvgImg(lab(p), 600, 600)); if (++k % 10 === 0) say(`Drawing labels ${k} of ${M.parts.length}…`); }
+  say('Nesting the sheets…');
+  const sheets = EasyCabNest.nestOrder(M.parts, { job, tool });   /* the router size typed for this job: the gap between parts = router + 3 */
+  for (const sh of sheets) {
+    add('NC/' + sh.name + '.NC', EasyCabNest.toNC(sh));
+    const pts = EasyCabNest.labelPoints(sh);
+    add('NC/' + sh.name + '/' + sh.name + '.pts', EasyCabLabels.toPts(pts));
+    let n = 0;
+    for (const lp of pts) { const pl = sh.placements.find(q => q.part === lp.part); add('NC/' + sh.name + '/' + EasyCabLabels.sheetLabelFile(sh.name, ++n), await wsSvgImg(EasyCabLabels.labelSvg(lp.part, { rotate: pl.along === 'v' ? 90 : 0, edges: lp.part.edgeText }), 600, 600)); }
+    say(`Sheet ${sh.sheetNo} of ${sheets.length} done…`);
+  }
+  const rows = [['Part ID', 'Cabinet', 'Cabinet code', 'Part', 'Length', 'Width', 'Thickness', 'Material', 'Edging', 'Program', 'Barcode']].concat(M.parts.map(p => [p.id, p.cabinetNumber, p.cabinetCode, p.name, p.L, p.W, p.T, p.material, wsEdging(p), p.program || '', p.program ? p.program.toUpperCase() : '']));
+  add(job + '-cutlist.csv', rows.map(r => r.map(wsCsv).join(',')).join('\r\n') + '\r\n');
+  say('Making the paperwork PDF…');
+  add(job + ' paperwork.pdf', await wsPaperwork(o, M, sheets));
+  const s0 = sheets[0] ? sheets[0].name : job + '0101N';
+  add('README.txt', [`Job ${job} for ${ordCustomer(o).company || 'customer'} (order ${o.number})`, `${M.parts.length} panels, ${M.parts.filter(p => p.program).length} drilling programs, ${sheets.length} sheets, cut with a ${tool}mm router.`,
+    M.left.length ? 'Left out (drilling not built yet): ' + M.left.map(x => x.u.n + ' ' + x.u.code).join(', ') : '', '',
+    `NC/      SOPH MSK2822A nesting, one set per sheet (e.g. ${s0}): a folder of that sheet's label positions (.pts) and labels in .pts order (${s0}_0001.jpg ...), with the .NC cutting program beside it.`,
+    `Labels/  the same labels per part (${job.toLowerCase()}p0001.jpg ...)`, 'MPR/     SOPH MSZ600CR drilling programs, file name = barcode',
+    `${job} paperwork.pdf  job sheet, one page per cabinet (parts and where each part is nested), one page per sheet with all drilling`, `${job}-cutlist.csv  every panel with size, edging and program`].filter((x, i) => x || i === 3).join('\r\n') + '\r\n');
+  return { M, sheets, files: out };
+}
+function wsMsg(t) { const el = document.getElementById('wsMsg'); if (el) el.textContent = t; }
+const wsTool = () => { const el = document.getElementById('wsRouter'), v = el ? Math.round(+el.value * 100) / 100 : 0; if (!(v >= 8 && v <= 20)) { wsMsg('Enter the router size first (between 8 and 20 mm, e.g. 12 new or 10 sharpened). The nesting is worked out for that size.'); if (el) el.focus(); return 0; } return v; };
+A.wsSave = async t => {
+  const o = (DB.orders || []).find(x => x.id === t.dataset.id); if (!o) return;
+  const tool = wsTool(); if (!tool) return;
+  if (!window.showDirectoryPicker) { toast('This browser cannot save a folder. Use Download zip, or open the portal in Edge or Chrome.'); return; }
+  let root;
+  try { root = await window.showDirectoryPicker({ mode: 'readwrite', id: 'ws-usb' }); } catch (e) { wsMsg('Cancelled.'); return; }
+  try {
+    wsMsg('Building the job folder…');
+    const R = await wsJobFiles(o, wsMsg, tool);
+    let had = false; try { await root.getDirectoryHandle(R.M.job); had = true; } catch (e) { had = false; }
+    if (had && !window.confirm(`A folder ${R.M.job} is already there. Replace it with this job's files?`)) { wsMsg('Not saved: the folder ' + R.M.job + ' was left as it was.'); return; }
+    if (had) await root.removeEntry(R.M.job, { recursive: true });
+    let n = 0;
+    for (const f of R.files) {
+      const bits = f.path.split('/'), name = bits.pop(); let dir = root;
+      for (const b of bits) dir = await dir.getDirectoryHandle(b, { create: true });
+      const fh = await dir.getFileHandle(name, { create: true }), w = await fh.createWritable(); await w.write(f.data); await w.close();
+      if (++n % 20 === 0) wsMsg(`Writing files ${n} of ${R.files.length}…`);
+    }
+    wsMsg(`Saved folder ${R.M.job}: ${R.M.parts.length} panels, ${R.M.parts.filter(p => p.program).length} drilling programs, ${R.sheets.length} sheet${R.sheets.length === 1 ? '' : 's'}, nested for a ${tool}mm router.` + (R.M.left.length ? ` Left out: ${R.M.left.map(x => x.u.n + ' ' + x.u.code).join(', ')}.` : ''));
+  } catch (e) { wsMsg("Couldn't save the folder: " + (e && e.message || e)); }
+};
+A.wsZip = async t => {
+  const o = (DB.orders || []).find(x => x.id === t.dataset.id); if (!o) return;
+  const tool = wsTool(); if (!tool) return;
+  try {
+    wsMsg('Building the job folder…');
+    if (!window.JSZip) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; s.onload = res; s.onerror = () => rej(new Error('the zip tool did not load: check the internet connection')); document.head.appendChild(s); });
+    const R = await wsJobFiles(o, wsMsg, tool), zip = new window.JSZip();
+    R.files.forEach(f => zip.file(f.path, f.data));
+    const blob = await zip.generateAsync({ type: 'blob' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = R.M.job + '.zip'; document.body.appendChild(a); a.click(); a.remove();
+    wsMsg(`Downloaded ${R.M.job}.zip: unzip it onto the USB stick. ${R.M.parts.length} panels, ${R.M.parts.filter(p => p.program).length} drilling programs, ${R.sheets.length} sheet${R.sheets.length === 1 ? '' : 's'}.` + (R.M.left.length ? ` Left out: ${R.M.left.map(x => x.u.n + ' ' + x.u.code).join(', ')}.` : ''));
+  } catch (e) { wsMsg("Couldn't build the files: " + (e && e.message || e)); }
+};
+function wsMachineCard(o) {
+  let M = null; try { M = wsMachine(o); } catch (e) { M = null; }
+  if (!M) return '';
+  const pr = M.parts.filter(p => p.program).length;
+  return `<section class="card"><div class="card-head"><h3>Machine files · job ${esc(M.job)}</h3><span class="tag">${M.parts.length} panels · ${pr} drilling programs</span><span class="spacer"></span>
+    <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600">Router size (mm)<input id="wsRouter" class="input" type="number" step="0.01" min="8" max="20" list="wsRouterOpts" placeholder="e.g. 12" style="width:92px;height:32px"><datalist id="wsRouterOpts"><option value="12"></option><option value="10"></option></datalist></label>
+    ${window.showDirectoryPicker ? `<button class="btn btn-primary btn-sm" data-act="wsSave" data-id="${o.id}"${M.parts.length ? '' : ' disabled'}>${ic('upload', 15)} Save job folder to USB</button>` : ''}<button class="btn btn-secondary btn-sm" data-act="wsZip" data-id="${o.id}"${M.parts.length ? '' : ' disabled'}>Download zip</button></div>
+    <p class="muted" style="font-size:13px;padding:0 16px;margin:0 0 8px">One folder <b>${esc(M.job)}</b>, laid out like the Cabinet Vision jobs: <b>NC</b> (a cutting program per sheet for the nesting machine, with its label positions and labels), <b>MPR</b> (a drilling program per part for the boring machine, file name = barcode, e.g. ${esc(M.job.toLowerCase())}b0001), <b>Labels</b>, the cut list, the paperwork PDF and a README. Type the router size on the machine today first (e.g. 12 new, 10 sharpened): the parts are nested for that size. Then pick the USB stick when asked and the folder is written straight onto it.</p>
+    ${M.left.length ? `<div style="margin:0 16px 12px;padding:10px 12px;border-radius:10px;background:#fff3d6;color:#7a4b00;font-size:13px"><b>Left out of the machine files</b> (drilling not built yet, make these in Cabinet Vision for now):<br>${M.left.map(x => esc(x.u.n + ' · ' + x.u.code + ': ' + x.why)).join('<br>')}</div>` : ''}
+    <p id="wsMsg" class="muted" role="status" style="font-size:13px;padding:0 16px 14px;margin:0"></p></section>`;
+}
 function aWorkshop() {
   const all = (DB.orders || []).slice().sort((a, b) => String(b.submitted || '').localeCompare(String(a.submitted || '')));
   const row = o => { const c = ordCustomer(o), n = (o.units || []).filter(wsOk).length; return `<tr class="click" data-act="go" data-to="a-wsorder:${o.id}"><td class="mono strong">${esc(o.number)}</td><td><div class="strong">${esc(c.company)}</div><div class="muted" style="font-size:12.5px">${esc(o.reference || '')}</div></td><td class="tnum">${esc(fmtDT(o.submitted))}</td><td class="num strong">${(o.units || []).length}</td><td class="num">${n}</td><td>${pill(o.status)}</td></tr>`; };
@@ -16623,7 +17389,7 @@ function aWsOrder(id) {
   };
   return `<button class="btn btn-ghost btn-sm" data-act="go" data-to="a-workshop" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Workshop</button>
   <div class="page-head"><div><h1>Workshop · ${esc(o.number)}</h1><p>${esc(ordCustomer(o).company)}${o.reference ? ' · ' + esc(o.reference) : ''} · ${(o.units || []).length} cabinet${(o.units || []).length === 1 ? '' : 's'} · click a part to see its drilling</p></div><div class="actions"><button class="btn btn-primary btn-sm" data-act="wsAll">${UI.wsOpen ? 'Close all drawings' : 'Show all drawings'}</button><button class="btn btn-secondary btn-sm" data-act="go" data-to="a-order:${o.id}">Open the order</button></div></div>
-  <div class="stack" style="gap:20px">${wsCmpCard(o)}${(o.units || []).map(cab).join('')}</div>`;
+  <div class="stack" style="gap:20px">${wsMachineCard(o)}${wsCmpCard(o)}${(o.units || []).map(cab).join('')}</div>`;
 }
 function adminView(r, p) {
   const u = admin(); if (!u) { UI.session.adminId = null; return adminLoginView(); }
