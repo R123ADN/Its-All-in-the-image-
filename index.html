@@ -10549,16 +10549,17 @@ function ohlPOf(s) {                                                            
   return { id: lay, lay, h, ov: 's', mw: 0, open: lay === 'open1', top: ohlSz(s.top, def.top, 100, 1200), bot: n ? null : ohlSz(s.bot, def.bot, 100, 1200), dr };
 }
 const ohlP = () => { if (!dpSystems().includes(OHL.sys)) OHL.sys = 'Antaro'; return ohlPOf(OHL); };   // older settings said 'none' for no drawers: the layout decides that now
-const ohlOpening = p => Math.round((p.h - p.top - 5 - ohlZone(p) - 5 - 2 * 18) * 10) / 10;   // clear height between the two fixed shelves, where the oven goes
+const ohlOpening = p => Math.round((p.h - (p.top + 10) - (ohlZone(p) - (p.dr ? 4 : 2.5) + 10)) * 10) / 10;   /* the fixed shelves sit 10 past the door (or drawer fronts): CV OHT570TX570B, 2150 - 835 - 725 = 590 */   // clear height between the two fixed shelves, where the oven goes
 const ohlCode = () => { const p = ohlP(), hc = p.h >= 2060 ? 'T' : 'M', sc = OHL.sys === 'Legrabox' ? 'L' : 'A', fr = p.dr ? (p.dr.every(x => x === p.dr[0]) ? p.dr[0] + 'B' : p.dr.join('X')) : p.bot + 'B';   // follows the supplier pattern, e.g. OHM645TX715B, OHMA2DRW645TX355B
   return lgG(OHL) + 'OH' + hc + (p.dr ? sc + p.dr.length + 'DRW' : '') + (p.open ? 'OPEN' : p.top + 'T') + 'X' + fr + mtmTag('ohl'); };
 const ohlOvenTxt = p => 'Oven housing, ' + (p.open ? 'open top' : 'top door ' + p.top);
 const ohlDoors = () => { const p = ohlP(), dw = (OHL.w || 600) - 4, ds = []; if (!p.open) ds.push([dw, p.top]); if (!p.dr) ds.push([dw, p.bot]); return ds; };
 const ohlHinges = () => ohlDoors().length * 2;
+const ohlTopSh = p => p.top >= 825 ? 2 : 1;   /* adjustable shelves in the top section: 2 behind a top door of 825 or more, else 1 (user, 29 Dec 2026; CV OHT570TX570B) */
 const ohlZone = p => (p.dr ? p.dr.reduce((a, b) => a + b, 0) + 3 * (p.dr.length - 1) + 4 : p.bot + 2.5) + (p.fil ? p.fil + 5 : 0);   // the height of the bottom zone: the door, or the drawer fronts with their 3 mm gaps, and any filler
 const ohlArt = (extra, bare) => {
   const p = ohlP(), H = p.h, n = p.dr ? p.dr.length : 0, T = 18, y0 = 150;
-  const zone = ohlZone(p), s1 = y0 + zone + 5 + T, s2 = y0 + H - p.top - 5;
+  const zone = ohlZone(p), s1 = y0 + zone - (p.dr ? 4 : 2.5) + 10, s2 = y0 + H - p.top - 10 + T;   /* the top faces of the two fixed shelves: the bottom one 10 past the bottom fronts, the top one with its underside 10 past the top door (CV) */
   const panels = (p.open ? [] : [[H - 2.5 - p.top, H - 2.5, 't']]).concat(p.dr ? [] : [[2.5, 2.5 + p.bot, 'b']]);
   const r1 = x => String(Math.round(x * 10) / 10);
   let vd = null, hd = null;
@@ -10571,7 +10572,7 @@ const ohlArt = (extra, bare) => {
     v.push([gu, y0 + H, (p.open ? 'Open top ' : 'Top door ') + p.top]);
     vd = v; hd = [[gl + (p.mw ? ST : gap) / 2, 'Opening width 563.6']];
   }
-  return baseArt(OHL.w || 600, OHL.d, H, hArt(OHL.hinge), OHL.v, Object.assign({ golaSet: lgSet(OHL), doors: false, noBack: true, noPost: true, noShelf: false, shelfAt: [s2 + Math.round((y0 + H - T - s2) / 2)].concat(p.dr ? [] : [Math.round(y0 + T + (s1 - T - y0 - T) / 2)]), fullTop: true, noRail: true,   // the top section always has an adjustable shelf (user, 16 Dec 2026)
+  return baseArt(OHL.w || 600, OHL.d, H, hArt(OHL.hinge), OHL.v, Object.assign({ golaSet: lgSet(OHL), doors: false, noBack: true, noPost: true, noShelf: false, shelfAt: (ohlTopSh(p) > 1 ? [1, 2].map(i => s2 + Math.round((y0 + H - T - s2) * i / 3)) : [s2 + Math.round((y0 + H - T - s2) / 2)]).concat(p.dr ? [] : [Math.round(y0 + T + (s1 - T - y0 - T) / 2)]), fullTop: true, noRail: true,   // the top section always has an adjustable shelf (user, 16 Dec 2026)
     fixedShelves: [s1, s2, Math.round(s1 + (s2 - T - s1) / 2 + T / 2)], backParts: [[y0 + T, s1 - T], [s2, y0 + H - T]] /* the third is the loose full depth shelf halfway up the oven opening (user, 16 Dec 2026) */ }, p.dr ? { drawers: { fronts: p.dr.slice(), open: p.dr.map((x, i) => bare ? 0 : i === 0 ? 170 : 0), h: zone - (p.fil ? p.fil + 5 : 0) - 4 + 0, bottom: true }, noFronts: !!bare } : {},
     bare ? {} : { ffOpen: { panels } }, vd ? { vdims: vd, hdims: hd } : {}, extra));
 };
@@ -12960,7 +12961,7 @@ function bkLine(key) {
     l = { name: 'Corner Larder', code: lcCode(), w: LC.w, h: LC.h, d: LC.d, v: LC.v, opt: (LC.side === 'right' ? 'Right' : 'Left') + ' hand blank ' + lcBlankTxt() + ', door ' + lcDoor() + ' x ' + (LC.h - 5) + ' mm, 5 x shelves, ' + lcHinges() + ' x blank corner hinges, ' + tallLegs(LC.w) + ' x legs' + (LC.gola !== 'none' ? ', ' + lgText(LC) : '') };
   } else if (key === 'ohl') {
     const p = ohlP(), n = p.dr ? p.dr.length : 0;
-    l = { name: 'Oven Housing Larder', code: ohlCode(), w: OHL.w || 600, h: p.h, d: OHL.d, v: OHL.v, opt: (p.open ? 'Open top section ' + p.top + ' mm' : 'Top door ' + p.top + ' mm') + ', oven opening ' + ohlOpening(p) + ' mm, ' + (p.dr ? n + ' x ' + OHL.sys + ' drawer' + (n > 1 ? 's' : '') + ' (' + p.dr.join(' + ') + ' mm)' + (p.fil ? ', ' + p.fil + ' mm filler' : '') : 'bottom door ' + p.bot + ' mm') + (ohlDoors().length ? ', ' + OHL.hinge + ' door hinge' : '') + ', 2 x fixed shelf, ' + (p.dr ? '1 x adjustable shelf in the top section, ' : '2 x adjustable shelf (top section and behind the bottom door), ') + '1 x full depth loose shelf in the oven opening, ' + 'back on the top and bottom sections only, ' + ohlHinges() + ' x hinges' + (OHL.gola !== 'none' ? ', ' + lgText(OHL) : '') };
+    l = { name: 'Oven Housing Larder', code: ohlCode(), w: OHL.w || 600, h: p.h, d: OHL.d, v: OHL.v, opt: (p.open ? 'Open top section ' + p.top + ' mm' : 'Top door ' + p.top + ' mm') + ', oven opening ' + ohlOpening(p) + ' mm, ' + (p.dr ? n + ' x ' + OHL.sys + ' drawer' + (n > 1 ? 's' : '') + ' (' + p.dr.join(' + ') + ' mm)' + (p.fil ? ', ' + p.fil + ' mm filler' : '') : 'bottom door ' + p.bot + ' mm') + (ohlDoors().length ? ', ' + OHL.hinge + ' door hinge' : '') + ', 2 x fixed shelf, ' + (p.dr ? ohlTopSh(p) + ' x adjustable shelf in the top section, ' : (ohlTopSh(p) + 1) + ' x adjustable shelf (' + (ohlTopSh(p) > 1 ? ohlTopSh(p) + ' in the top section' : 'top section') + ' and 1 behind the bottom door), ') + '1 x full depth loose shelf in the oven opening, ' + 'back on the top and bottom sections only, ' + ohlHinges() + ' x hinges' + (OHL.gola !== 'none' ? ', ' + lgText(OHL) : '') };
   } else if (key === 'dresser') {
     drsClamp();
     drsSync(); l = { name: 'Dresser', code: drsCode(), w: DRS.w, h: DRS.h, d: DRS.d, v: DRS.v, opt: (drsPair() ? 'Pair of full height doors' : 'Single full height door, ' + DRS.hinge + ' hinge') + ', ' + drsBaseTxt() + ', door height ' + drsDoorH() + ' mm, ' + drsDrawerText().toLowerCase() + (drsRows() ? ', ' + drsDrawerSpec() + ', 1 x fixed shelf on top of the drawers' : '') + ', ' + (DRS.glass ? drsGlassText() : drsShelves() + ' x shelves') + ', ' + (drsPair() ? 4 : 2) + ' x hinges' + (drsSide() ? ', 1 x divider' : '') + (drsHangers() ? ', 2 x hangers, 2 x wall plates, 2 x cover caps' : ', no wall hangers (void under 17)') };
@@ -13629,8 +13630,8 @@ function poUnit0(u) {
   }
   if (k === 'ohl') {                                                                                    // top door, oven opening between two fixed shelves, then a bottom door or drawers; no back
     const p = ohlPOf(Object.assign({}, s, { h: H })), dd = (p.open ? [] : [[w - 4, p.top]]).concat(p.dr ? [] : [[w - 4, p.bot]]);   // the layout and sizes the customer chose
-    const inner = w - 2 * T, zone = ohlZone(p), upBack = p.top + 5 - T, lowBack = zone + 5 - T;      // a back above the top shelf and one below the bottom shelf, none where the oven goes
-    const r = C({ top: 'full', back: false, v: v + T, shelves: p.dr ? 1 : 2 /* 1 adjustable shelf in the top section, and 1 behind a bottom door */, fixed: 2, doors: dd, legs: true, extra: [{ name: 'Back (top section)', l: upBack, w: inner, q: 1 }, { name: 'Back (bottom section)', l: lowBack, w: inner, q: 1 }, { name: 'Loose shelf, full depth (oven opening)', l: inner - 1, w: d - v - T - fe, q: 1, ef: inner - 1, er: inner - 1 }].concat(p.fil ? [{ name: 'Filler panel', l: p.fil, w: w - 4, q: 1, ef: 2 * (w - 4 + p.fil), er: 0 }] : []) });
+    const inner = w - 2 * T, zone = ohlZone(p), upBack = p.top + 10, lowBack = zone - (p.dr ? 4 : 2.5) + 10;   /* user + CV OHT570TX570B (29 Dec 2026): each back = its door (or the drawer fronts with their gaps, plus any filler) + 10, the fixed shelf sits at the far end of the back: 825 door = 835 back, 715 door = 725 back */      // a back above the top shelf and one below the bottom shelf, none where the oven goes
+    const r = C({ top: 'full', back: false, v: v + T, shelves: ohlTopSh(p) + (p.dr ? 0 : 1) /* 1 adjustable shelf in the top section (2 behind an 825 or taller top door), and 1 behind a bottom door */, fixed: 2, doors: dd, legs: true, extra: [{ name: 'Back (top section)', l: upBack, w: inner, q: 1 }, { name: 'Back (bottom section)', l: lowBack, w: inner, q: 1 }, { name: 'Loose shelf, full depth (oven opening)', l: inner - 1, w: d - v - T - fe, q: 1, ef: inner - 1, er: inner - 1 }].concat(p.fil ? [{ name: 'Filler panel', l: p.fil, w: w - 4, q: 1, ef: 2 * (w - 4 + p.fil), er: 0 }] : []) });
     r.f.mp += 12; r.f.pegs += 4;                                                    // 4 pegs for the loose shelf in the oven opening
     if (p.dr) { r.drw = [].concat(...p.dr.map((fh, i) => antDr(1, fh, { h: (s.uh || [])[i], run: s.run, glass: s.uglass, gtype: s.ugtype, hd: s.uhd }))); r.f.runners[s.sys || 'Antaro'] = p.dr.length; } return lgPo(r, s);
   }
@@ -13746,6 +13747,7 @@ function poUnit0(u) {
     const avail = H - 5 - (n - 1) * 3, hs = t.hs ? (H === BASE_H ? t.hs : dpScaleHs(t.hs, H)) : t.fronts.map(x => poR(avail * x));   // an MTM height scales the fronts, keeping the gaps
     const fr = hs.map(x => [w - 4, x]), mg = t.id ? dpMerge(t, s) : -1; if (mg > 0) fr.splice(mg - 1, 2, [w - 4, hs[mg - 1] + 3 + hs[mg]]);   // internal front: the top front and the deep front become one front
     const r = C({ top: 'rail', back: true, shelves: 0, fronts: fr, legs: true });
+    if (t.gola) { const bk = r.parts.find(x => x.name === 'Back'), bp = r.parts.find(x => x.name === 'Base panel'); if (bk) { bk.l = poR(H - T); bk.name = 'Back (fitted between the gables, sits on the base panel, Rafix)'; } if (bp) bp.w = poR(d - v + 2 - fe); }   /* Gola drawer base (user, 29 Dec 2026: same as CV GBD3D900A): back H - 18.2 between the gables on a base panel running to the void (560 on a 610 / 50), held with Rafix */
     r.drw = t.id ? dpDrawers(t, s).map(x => Object.assign(x, { lw: w - 2 * T })) : null; if (s.ct) r.ct = ctFor(w, s.sys || 'Antaro', s.run || DP_RUN_STD);                                                         // each drawer: system, height, runner length, glass sides, internal
     r.f.runners[s.sys || 'Antaro'] = r.drw ? r.drw.filter(x => !x.fo).length : n; return r;          // the internal front has no runners
   }
@@ -16348,9 +16350,13 @@ function wsParts(u) {
   const T = PO_T, k = u.spec.k, s = u.spec.s || {}, H = u.h || BASE_H, D = u.d, v = u.v == null ? 0 : u.v, e = u.edgeType === '0.8mm' ? 0.8 : 2, w = u.w;
   const base = n => n.replace(/\s*\(.*$/, '');
   const P = n => r.parts.find(x => base(x.name) === n);
-  const gab = r.parts.find(x => /^Gable\b/.test(x.name));
-  if (!gab || r.parts.filter(x => /^Gable\b/.test(x.name)).some(x => x.q !== 2 && x !== gab) || gab.q !== 2) return null;
-  const bot = P('Base panel'), top = P('Top panel'), rail = P('Front top rail'), back = r.parts.find(x => /^Back\b/.test(x.name) && Math.abs(x.l - H) < 0.5), shelf = P('Shelf');
+  const gabs = r.parts.filter(x => /^Gable\b/.test(x.name)), gab = gabs.find(x => !/Gola side/.test(x.name)) || gabs[0];
+  if (!gab || gabs.reduce((a, x) => a + x.q, 0) !== 2) return null;
+  const golaG = gabs.some(x => /Gola side/.test(x.name)), golaSide = rh => golaG && (s.gola === 'both' || (s.gola === 'left' && !rh) || (s.gola === 'right' && rh));   /* a larder gable on the Gola side is 20 shallower at the front: every hole moves 20 (CV OHT570TX570B 590 gable) */
+  const golaJ = s.gola === true || /^dp:g/.test(k);                                /* the J profile on a Gola base: the rail sits under the 57 cut (CV GBHL400, GBD3D900A) */
+  const bot = P('Base panel'), top = P('Top panel'), rail = P('Front top rail'), back = r.parts.find(x => /^Back\b/.test(x.name) && (Math.abs(x.l - H) < 0.5 || /Rafix/.test(x.name))), shelf = P('Shelf'), rfx = !!(back && /Rafix/.test(back.name));
+  const backUp = r.parts.find(x => /^Back \(top section\)/.test(x.name)), backLow = r.parts.find(x => /^Back \(bottom section\)/.test(x.name)), fixd = k === 'ohl' ? P('Fixed shelf') : null;
+  const fixX = fixd && backUp && backLow ? [backUp.l - 9.1, H - backLow.l + 9.1] : [];   /* oven housing: the backs run behind the fixed shelves to their far face (CV OHT570TX570B: back 835 / shelf at 826, back 725 / shelf at 1434.2) */
   const V = (what, x, y, d, t, bm) => ({ f: 'V', what, x: poR(x), y: poR(y), d, t, bm: bm || 'LS' });
   const Hh = (what, x, y, bm) => ({ f: 'H', what, x: poR(x), y: poR(y), z: 9.2, d: 8, t: 34, bm });
   const jr = dp => [25, 217, 441].filter(p => p + 32 <= dp - 13);                 /* joint rows across a panel: cam at p, dowel at p + 32 (CV: 25 / 217 / 441) */
@@ -16361,7 +16367,9 @@ function wsParts(u) {
     : (() => { const a = []; for (let x = 25; x <= H - 100; x += 288) a.push(x); return a; })();   /* back cams: base 25 / 313 / 601, wall 900 25 / 299 / 587 / 875, tall 50 to H - 50 evenly, 400 at most */
   const screwY = W => { if (k === 'corner' && w === 1000) return [50, 306, 594, W - 100]; const a = [50]; for (let y = 50 + 192; y < W - 150; y += 192) a.push(y); a.push(W - 100); return a; };
   const nSh = shelf ? shelf.q : 0, g = nSh ? (H - 2 * T - nSh * T) / (nSh + 1) : 0;
-  const unders = Array.from({ length: nSh }, (_, i) => T + (i + 1) * g + (i + 1) * T - (k === 'corner' ? 9 : 0));   /* the corner base shelf sits 9 higher, as CV BCHL1000RB (360.1; user: use the CV rule, 29 Dec 2026) */   /* the shelf underside, from the top: base 369.1, wall 900 238.65 / 459.1 / 679.55 */
+  const secShelves = (a, b, n) => { const gg = (b - a - n * T) / (n + 1); return Array.from({ length: n }, (_, i) => a + (i + 1) * gg + (i + 1) * T); };   /* shelves evenly spaced in a section from face a to face b (CV OHT570TX570B: 290.467 / 562.733, 1796.6) */
+  const unders = fixX.length ? [].concat(secShelves(T, fixX[0] - T / 2, Math.min(nSh, ohlTopSh(ohlPOf(Object.assign({}, s, { h: H }))))), nSh > ohlTopSh(ohlPOf(Object.assign({}, s, { h: H }))) ? secShelves(fixX[1] + T / 2, H - T, nSh - ohlTopSh(ohlPOf(Object.assign({}, s, { h: H })))) : [])
+    : Array.from({ length: nSh }, (_, i) => T + (i + 1) * g + (i + 1) * T - (k === 'corner' ? 9 : golaJ ? 9.1 : 0));   /* Gola base shelf 9.1 higher (CV GBHL400: 360) */   /* the corner base shelf sits 9 higher, as CV BCHL1000RB (360.1; user: use the CV rule, 29 Dec 2026) */   /* the shelf underside, from the top: base 369.1, wall 900 238.65 / 459.1 / 679.55 */
   const sb = shelf ? D - v - T - shelf.w : 0, mode = shelfHoles(s), midSup = !!(back && shelf && (/shelf support holes in the middle/.test(back.name) || (k === 'corner' && shelf.l > 900)));   /* the 1000 corner base: CV drills the back for a middle shelf support too (BCHL1000RB) */
   const todo = [];
   /* hinges: the doors from the top of the gable; the door sits 2.5 below it, and doors stacked one over another have a 5 gap (CV COA 1970: 102.5 / 625 / 1147.5 / 1352.5 / 1867.5) */
@@ -16369,17 +16377,20 @@ function wsParts(u) {
   let hingeX = [];
   if (doors.length && (r.f.hinges || 0) > 0 && !s.undrHinge && !WS_NOGABLEHINGE.includes(k)) {
     const hs = [...new Set(doors.map(d => d.l))].sort((a, b) => b - a);
-    if (hs.length === 1) { const off = k === 'dl' && fronts.length ? 2.5 + fronts[0].l + 5 : 2.5; hingeX = hingeRule(hs[0]).map(c => c + off); }
+    if (hs.length === 1 && golaJ) hingeX = hingeRule(H - 43).map(c => c + 36.5);       /* Gola base: CV hinges at 136.5 / 613.5 on a 720 gable (its door is 677, the portal's is still 715: asked the user) */
+    else if (hs.length === 1) { const off = k === 'dl' && fronts.length ? 2.5 + fronts[0].l + 5 : 2.5; hingeX = hingeRule(hs[0]).map(c => c + off); }
     else if (hs.length === 2 && Math.abs(hs[0] + hs[1] + 5 - (H - 5)) < 1) hingeX = hingeRule(hs[0]).map(c => c + 2.5).concat(hingeRule(hs[1]).map(c => c + 2.5 + hs[0] + 5));
+    else if (k === 'ohl') { const p = ohlPOf(Object.assign({}, s, { h: H })); if (!p.open) hingeX = hingeX.concat(hingeRule(p.top).map(c => c + 2.5)); if (!p.dr) hingeX = hingeX.concat(hingeRule(p.bot).map(c => c + H - 2.5 - p.bot)); }   /* oven housing: the top door 2.5 below the top, the bottom door 2.5 above the bottom (CV OHT570TX570B: doors 825 / 715) */
     else todo.push('hinge positions (doors of different heights: ' + hs.join(' / ') + ')');
   }
-  const pairDoors = w > 600 || hingeSide(s.hinge, w) === 'both' || doors.filter(d => d.l === (doors[0] || {}).l).reduce((a, d) => a + (d.q || 1), 0) > 1;
+  const pairDoors = w > 600 || hingeSide(s.hinge, w) === 'both' || doors.some(d => d.w <= w / 2);   /* a pair = doors half the width or less; stacked doors of the same height are not a pair */
   const side = hingeSide(s.hinge, w);
   /* Antaro runners: 4 holes 19 / 37 / 165 / 261 from the front, the row 49.5 above the bottom of its drawer front (CV B3D600A: 93 / 380.5 / 667.8) */
   let runX = [];
   const sys = Object.keys(r.f.runners || {})[0];
   if (fronts.length && sys) {
     if (sys !== 'Antaro') todo.push(sys + ' runner holes');
+    else if (k === 'dp:gd3' && H === 720) runX = [152, 295, 667.8];               /* Gola 3 drawer: CV GBD3D900A rows */
     else if (/^dp:g/.test(k) || (s.gola && s.gola !== 'none')) todo.push('Gola drawer runner holes');
     else if (doors.length && k !== 'dl') todo.push('runner holes (drawers behind a door)');
     else if (k === 'dl') runX = [2.5 + fronts[0].l - 49.5];
@@ -16394,28 +16405,34 @@ function wsParts(u) {
     if (r.parts.some(x => /^Internal chest top/.test(x.name)) || !fronts.length) todo.push('Java runner holes for an internal chest');
     else { const fl = fronts.map(f => f.l), d0 = doors.length && k !== 'dl' ? doors[0].l + 5 : 0, gap = fl.length > 1 ? (H - 5 - d0 - fl.reduce((a, b) => a + b, 0)) / (fl.length - 1) : 0; let y = 2.5 + d0; fl.forEach(h => { y += h; javaX.push(y - 56.5); y += gap; }); }
   }
-  const inner = r.parts.filter(x => /^(Fixed shelf|Central shelf|Divider|Internal chest top|Pull-out shelf)/.test(x.name)).map(x => base(x.name).toLowerCase());
+  const inner = r.parts.filter(x => x !== fixd && /^(Fixed shelf|Central shelf|Divider|Internal chest top|Pull-out shelf)/.test(x.name)).map(x => base(x.name).toLowerCase());
   if (inner.length) todo.push('the gable joints for the ' + [...new Set(inner)].join(', '));
   const gable = rh => {
     const hs = [], L = gab.l, Xb = L - plinth - 9;
     if (top) jr(top.w).forEach(p => { hs.push(V('Top panel joint (cam bolt)', 9, e + p, 5, 13), V('Top panel joint (dowel)', 9, e + p + 32, 8, dw)); });
-    if (!top && rail) hs.push(V('Top rail joint (cam bolt)', 9, e + 25, 5, 13), V('Top rail joint (cam bolt)', 9, e + rail.w - 39, 5, 13), V('Top rail joint (dowel)', 9, e + 57, 8, 12));
+    const ro = golaJ ? 57 : e;                                                     /* Gola: the rail starts under the J cut, 57 from the front */
+    if (!top && rail) hs.push(V('Top rail joint (cam bolt)', 9, ro + 25, 5, 13), V('Top rail joint (cam bolt)', 9, ro + rail.w - 39, 5, 13), V('Top rail joint (dowel)', 9, ro + 57, 8, 12));
     if (bot) jr(bot.w).forEach(p => { hs.push(V('Base panel joint (cam bolt)', Xb, e + p, 5, 13), V('Base panel joint (dowel)', Xb, e + p + 32, 8, dw)); });
-    if (back) backX.forEach(x => hs.push(V('Back joint (cam bolt)', x, D - v - 9, 5, 13)));
+    if (fixd) fixX.forEach(x => jr(fixd.w).forEach(p => { hs.push(V('Fixed shelf joint (cam bolt)', x, e + p, 5, 13), V('Fixed shelf joint (dowel)', x, e + p + 32, 8, dw)); }));
+    if (back && rfx) [50, 306, back.l - 100].forEach(x => hs.push(V('Back Rafix pin', x, D - v - 8.5, 5, 13)));   /* CV GBD3D900A: 50 / 306 / 601.8 at 551.5 */
+    else if (back) backX.forEach(x => hs.push(V('Back joint (cam bolt)', x, D - v - 9, 5, 13)));
+    if (backUp && backLow) [25, 217, 441].forEach(x => { if (x <= backUp.l - 50) hs.push(V('Back joint (cam bolt)', x, D - v - 9, 5, 13)); if (x <= backLow.l - 50) hs.push(V('Back joint (cam bolt)', H - backLow.l + x, D - v - 9, 5, 13)); });
     if (nSh && mode !== 'fixed') unders.forEach(u0 => { const xs = mode === 'one' ? [0] : mode === 'five' ? [-64, -32, 0, 32, 64] : [-32, 0, 32]; [sb + 30, D - v - T - 30].forEach(y => xs.forEach(o => hs.push(V('Shelf pin', u0 + o, y, 5, 12)))); });
     if (hingeX.length && (pairDoors || (rh ? side === 'right' : side === 'left'))) hingeX.forEach(c => [-16, 16].forEach(o => hs.push(V('Hinge plate', c + o, 37, 5, 12))));
     runX.forEach(x => [19, 37, 165, 261].forEach(y => hs.push(V('Drawer runner', x, y, 5, 12))));
     javaX.forEach(x => [19, 37, 147, 165].forEach(y => hs.push(V('Drawer runner (Java / DTC, Movento)', x, y, 5, 12))));
     if (wall) [74, 106, 138, 170].forEach(x => hs.push(V('Wall hanger', x, D - 11, 10, 14)));
-    if (rh) hs.forEach(h => { h.y = poR(D - h.y); });
-    return { id: rh ? 'rh' : 'lh', name: rh ? 'RH gable' : 'LH gable', l: gab.l, w: gab.w, q: 1, holes: hs, gable: true, axes: 'X from the top end, Y from the front edge' + (rh ? ' (mirrored: Y from the back, as CV draws the RH end)' : ''), edge: e + 'mm on the front edge, 0.8mm on the others', note: todo.length ? 'Not built yet: ' + todo.join(', ') + '.' : '' };
+    const gs = golaSide(rh), GW = gs ? D - 20 : D;
+    if (gs) hs.forEach(h => { h.y = poR(h.y - 20); });
+    if (rh) hs.forEach(h => { h.y = poR(GW - h.y); });
+    return { id: rh ? 'rh' : 'lh', name: (rh ? 'RH gable' : 'LH gable') + (gs ? ' (Gola side, 20 shallower)' : ''), l: gab.l, w: GW, q: 1, holes: hs, gable: true, axes: 'X from the top end, Y from the front edge' + (rh ? ' (mirrored: Y from the back, as CV draws the RH end)' : ''), edge: e + 'mm on the front edge, 0.8mm on the others', note: todo.length ? 'Not built yet: ' + todo.join(', ') + '.' : '' };
   };
   const out = [gable(false), gable(true)];
   const panel = (pt, id, name, legs) => {
     const L = pt.l, W = pt.w, hs = [];
     jr(W).forEach(p => { [34, L - 34].forEach(x => hs.push(V('Cam housing', x, p, 15, 13.2))); [p, p + 32].forEach(y => { hs.push(Hh(y === p ? 'Edge hole (cam bolt)' : 'Edge hole (dowel)', 0, y, 'XP'), Hh(y === p ? 'Edge hole (cam bolt)' : 'Edge hole (dowel)', L, y, 'XM')); }); });
     if (legs) {
-      const n = r.f.legs, cx = [44.8, L - 44.8], fy = 89 - e, by = W - 67.8, c = [[cx[0], fy], [cx[1], fy], [cx[0], by], [cx[1], by]];
+      const n = r.f.legs, cx = [44.8, L - 44.8], fy = 89 - e, by = Math.min(W - 67.8, 460 - e) /* deep cabinets: CV 20481 keeps the back legs 460 from the front */, c = [[cx[0], fy], [cx[1], fy], [cx[0], by], [cx[1], by]];
       if (n >= 5) c.push([L / 2, fy]); if (n >= 6) c.push([L / 2, by]);
       if (n === 2) c.splice(0, 4, [L / 2, fy], [L / 2, by]);
       c.forEach(([x, y]) => [[-32, -32], [32, -32], [-32, 32], [32, 32]].forEach(([a, b]) => hs.push(V('Leg insert', x + a, y + b, 10, 12))));
@@ -16423,12 +16440,21 @@ function wsParts(u) {
     return { id, name, l: L, w: W, q: pt.q, holes: hs, axes: 'X along the length, Y from the front edge', edge: e + 'mm on the front edge' };
   };
   if (bot) out.push(panel(bot, 'base', 'Base panel', (r.f.legs || 0) > 0 && !robe));
+  if (bot && rfx) [100, bot.l / 2, bot.l - 100].forEach(x => out[out.length - 1].holes.push(V('Rafix pin for the back', x, bot.w - 10.5, 5, 13, 'LSU')));   /* CV r75-0029: 100 / 431.8 / 763.6 at 549.5 */
   if (k === 'corner' && w === 1000) {                                              /* the blank panel is screwed through the base panel and the rail (CV BCHL1000RB; mirrored for LB) */
     const lb = /LB/.test(u.code || '') || s.blank === 'left' || s.side === 'left', mx = (pt, x) => lb ? pt.l - x : x, bp = out.find(x => x.id === 'base');
     if (bp) [50, 236.6, 428.6].forEach(x => bp.holes.push(V('Screw for the blank panel', mx(bp, x), 9.4, 5, 18.4, 'LSL')));
     if (bp) bp.note = 'Blank screw positions copied from CV BCHL1000RB (1000 wide only).';
   }
   if (top) out.push(panel(top, 'top', 'Top panel', false));
+  if (fixd && fixX.length) out.push(panel(fixd, 'fix', 'Fixed shelf', false));
+  [[backUp, 'bup', 'top'], [backLow, 'blow', 'bottom']].forEach(([bk, id, at]) => {   /* oven housing backs, one above the top fixed shelf and one below the bottom one (CV r76b0141 / r76b0142) */
+    if (!bk || !fixX.length) return;
+    const L = bk.l, W = bk.w, hs = [];
+    [25, 217, 441].filter(x => x <= L - 50).forEach(x => { const X = x; hs.push(V('Cam housing', X, 34, 15, 13.2), V('Cam housing', X, W - 34, 15, 13.2), Hh('Edge hole (cam bolt)', X, 0, 'YP'), Hh('Edge hole (cam bolt)', X, W, 'YM')); });
+    screwY(W).forEach(y => hs.push(at === 'top' ? V('Screw to the top panel', 9.1, W - y, 5, 18.4, 'LSL') : V('Screw to the base panel', L - 9.1, y, 5, 18.4, 'LSL')));
+    out.push({ id, name: bk.name, l: L, w: W, q: bk.q, holes: hs, axes: 'X from the top end, Y across', edge: 'Not edged' });
+  });
   if (rail && !top) {
     const L = rail.l, W = rail.w, hs = [];
     [39, W - 25].forEach(y => [34, L - 34].forEach(x => hs.push(V('Cam housing', x, y, 15, 13.2))));
@@ -16438,8 +16464,9 @@ function wsParts(u) {
   }
   if (back) {
     const L = back.l, W = back.w, hs = [];
-    backX.forEach(x => { hs.push(V('Cam housing', x, 34, 15, 13.2), V('Cam housing', x, W - 34, 15, 13.2), Hh('Edge hole (cam bolt)', x, 0, 'YP'), Hh('Edge hole (cam bolt)', x, W, 'YM')); });
-    if (bot) screwY(W).forEach(y => hs.push(V('Screw to the base panel', L - 9.1, y, 5, 18.4, 'LSL')));
+    if (rfx) { [50, 306, L - 100].forEach(x => hs.push(V('Rafix housing', x, 9.5, 20, 14.5), V('Rafix housing', x, W - 9.5, 20, 14.5), V('Rafix hole', x, 41.5, 10, 11), V('Rafix hole', x, W - 41.5, 10, 11))); [100, W / 2, W - 100].forEach(y => hs.push(V('Rafix housing (to the base panel)', L - 9.5, y, 20, 14.5), V('Rafix hole', L - 41.5, y, 10, 11))); }   /* CV r75b0027 */
+    else backX.forEach(x => { hs.push(V('Cam housing', x, 34, 15, 13.2), V('Cam housing', x, W - 34, 15, 13.2), Hh('Edge hole (cam bolt)', x, 0, 'YP'), Hh('Edge hole (cam bolt)', x, W, 'YM')); });
+    if (bot && !rfx) screwY(W).forEach(y => hs.push(V('Screw to the base panel', L - 9.1, y, 5, 18.4, 'LSL')));
     if (top) screwY(W).forEach(y => hs.push(V('Screw to the top panel', 9.1, W - y, 5, 18.4, 'LSL')));
     if (midSup) unders.forEach(u0 => [-32, 0, 32].forEach(o => hs.push(V('Shelf pin (middle of the back)', u0 + o, W / 2, 5, 12, 'LSU'))));
     out.push({ id: 'back', name: base(back.name), l: L, w: W, q: back.q, holes: hs, axes: 'X from the top end, Y across', edge: 'Not edged', note: W > 600 && !(k === 'corner' && w === 1000) ? 'The back screws on a back over 600 wide are spaced 192 apart; CV spaced them differently on the 1000 corner base (50 / 306 / 594 / 863.6).' : '' });
@@ -16449,7 +16476,7 @@ function wsParts(u) {
     if (drilled && midSup) hs.push(V('Shelf pin (locking, middle of the back)', L / 2, W - 9, 5, 12));
     out.push({ id: 'shelf', name: 'Shelf' + (drilled ? '' : ' (undrilled, plain pegs)'), l: L, w: W, q: shelf.q, holes: hs, axes: 'X along the length, Y from the front edge', edge: e + 'mm on the front edge' });
   }
-  const used = [gab, bot, top, rail, back, shelf].filter(Boolean); if (rail && top) used.splice(used.indexOf(rail), 1);
+  const used = [...gabs, bot, top, rail, back, shelf].concat(fixX.length ? [fixd, backUp, backLow] : []).filter(Boolean); if (rail && top) used.splice(used.indexOf(rail), 1);
   r.parts.filter(x => !used.includes(x)).forEach((x, i) => out.push({ id: 'x' + i, name: x.name, l: x.l, w: x.w, q: x.q, holes: [], todo: 'Drilling for this part is not built yet.', axes: '', edge: '' }));
   out.forEach(p => { p.t = T; });
   return out;
