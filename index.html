@@ -17015,7 +17015,8 @@ function wsParts(u) {
       let y = 2.5; fl.forEach((h, i) => { y += h; javaK.push(y - (h <= 200 ? 45.5 : i === fl.length - 1 ? 54.7 : 55.5)); y += gap; });
     }
     else if (sys !== 'Antaro') todo.push(sys + ' runner holes');
-    else if (k === 'dp:gd3' && H === 720) runX = [152, 295, 667.8];               /* Gola 3 drawer: CV GBD3D900A rows */
+    else if (k === 'dp:gd3') runX = [152, poR(H - 425), poR(H - 52.2)];            /* Gola 3 drawer: CV GBD3D900A rows 152 / 295 / 667.8 on a 720 (the top one under the J, the others from the bottom like the C cut-out) */
+    else if (k === 'dp:gd2') runX = [poR(H - 425), poR(H - 52.2)];                 /* Gola 2 drawer: the drawer over the C and the bottom drawer sit where they do on the GBD3 (295 / 667.8 on a 720) */
     else if (/^dp:g/.test(k) || (s.gola && s.gola !== 'none')) todo.push('Gola drawer runner holes');
     else if (doors.length && k !== 'dl') todo.push('runner holes (drawers behind a door)');
     else if (k === 'dl') runX = [2.5 + fronts[0].l - 49.5];
@@ -17023,7 +17024,10 @@ function wsParts(u) {
       const fl = fronts.map(f => f.l), gap = fl.length > 1 ? (H - 5 - fl.reduce((a, b) => a + b, 0)) / (fl.length - 1) : 0;
       let y = 2.5; fl.forEach(h => { y += h; runX.push(y - 49.5); y += gap; });
     }
-  } else if (sys) todo.push('internal drawer runner holes');
+  } else if (sys === 'Antaro' && k === 'ohl') {                                     /* oven housing with drawers (e.g. OHMA2DRW645TX355B): ordinary Antaro drawers under the oven, the bottom front 2.5 above the gable bottom, 3 mm gaps, the row 49.5 above each front's bottom */
+    const p = ohlPOf(Object.assign({}, s, { h: H })); let y = H - 2.5;
+    (p.dr || []).slice().reverse().forEach(fh => { runX.push(poR(y - 49.5)); y -= fh + 3; });
+  } else if (sys) todo.push(sys !== 'Antaro' && k === 'ohl' ? sys + ' runner holes' : 'internal drawer runner holes');
   /* Java = DTC drawers on Blum Movento: 4 holes 19 / 37 / 147 / 165 from the front, the row 56.5 above the bottom of its drawer front (CV job 20174, chest gables 161 / 381 / 600.8) */
   let javaX = [];
   if (r.java && r.java.length) {
@@ -17054,11 +17058,12 @@ function wsParts(u) {
     javaK.forEach(x => [37, 69, 261, 293].forEach(y => hs.push(V('Drawer runner (Java kitchen)', x, y, 5, 12))));
     if (wall) [74, 106, 138, 170].forEach(x => hs.push(V('Wall hanger', x, D - 11, 10, 14)));
     const gs = golaSide(rh), GW = gs ? D - 20 : D;
-    if (gs) hs.forEach(h => { h.y = poR(h.y - 20); });
+    if (gs) hs.forEach(h => { if (!/runner/i.test(h.what)) h.y = poR(h.y - 20); });   /* drawer runners on a Gola side gable take their reference from its set-back front edge: 19 / 37 / 165 / 261 from that edge (user, 29 Dec 2026) */
+    const offEdge = gs && hs.some(h => h.y < 3);                                   /* a runner's front hole (19) would fall off a Gola side gable: not built until the fixing is known */
     if (rh) hs.forEach(h => { h.y = poR(GW - h.y); });
     const jn = golaJ ? { x: 0, y: rh ? poR(GW - GOLA_CUT.d) : 0, w: GOLA_CUT.h, h: GOLA_CUT.d } : undefined;   /* the Gola J cut-out, 57 down from the top x 27 in from the front, cut on the nest (the RH end mirrored) */
     const cc = cTop != null ? [{ x: cTop, y: rh ? poR(GW - GOLA_C.d) : 0, w: GOLA_C.h, h: GOLA_C.d }] : undefined;
-    return { id: rh ? 'rh' : 'lh', name: (rh ? 'RH gable' : 'LH gable') + (gs ? ' (Gola side, 20 shallower)' : '') + (jn ? ' (Gola J cut-out ' + GOLA_CUT.d + ' x ' + GOLA_CUT.h + (cc ? ', C cut-out ' + GOLA_C.d + ' x ' + GOLA_C.h : '') + ')' : ''), l: gab.l, w: GW, q: 1, holes: hs, gable: true, notch: jn, cuts: cc, axes: 'X from the top end, Y from the front edge' + (rh ? ' (mirrored: Y from the back, as CV draws the RH end)' : ''), edge: e + 'mm on the front edge, 0.8mm on the others', note: todo.length ? 'Not built yet: ' + todo.join(', ') + '.' : '' };
+    return { id: rh ? 'rh' : 'lh', name: (rh ? 'RH gable' : 'LH gable') + (gs ? ' (Gola side, 20 shallower)' : '') + (jn ? ' (Gola J cut-out ' + GOLA_CUT.d + ' x ' + GOLA_CUT.h + (cc ? ', C cut-out ' + GOLA_C.d + ' x ' + GOLA_C.h : '') + ')' : ''), l: gab.l, w: GW, q: 1, holes: hs, gable: true, notch: jn, cuts: cc, axes: 'X from the top end, Y from the front edge' + (rh ? ' (mirrored: Y from the back, as CV draws the RH end)' : ''), edge: e + 'mm on the front edge, 0.8mm on the others', note: todo.length || offEdge ? 'Not built yet: ' + todo.concat(offEdge ? ['drawer runner holes on the Gola side gable (20 shallower, the front runner hole would be off the edge)'] : []).join(', ') + '.' : '' };
   };
   const out = [gable(false), gable(true)];
   const panel = (pt, id, name, legs) => {
@@ -17276,6 +17281,170 @@ function wsHoleTable(p) {
   const g = {}; p.holes.forEach(h => { const k = h.what + '|' + h.f + '|' + h.d + '|' + h.t + '|' + (h.f === 'H' ? h.bm : ''); (g[k] = g[k] || []).push(h); });
   return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>What</th><th>Hole</th><th class="num">Qty</th><th>Positions (X, Y)</th></tr></thead><tbody>${Object.values(g).map(a => { const h = a[0]; return `<tr><td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${wsCol(h.what)};margin-right:6px"></span>${esc(h.what)}</td><td class="tnum">Ø${h.d} x ${h.t} deep${h.f === 'H' ? ', in the edge (' + h.bm + ')' : ', face'}</td><td class="num tnum">${a.length}</td><td class="tnum" style="font-size:12.5px">${a.map(x => x.x + ', ' + x.y).join(' · ')}</td></tr>`; }).join('')}</tbody></table></div>`;
 }
+/* ---------- 3D view (user, 29 Dec 2026): the cabinet put together from its Workshop parts (the same parts and holes as the machine files), every hole in place.
+   Click a hole to read it (X / Y from its part's reference corner, size, what it is for); click a second hole to measure between them. Explode and see-through to check the joints.
+   World frame, in mm: x across the width from the LH outside face, y up from the gable bottom, z towards the front (depth from the front = -z). ---------- */
+const WS3_LIB = 'https://cdn.jsdelivr.net/npm/three@0.160.0/+esm';
+let WS3 = null;
+const ws3Lib = () => window.__ws3Three || (window.__ws3Three = import(WS3_LIB));
+/* where each part sits: its reference corner (o) and the world directions of its X (u), Y (v) and into-the-board (n, from the drilled face). Heights and depths come from the joint holes in the LH gable. */
+function ws3Place(u, ps) {
+  const T = PO_T, lh = ps.find(p => p.id === 'lh'), rh = ps.find(p => p.id === 'rh');
+  if (!lh || !rh || ['lsh', 'lwall'].includes(u.spec.k)) return null;
+  const Gt = lh.l, w = u.w, Dg = Math.max(lh.w, rh.w), dl = Dg - lh.w, out = [], skipped = [];
+  const W3 = (x, y, dep) => [x, y, -dep];
+  const J = re => lh.holes.filter(h => re.test(h.what));
+  const camY = p => { const c = p.holes.filter(h => /^Cam housing/.test(h.what)).map(h => h.y); return c.length ? Math.min(...c) : 25; };
+  const front = (re, p, dflt) => { const j = J(re); return j.length ? dl + Math.min(...j.map(h => h.y)) - camY(p) : dflt; };
+  const xs = re => [...new Set(J(re).map(h => h.x))].sort((a, b) => a - b);
+  const groups = re => { const a = J(re).map(h => h.x).sort((p, q) => p - q), g = []; a.forEach(x => { const l = g[g.length - 1]; if (l && x - l[l.length - 1] < 40) l.push(x); else g.push([x]); }); return [...new Set(g.map(c => c[Math.floor(c.length / 2)]))]; };
+  out.push({ p: lh, o: W3(T, Gt, dl), u: [0, -1, 0], v: [0, 0, -1], n: [-1, 0, 0] });
+  out.push({ p: rh, o: W3(w - T, Gt, Dg), u: [0, -1, 0], v: [0, 0, 1], n: [1, 0, 0] });
+  const bj = J(/^Back (joint|Rafix pin)/), backFace = bj.length ? dl + bj[0].y - T / 2 : Dg - (u.v || 0) - T;
+  ps.forEach(p => {
+    if (p.id === 'lh' || p.id === 'rh') return;
+    if (p.id === 'base') { const x = xs(/^Base panel joint/)[0]; out.push({ p, o: W3(T, x == null ? 0 : Gt - x - 9, front(/^Base panel joint/, p, 2)), u: [1, 0, 0], v: [0, 0, -1], n: [0, 1, 0] }); }
+    else if (p.id === 'top') { const x = xs(/^Top panel joint/)[0]; out.push({ p, o: W3(T, x == null ? Gt : Gt - x + 9, front(/^Top panel joint/, p, 2)), u: [1, 0, 0], v: [0, 0, -1], n: [0, -1, 0] }); }
+    else if (p.id === 'fix') { const f = front(/^Fixed shelf joint/, p, 2); xs(/^Fixed shelf joint/).forEach(x => out.push({ p, o: W3(T, Gt - x + T / 2, f), u: [1, 0, 0], v: [0, 0, -1], n: [0, -1, 0] })); }
+    else if (p.id === 'rail') { const j = J(/^Top rail joint \(cam/), ro = j.length ? dl + Math.min(...j.map(h => h.y)) - 25 : 2; out.push({ p, o: W3(T, Gt, ro + p.w), u: [1, 0, 0], v: [0, 0, 1], n: [0, -1, 0] }); }
+    else if (/^(back|bup|btop|blow|brem)$/.test(p.id)) {
+      let top = Gt;
+      if (p.id === 'blow') top = p.l;
+      if (p.id === 'brem') { const r = J(/^Removable back Rafix/); if (r.length) top = Gt - (Math.min(...r.map(h => h.x)) - 50); }
+      out.push({ p, o: W3(T, top, backFace), u: [0, -1, 0], v: [1, 0, 0], n: [0, 0, -1] });
+    }
+    else if (p.id === 'shelf') {
+      const pins = J(/^Shelf pin/), sf = pins.length ? dl + Math.min(...pins.map(h => h.y)) - 30 : Dg - (u.v || 0) - T - p.w;
+      let at = groups(/^Shelf pin/);
+      if (!at.length) { const n = p.q || 1, gp = (Gt - 2 * T - n * T) / (n + 1); at = Array.from({ length: n }, (_, i) => T + (i + 1) * gp + (i + 1) * T); }
+      at.slice(0, p.q || at.length).forEach(u0 => out.push({ p, o: W3(T + 0.5, Gt - u0, sf), u: [1, 0, 0], v: [0, 0, -1], n: [0, 1, 0] }));
+    }
+    else skipped.push(p.name);
+  });
+  return { items: out, skipped, size: [w, Gt, Dg] };
+}
+function ws3Open(u, ps) {
+  const pl = ws3Place(u, ps);
+  if (!pl) { toast('The 3D view for this cabinet comes later (L shapes and shaped cabinets)', { err: true }); return; }
+  ws3Close();
+  const el = document.createElement('div'); el.id = 'ws3';
+  el.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(20,18,15,.55);display:grid;place-items:center';
+  el.innerHTML = `<div style="position:relative;width:min(1400px,96vw);height:min(900px,92vh);background:#f6f4ef;border-radius:14px;overflow:hidden;display:grid;grid-template-columns:1fr 320px">
+    <div id="ws3c" style="position:relative;min-width:0;cursor:grab"><div id="ws3wait" style="position:absolute;inset:0;display:grid;place-items:center;color:#6b6457">Loading the 3D view…</div></div>
+    <aside style="border-left:1px solid #e4ded3;padding:14px;overflow:auto;font-size:13px;line-height:1.45;background:#fff">
+      <div style="display:flex;align-items:center;gap:8px"><b style="font-size:15px">${esc(u.n + ' · ' + u.code)}</b><span style="flex:1"></span><button class="btn btn-ghost btn-sm btn-icon" data-act="ws3Close" aria-label="Close">${ic('x', 18)}</button></div>
+      <div class="muted" style="margin:2px 0 10px">${u.w} x ${u.h || BASE_H} x ${u.d} · drag to turn, right-drag (or Shift) to move, wheel to zoom</div>
+      <div class="muted" style="font-size:12px;margin-bottom:4px">View:</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px">${[['iso', '3D'], ['front', 'Front'], ['side', 'Side'], ['top', 'Top']].map(([k, t]) => `<button class="btn btn-secondary btn-sm" style="width:100%;min-width:0;padding:0 4px" data-act="ws3View" data-v="${k}">${t}</button>`).join('')}</div>
+      <label class="muted" style="font-size:12px;display:block">Explode: <input id="ws3ex" type="range" min="0" max="400" value="0" style="width:100%"></label>
+      <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="ws3see" checked> See-through boards</label>
+      <label style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><input type="checkbox" id="ws3lab"> Name the parts</label>
+      <div id="ws3info" style="border-top:1px solid #eee;padding-top:10px"><b>Click a hole</b> to see where it is, measured from its part's reference corner (the black dot).<br>Click a second hole to measure between the two. Click a board to see the part.</div>
+      ${pl.skipped.length ? `<div class="muted" style="font-size:12px;margin-top:10px">Not shown in 3D yet: ${esc([...new Set(pl.skipped)].join(', '))}</div>` : ''}
+    </aside></div>`;
+  document.body.appendChild(el);
+  el.addEventListener('click', e => { if (e.target === el) ws3Close(); });
+  ws3Lib().then(THREE => ws3Build(THREE, el, pl, u)).catch(e => { const w = el.querySelector('#ws3wait'); if (w) w.textContent = 'The 3D view could not load (needs the internet): ' + e.message; });
+}
+function ws3Close() { if (WS3 && WS3.stop) WS3.stop(); WS3 = null; const el = document.getElementById('ws3'); if (el) el.remove(); }
+A.ws3Close = () => ws3Close();
+A.ws3View = t => { if (WS3) WS3.view(t.dataset.v); };
+A.ws3 = t => {
+  const o = (DB.orders || []).find(x => x.id === t.dataset.o); if (!o) return;
+  const u = (o.units || [])[+t.dataset.i]; if (!u) return;
+  wsForOrder(o); const ps = wsParts(u); if (!ps) { toast('No drilling for this cabinet yet', { err: true }); return; }
+  ws3Open(u, ps);
+};
+function ws3Build(THREE, el, pl, cab) {
+  const host = el.querySelector('#ws3c'), wait = el.querySelector('#ws3wait'); if (wait) wait.remove();
+  const info = el.querySelector('#ws3info'), V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); host.appendChild(renderer.domElement);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#f6f4ef');
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xb8ad9a, 1.1)); const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(1500, 2500, 2000); scene.add(sun);
+  const camera = new THREE.PerspectiveCamera(35, 1, 10, 50000);
+  const [SW, SH, SD] = pl.size, centre = new THREE.Vector3(SW / 2, SH / 2, -SD / 2);
+  const boardMat = new THREE.MeshStandardMaterial({ color: 0xe9dcc3, roughness: 0.8, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide });
+  const lineMat = new THREE.LineBasicMaterial({ color: 0x6b5b45 });
+  const parts = [], holes = [];
+  pl.items.forEach(it => {
+    const p = it.p, T = p.t || PO_T, g = new THREE.Group(), m = new THREE.Matrix4();
+    const U = V3(it.u), Vv = V3(it.v), N = V3(it.n), O = V3(it.o);
+    m.makeBasis(U, Vv, N); m.setPosition(O);
+    const pts = EasyCabNest.outline({ L: p.l, W: p.w, notch: p.notch, cuts: p.cuts }), sh = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: T, bevelEnabled: false });
+    const mesh = new THREE.Mesh(geo, boardMat); mesh.userData = { part: p, it }; g.add(mesh);
+    g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), lineMat));
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(5, 12, 8), new THREE.MeshBasicMaterial({ color: 0x111111 })); g.add(dot);   /* the part's reference corner (X 0, Y 0) */
+    (p.holes || []).forEach(h => {
+      const len = Math.max(1, h.t), r = Math.max(1.2, h.d / 2), z = h.z == null ? 9.2 : h.z;
+      let s, ax;
+      if (h.f === 'V') { s = new THREE.Vector3(h.x, h.y, 0); ax = new THREE.Vector3(0, 0, 1); }
+      else { s = new THREE.Vector3(h.x, h.y, z); ax = ({ XP: new THREE.Vector3(1, 0, 0), XM: new THREE.Vector3(-1, 0, 0), YP: new THREE.Vector3(0, 1, 0), YM: new THREE.Vector3(0, -1, 0) })[h.bm] || new THREE.Vector3(1, 0, 0); }
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 20), new THREE.MeshStandardMaterial({ color: new THREE.Color(wsCol(h.what || '')), roughness: 0.5 }));
+      cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), ax); cyl.position.copy(s).addScaledVector(ax, len / 2);
+      cyl.userData = { part: p, h, it, start: s.clone() }; g.add(cyl); holes.push(cyl);
+    });
+    g.matrixAutoUpdate = false; g.matrix.copy(m);
+    const c = new THREE.Vector3(p.l / 2, p.w / 2, T / 2).applyMatrix4(m), dir = c.clone().sub(centre); dir.lengthSq() > 1 ? dir.normalize() : dir.set(0, 0, 1);
+    g.userData = { base: m.clone(), dir, part: p, centre: c };
+    scene.add(g); parts.push(g);
+  });
+  /* part name labels (sprites) */
+  const labels = [];
+  const LK = Math.max(SW, SH, SD) * 0.04;
+  const mkLabel = (txt, at) => { const cv = document.createElement('canvas'), cx = cv.getContext('2d'); cx.font = 'bold 44px Arial'; const tw = Math.ceil(cx.measureText(txt).width) + 36; cv.width = tw; cv.height = 80; cx.font = 'bold 44px Arial'; cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, tw, 80); cx.strokeStyle = '#6b5b45'; cx.lineWidth = 4; cx.strokeRect(2, 2, tw - 4, 76); cx.fillStyle = '#1d1a16'; cx.fillText(txt, 18, 56); const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: false, toneMapped: false })); sp.renderOrder = 10; sp.scale.set(LK * tw / 80, LK, 1); sp.position.copy(at); sp.visible = false; scene.add(sp); labels.push({ sp, at: at.clone() }); };
+  parts.forEach(g => mkLabel(g.userData.part.name.replace(/\s*\(.*$/, ''), g.userData.centre));
+  /* camera: orbit around the cabinet */
+  const R = Math.max(SW, SH, SD) * 2.4; let th = -0.6, ph = 1.15, dist = R; const target = centre.clone();
+  const place = () => { camera.position.set(target.x + dist * Math.sin(ph) * Math.sin(th), target.y + dist * Math.cos(ph), target.z + dist * Math.sin(ph) * Math.cos(th)); camera.lookAt(target); };
+  const views = { iso: [-0.6, 1.15], front: [0, Math.PI / 2], side: [-Math.PI / 2, Math.PI / 2], top: [0, 0.02] };
+  const view = k => { const v = views[k] || views.iso; th = v[0]; ph = v[1]; dist = R; target.copy(centre); place(); };
+  const size = () => { const w = host.clientWidth, h = host.clientHeight; renderer.setSize(w, h); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); };
+  size(); view('iso');
+  const cv = renderer.domElement; let drag = null, moved = false;
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey }; moved = false; cv.setPointerCapture(e.pointerId); host.style.cursor = 'grabbing'; });
+  cv.addEventListener('pointermove', e => {
+    if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) moved = true; drag.x = e.clientX; drag.y = e.clientY;
+    if (drag.pan) { const k = dist / 900, right = new THREE.Vector3().subVectors(camera.position, target).cross(camera.up).normalize(); target.addScaledVector(right, dx * k).addScaledVector(camera.up, dy * k); }
+    else { th -= dx * 0.008; ph = Math.min(Math.PI - 0.02, Math.max(0.02, ph - dy * 0.008)); }
+    place();
+  });
+  cv.addEventListener('pointerup', e => { host.style.cursor = 'grab'; const was = drag; drag = null; if (was && !moved) pick(e); });
+  cv.addEventListener('wheel', e => { e.preventDefault(); dist = Math.min(R * 4, Math.max(150, dist * (e.deltaY > 0 ? 1.12 : 0.89))); place(); }, { passive: false });
+  /* explode and see-through */
+  const exEl = el.querySelector('#ws3ex'), seeEl = el.querySelector('#ws3see'), labEl = el.querySelector('#ws3lab');
+  const explode = () => { const k = +exEl.value; parts.forEach(g => { const m = g.userData.base.clone(), d = g.userData.dir; m.elements[12] += d.x * k; m.elements[13] += d.y * k; m.elements[14] += d.z * k; g.matrix.copy(m); }); labels.forEach((l, i) => { const d = parts[i].userData.dir; l.sp.position.copy(l.at).addScaledVector(d, k); }); };
+  exEl.addEventListener('input', explode);
+  seeEl.addEventListener('change', () => { boardMat.opacity = seeEl.checked ? 0.45 : 1; boardMat.depthWrite = !seeEl.checked; boardMat.needsUpdate = true; });
+  labEl.addEventListener('change', () => labels.forEach(l => { l.sp.visible = labEl.checked; }));
+  /* picking: a hole shows its place on its part; two holes give the distance between them */
+  const ray = new THREE.Raycaster(), sel = [], hiMat = new THREE.MeshStandardMaterial({ color: 0xff2d2d, emissive: 0x991111 });
+  const worldOf = c => c.userData.start.clone().applyMatrix4(c.parent.matrix);
+  const holeTxt = c => { const p = c.userData.part, h = c.userData.h; return `<b>${esc(h.what || 'Hole')}</b><br>${esc(p.name)}<br><span class="tnum">X ${h.x} · Y ${h.y}</span> <span class="muted">(${esc(p.axes || '')})</span><br>Ø${h.d} x ${h.t} deep${h.f === 'H' ? ', in the edge (' + h.bm + '), ' + (h.z == null ? 9.2 : h.z) + ' from the face' : ', in the face'}`; };
+  const pick = e => {
+    const r = cv.getBoundingClientRect(), m = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(m, camera);
+    const hh = ray.intersectObjects(holes, false)[0];
+    if (hh) {
+      const c = hh.object; if (sel.length === 2) { sel.forEach(s => { s.material = s.userData.mat; }); sel.length = 0; }
+      c.userData.mat = c.userData.mat || c.material; c.material = hiMat; sel.push(c);
+      let html = holeTxt(sel[0]);
+      if (sel.length === 2) {
+        const a = worldOf(sel[0]), b = worldOf(sel[1]), d = a.distanceTo(b), ex = +exEl.value ? ' <span class="muted">(explode is on: set it to 0 for true distances between parts)</span>' : '';
+        html += `<hr style="border:0;border-top:1px solid #eee;margin:8px 0">${holeTxt(sel[1])}<hr style="border:0;border-top:1px solid #eee;margin:8px 0"><b>Between the two holes: ${poR(d)} mm</b>${ex}<br><span class="tnum">across ${poR(Math.abs(b.x - a.x))} · up ${poR(Math.abs(b.y - a.y))} · deep ${poR(Math.abs(b.z - a.z))}</span>` + (sel[0].userData.part === sel[1].userData.part ? `<br><span class="tnum">on the part: X ${poR(Math.abs(sel[1].userData.h.x - sel[0].userData.h.x))} · Y ${poR(Math.abs(sel[1].userData.h.y - sel[0].userData.h.y))}</span>` : '');
+      } else html += '<div class="muted" style="margin-top:6px">Click another hole to measure between them.</div>';
+      info.innerHTML = html; return;
+    }
+    const bb = ray.intersectObjects(parts.map(g => g.children[0]), false)[0];
+    if (bb) { const p = bb.object.userData.part; info.innerHTML = `<b>${esc(p.name)}</b><br><span class="tnum">${p.l} x ${p.w} x ${p.t || PO_T}</span> · ${p.holes.length} holes<br><span class="muted">${esc(p.axes || '')}${p.edge ? ' · Edging: ' + esc(p.edge) : ''}</span><br>The black dot is its X 0 · Y 0 corner.`; }
+  };
+  let raf = 0, alive = true; const loop = () => { if (!alive) return; renderer.render(scene, camera); raf = requestAnimationFrame(loop); }; loop();
+  const ro = new ResizeObserver(size); ro.observe(host);
+  const key = e => { if (e.key === 'Escape') ws3Close(); }; document.addEventListener('keydown', key);
+  WS3 = { view, stop: () => { alive = false; cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('keydown', key); renderer.dispose(); }, scene, camera, parts, holes, pick, renderer };
+}
 /* ---------- the pages ---------- */
 /* ---------- Machine files (user, 29 Dec 2026): one job folder per order, laid out like the CV / STM job folders (R22), to copy on a USB stick for the nesting and boring machines.
    The job name is P + the order number (OR-2026-00010 = P10): programs p10b0001 ..., labels p10p0001 ..., sheets P100101N ..., so they never clash with Cabinet Vision's R numbers (user: "start with our codes").
@@ -17291,7 +17460,7 @@ function wsMachine(o) {
     let ps = null; try { ps = wsParts(u); } catch (e) { ps = null; }
     if (!ps) { left.push({ u, why: 'its drilling is not built yet (diagonal, angled, curved and internal chest cabinets come later)' }); return; }
     const bad = ps.filter(p => (p.todo && !/post/i.test(p.name) && !(WS_UNDRILLED[u.spec.k] || []).some(re => re.test(p.name))) || /^Not built yet/.test(p.note || ''));
-    if (bad.length) { left.push({ u, why: bad.map(p => p.name + ': ' + String(p.todo || p.note).replace(/^Not built yet: /, '') ).join('; ') + ' not built yet' }); return; }
+    if (bad.length) { const why = [...new Set(bad.map(p => String(p.todo || p.note).replace(/^Not built yet: /, '').replace(/^Drilling for this part is not built yet\.?$/, p.name + ' drilling').replace(/\.\s*$/, '')))]; left.push({ u, why: why.join('; ') + ' (not built yet)' }); return; }
     const r = (() => { try { return poUnit(u); } catch (e) { return null; } })(), wall = !!(r && (r.f.hangers || 0) > 0);
     const col = ocList().find(c => c.id === u.colourId) || (DB.cabColours || []).find(c => c.id === u.colourId);
     const mat = col ? col.code + ' ' + col.name : String(u.colour || 'Board');
@@ -17509,10 +17678,10 @@ function aWsOrder(id) {
   if (!o) return `<div class="empty"><h4>Order not found</h4><button class="btn btn-secondary btn-sm" data-act="go" data-to="a-workshop">Back to Workshop</button></div>`;
   wsForOrder(o);
   const C = WS_CMP[o.id], cvFor = (u, p) => C ? C.rows.filter(r => !r.none && r.u === u && r.p.id === p.id) : [];
-  const cab = u => {
+  const cab = (u, ui) => {
     const ps = wsParts(u), r = (() => { try { return poUnit(u); } catch (e) { return null; } })(), f = (r && r.f) || {};
     const hw = [['Legs', f.legs], ['Plinth clips', f.clips], ['Hinges', f.hinges], ['Cams and bolts', f.mp], ['Dowels', f.wd], ['Shelf pins', f.pegs], ['Wall hangers', f.hangers]].filter(x => x[1] > 0).map(x => x[0] + ' ' + x[1]).join(' · ');
-    const head = `<div class="card-head"><h3>${esc(u.n + ' · ' + u.code)}</h3><span class="muted" style="font-size:13px">${esc(u.name || '')} · ${u.w} x ${u.h || BASE_H} x ${u.d}${u.v ? ', void ' + u.v : ''} · ${esc(u.opt || '')} · ${esc(u.edgeType || '2mm')} edging</span><span class="spacer"></span>${ps ? `<span class="tag">${ps.length} parts</span>` : ''}</div>`;
+    const head = `<div class="card-head"><h3>${esc(u.n + ' · ' + u.code)}</h3><span class="muted" style="font-size:13px">${esc(u.name || '')} · ${u.w} x ${u.h || BASE_H} x ${u.d}${u.v ? ', void ' + u.v : ''} · ${esc(u.opt || '')} · ${esc(u.edgeType || '2mm')} edging</span><span class="spacer"></span>${ps ? `<span class="tag">${ps.length} parts</span>${['lsh', 'lwall'].includes(u.spec.k) ? '' : `<button class="btn btn-primary btn-sm" data-act="ws3" data-o="${o.id}" data-i="${ui}">${ic('box', 15)} 3D view</button>`}` : ''}</div>`;
     if (!ps) return `<section class="card">${head}<p class="muted" style="padding:0 16px 16px;margin:0">Drilling for this cabinet is not built yet (L shape, diagonal, angled, curved and internal chest cabinets come later).</p></section>`;
     const checked = WS_CHECKED[u.spec.k];
     return `<section class="card">${head}<div style="padding:0 16px 6px" class="muted"><span style="font-size:13px">${esc(hw)}${checked ? ' · rules checked against CV on ' + esc(checked) : ''}</span></div>
@@ -17521,7 +17690,7 @@ function aWsOrder(id) {
   };
   return `<button class="btn btn-ghost btn-sm" data-act="go" data-to="a-workshop" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Workshop</button>
   <div class="page-head"><div><h1>Workshop · ${esc(o.number)}</h1><p>${esc(ordCustomer(o).company)}${o.reference ? ' · ' + esc(o.reference) : ''} · ${(o.units || []).length} cabinet${(o.units || []).length === 1 ? '' : 's'} · click a part to see its drilling</p></div><div class="actions"><button class="btn btn-primary btn-sm" data-act="wsAll">${UI.wsOpen ? 'Close all drawings' : 'Show all drawings'}</button><button class="btn btn-secondary btn-sm" data-act="go" data-to="a-order:${o.id}">Open the order</button></div></div>
-  <div class="stack" style="gap:20px">${wsMachineCard(o)}${wsCmpCard(o)}${(o.units || []).map(cab).join('')}</div>`;
+  <div class="stack" style="gap:20px">${wsMachineCard(o)}${wsCmpCard(o)}${(o.units || []).map((u, i) => cab(u, i)).join('')}</div>`;
 }
 function adminView(r, p) {
   const u = admin(); if (!u) { UI.session.adminId = null; return adminLoginView(); }
