@@ -14180,7 +14180,7 @@ function poUnit0(u) {
   }
   if (k === 'wine') return C({ top: 'rail', back: true, shelves: 2, legs: true, approx: true, note: 'Wine rack parts are an estimate (2 shelves)' });
   if (k === 'oven') {
-    const r = C({ top: 'none', back: false, shelves: 0, fixed: 1, fronts: s.drawer ? [[w - 4, 115]] : [], legs: true });      // the fixed shelf comes with or without the drawer
+    const r = C({ top: 'rail', back: false, shelves: 0, fixed: 1, fronts: s.drawer ? [[w - 4, 115]] : [], legs: true });      // the fixed shelf comes with or without the drawer; a front top rail like a base unit (CV 18640 600_BUOHA, user 30 Dec 2026)
     const fx = r.parts.find(p => /^Fixed shelf/.test(p.name)); if (fx) fx.w = poR(d - v - T - fe);   /* no back (user, 29 Dec 2026), but the oven shelf stops 18.2 short of the void, as CV 18640 600_BUOHA (489.8 deep on a 560, 68.2 from the back) */
     if (s.drawer) { r.drw = antDr(1, 115, { h: 'N' }); r.f.runners[s.sys || 'Antaro'] = 1; } return r;
   }
@@ -16984,6 +16984,7 @@ const WS_NOGABLEHINGE = ['corner', 'lc', 'cwall'];                              
    The normal rows are 25 / 217 / 441 (cam, dowel 32 behind, the dowel 13 or more from the back edge). When a set-back or a shallow cabinet leaves room for only one, the second pair moves forward so its dowel is that same distance from the back edge (240.8 Gola wall base: 25 and 195). */
 const wsRows = (dp, m) => { const a = [25, 217, 441].filter(p => p + 32 <= dp - m); if (a.length < 2) { const p2 = Math.floor(dp - m - 32); if (p2 >= 25 + 64) return [25, p2]; } return a; };
 /* a lighting groove read from the part name ("lighting groove 4 x 10, ..., centred on depth" or "... 80 from the front"): a line the full length of the part, Y from the front edge (mirrored on an RH gable) */
+const WS_BACK_EDGE = '0.8mm on the top and bottom edges (X 0 and X end), not on the sides';   /* every back is edged top and bottom (user, 30 Dec 2026); the labels already mark it so (LABEL_EDGES back: left / right = I) */
 const WS_GROOVE_W = 6;   /* the groove is cut as CV cuts it: one pass of the 6mm router, so 6 wide (user, 29 Dec 2026: "do it as cv for now", to check on Monday) */
 const wsGroove = (name, L, W, mirror) => { const m = /lighting groove (\d+(?:\.\d+)?) x (\d+(?:\.\d+)?)/.exec(name || ''); if (!m || /along the slope/.test(name)) return null; const f = /(\d+(?:\.\d+)?) from the front/.exec(name), y0 = /centred on depth/.test(name) || !f ? W / 2 : +f[1], y = poR(mirror ? W - y0 : y0); return { x0: 0, y0: y, x1: L, y1: y, w: WS_GROOVE_W, d: +m[2], face: 'drilled' }; };
 const wsWallBackX = H => { if (H <= 400) return [H - 313, H - 217, H - 25].filter(x => x >= 25); if (H < 700) return [H - 441, H - 217, H - 25].filter(x => x >= 25); const a = []; for (let x = H - 25; x >= 25; x -= 288) a.push(x); if (Math.min(...a) - 25 >= 150) a.push(25); return a.sort((p, q) => p - q); };   /* the wall back joints from the bottom (see wsParts) */
@@ -17129,19 +17130,19 @@ function wsParts(u) {
     const L = bk.l, W = bk.w, hs = [];
     [25, 217, 441].filter(x => x <= L - 50).forEach(x => { const X = x; hs.push(V('Cam housing', X, 34, 15, 13.2), V('Cam housing', X, W - 34, 15, 13.2), Hh('Edge hole (cam bolt)', X, 0, 'YP'), Hh('Edge hole (cam bolt)', X, W, 'YM')); });
     screwY(W).forEach(y => hs.push(at === 'top' ? V('Screw to the top panel', 9.1, W - y, 5, 18.4, 'LSL') : V('Screw to the base panel', L - 9.1, y, 5, 18.4, 'LSL')));
-    out.push({ id, name: bk.name, l: L, w: W, q: bk.q, holes: hs, axes: 'X from the top end, Y across', edge: 'Not edged' });
+    out.push({ id, name: bk.name, l: L, w: W, q: bk.q, holes: hs, axes: 'X from the top end, Y across', edge: WS_BACK_EDGE });
   });
   if (topBack && fixX.length) {                                                    /* CV r40b0122 (563.6 x 172) / r40b0182 (297.1 x 563.6): cams into the gables, screws into the top panel */
     const L = topBack.l, W = topBack.w, hs = [], xs = k === 'ff' ? [25, L - 51] : jr(L);
     xs.forEach(x => hs.push(V('Cam housing', x, 34, 15, 13.2), V('Cam housing', x, W - 34, 15, 13.2), Hh('Edge hole (cam bolt)', x, 0, 'YP'), Hh('Edge hole (cam bolt)', x, W, 'YM')));
     if (k === 'ff') hs.push(Hh('Edge hole (dowel)', 57, 0, 'YP'), Hh('Edge hole (dowel)', 57, W, 'YM'));
     screwY(W).forEach(y => hs.push(V('Screw to the top panel', 9.1, W - y, 5, 18.4, 'LSL')));
-    out.push({ id: 'btop', name: base(topBack.name) + (k === 'ff' ? ' (top section)' : ''), l: L, w: W, q: topBack.q, holes: hs, axes: 'X from the top end, Y across', edge: 'Not edged' });
+    out.push({ id: 'btop', name: base(topBack.name) + (k === 'ff' ? ' (top section)' : ''), l: L, w: W, q: topBack.q, holes: hs, axes: 'X from the top end, Y across', edge: WS_BACK_EDGE });
   }
   if (remBack) {                                                                   /* CV r40b0119: Rafix housings 9.5 in, holes 41.5 in, 50 and 300 down */
     const L = remBack.l, W = remBack.w, hs = [];
     [50, L - 100].forEach(x => hs.push(V('Rafix housing', x, 9.5, 20, 14.5), V('Rafix housing', x, W - 9.5, 20, 14.5), V('Rafix hole', x, 41.5, 10, 11), V('Rafix hole', x, W - 41.5, 10, 11)));
-    out.push({ id: 'brem', name: remBack.name, l: L, w: W, q: remBack.q, holes: hs, axes: 'X from the top end, Y across', edge: 'Not edged' });
+    out.push({ id: 'brem', name: remBack.name, l: L, w: W, q: remBack.q, holes: hs, axes: 'X from the top end, Y across', edge: WS_BACK_EDGE });
   }
   if (rail && !top) {
     const L = rail.l, W = rail.w, hs = [];
@@ -17157,7 +17158,7 @@ function wsParts(u) {
     if (bot && !rfx) screwY(W).forEach(y => hs.push(V('Screw to the base panel', L - 9.1, y, 5, 18.4, 'LSL')));
     if (top) screwY(W).forEach(y => hs.push(V('Screw to the top panel', 9.1, W - y, 5, 18.4, 'LSL')));
     if (midSup) unders.forEach(u0 => [-32, 0, 32].forEach(o => hs.push(V('Shelf pin (middle of the back)', u0 + o, W / 2, 5, 12, 'LSU'))));
-    out.push({ id: 'back', name: base(back.name), l: L, w: W, q: back.q, holes: hs, routes: wall ? [{ x: 83, y: 18, dia: 18 }, { x: 83, y: poR(W - 18), dia: 18 }] : undefined /* wall backs: the two 18 holes for the wall hanger covers / adjusters, routed on the nest (CV R04) */, axes: 'X from the top end, Y across', edge: 'Not edged', note: W > 600 && !(k === 'corner' && w === 1000) ? 'The back screws on a back over 600 wide are spaced 192 apart; CV spaced them differently on the 1000 corner base (50 / 306 / 594 / 863.6).' : '' });
+    out.push({ id: 'back', name: base(back.name), l: L, w: W, q: back.q, holes: hs, routes: wall ? [{ x: 83, y: 18, dia: 18 }, { x: 83, y: poR(W - 18), dia: 18 }] : undefined /* wall backs: the two 18 holes for the wall hanger covers / adjusters, routed on the nest (CV R04) */, axes: 'X from the top end, Y across', edge: WS_BACK_EDGE, note: W > 600 && !(k === 'corner' && w === 1000) ? 'The back screws on a back over 600 wide are spaced 192 apart; CV spaced them differently on the 1000 corner base (50 / 306 / 594 / 863.6).' : '' });
   }
   if (shelf) {
     const L = shelf.l - (WS_PEG === 7.5 ? 1 : 0), W = shelf.w - (WS_PEG === 7.5 ? 1 : 0) /* Regency 7.5mm pegs: CV cuts the shelf 1mm smaller each way (CV 20062: 761.6 x 535.8) */, drilled = !s.undrShelf && mode !== 'fixed' && WS_PEG === 5, hs = drilled ? [[9.5, 30], [9.5, W - 30], [L - 9.5, 30], [L - 9.5, W - 30]].map(([x, y]) => V('Shelf pin (locking)', x, y, 5, 12)) : [];
@@ -17212,7 +17213,7 @@ function wsPartsL(u, r) {
     scr.forEach(y => hs.push(V('Screw to the base panel', L - 9.1, y, 5, 18.4, 'LSL'), V('Screw to the top panel', 9.1, Lx - y, 5, 18.4, 'LSL')));
     if (sh) { const my = gEnd === 'far' ? sh.l / 2 : W - T - sh.l / 2; unders.forEach(u0 => [-32, 0, 32].forEach(o => hs.push(V('Shelf support through the back', u0 + o, my, 5, 18.4, 'LSL')))); }   /* CV: 406.55 / 407.05 */
     if (gEnd === 'near') [100, L - 338, L - 50].forEach(x => hs.push(V('Screw into the other back', x, W - 9.1, 5, 18.4, 'LSL')));   /* CV r40b0032: 100 / 382 / 670 */
-    return { id, name: pt.name, l: L, w: W, q: pt.q, holes: hs, routes: wall ? [{ x: 83, y: gEnd === 'far' ? poR(W - 18) : 18, dia: 18 }] : undefined /* L corner wall: the hanger cover hole only at the gable end of each back (the hangers are on the gables) */, axes: 'X from the top end, Y across', edge: 'Not edged' };
+    return { id, name: pt.name, l: L, w: W, q: pt.q, holes: hs, routes: wall ? [{ x: 83, y: gEnd === 'far' ? poR(W - 18) : 18, dia: 18 }] : undefined /* L corner wall: the hanger cover hole only at the gable end of each back (the hangers are on the gables) */, axes: 'X from the top end, Y across', edge: WS_BACK_EDGE };
   };
   const out = [gable(false), gable(true), lpanel(bot, 'base', 'Base panel (L shape)', (r.f.legs || 0) > 0), lpanel(top, 'top', 'Top panel (L shape)', false), back(bA, 'backA', 'far'), back(bB, 'backB', 'near')];
   if (sh) out.push({ id: 'shelf', name: 'Shelf (L shape, undrilled)', l: sh.l, w: sh.w, q: sh.q, notch: ns, holes: [], axes: '', edge: e + 'mm on the two front edges of the notch' });
