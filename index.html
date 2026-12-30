@@ -1381,6 +1381,10 @@ body.rp-open .demo-bar{display:none!important}
     } else {
       o.push(`<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="none" stroke="#000" stroke-width="1.2"/>`);
     }
+    for (const g of part.grooves || []) {
+      // lighting groove routed on the nest: a dashed line along it
+      o.push(`<line x1="${X(g.x0).toFixed(1)}" y1="${Y(g.y0).toFixed(1)}" x2="${X(g.x1).toFixed(1)}" y2="${Y(g.y1).toFixed(1)}" stroke="#000" stroke-width="1.4" stroke-dasharray="6 3"/>`);
+    }
     for (const r of part.routes || []) {
       // holes routed on the nesting machine (e.g. hanging-bracket access in wall-unit backs): CV draws a cross
       const px = X(r.x), py = Y(r.y), k = 5;
@@ -1776,8 +1780,22 @@ body.rp-open .demo-bar{display:none!important}
       '//MATERIAL : ' + sheet.material,
       '//TEXTURE:',
       `//LABELWIDTH:${o.labelW}LABELDEPTH:${o.labelD}`,
-    ].concat(HEADER);
+    ];
     const order = cutOrder(sheet, o);
+    // 0. lighting grooves first, with the 6mm router (as CV: T6, two passes, half depth then full depth, the full length of the part)
+    const grv = [];
+    for (const pl of order) for (const g of pl.part.grooves || []) { const a = toSheet(pl, g.x0, g.y0), b = toSheet(pl, g.x1, g.y1); grv.push({ a: [-a[0], -a[1]], b: [-b[0], -b[1]], d: g.d }); }
+    if (grv.length) {
+      const t1 = HEADER.indexOf('T1 (SOPH 12MM FLAT ROUTER)');
+      L.push(...HEADER.slice(0, t1), 'T6 (SOPH 6MM ROUTER)', 'G43 H6', 'M3 S24000', 'M9 (ROUTER HD DOWN)', 'M175 (HOOD DOWN)');
+      const xy = p => 'X' + nc(p[0]) + ' Y' + nc(p[1]);
+      for (const g of grv) {
+        L.push('G0 ' + xy(g.a), 'G0 Z25.', 'G0 Z5.', 'G1 Z' + nc(-g.d / 2) + ' F3000', 'G1 ' + xy(g.b) + ' F10000', 'G0 Z25.');
+        L.push('G0 ' + xy(g.a), 'G0 Z0.', 'G1 Z' + nc(-g.d) + ' F3000', 'G1 ' + xy(g.b) + ' F10000', 'G0 Z25.');
+      }
+      L.push('M7 (DRILL UNIT UP)', 'M45 (Main spindle stop and Dust hood lift)', ...HEADER.slice(t1));
+      L.atSafe = true;
+    } else L.push(...HEADER);
     // 1. router holes (before anything is cut free)
     for (const pl of order) for (const h of pl.part.routes || []) {
       const [u, v] = toSheet(pl, h.x, h.y);
@@ -10991,11 +11009,12 @@ CH.crvDim = t => { const k = t.dataset.k; const v = Math.round(+t.value); if (!i
 /* Kitchen > All Bases: Built Under Oven Housing, 600 wide. Open oven space on top, with or
    without a drawer underneath (Antaro, Legrabox or Merivo). Codes: 600_BUOH, 600_BUOHA, 600_BUOHL. */
 const OVEN = { drawer: false, sys: 'Antaro', w: 600, d: 570, v: 50 };
-const OVEN_DRAWER_H = 115;                                         // the shelf height below adds 150, the leg height the picture stands the unit on
+const OVEN_SHELF_UP = 104.2;   /* the oven shelf underside above the gable bottom (CV 18640 600_BUOHA, 29 Dec 2026) */
+const OVEN_DRAWER_H = 115;                                        // the shelf height below adds 150, the leg height the picture stands the unit on
 const ovenCode = () => (OVEN.gola ? 'G' : '') + (!OVEN.drawer ? '600_BUOH' : '600_BUOH' + ({ Antaro: 'A', Legrabox: 'L', Merivo: 'M' })[OVEN.sys]);   // Gola: G in front (my naming)
 const ovenArt = (extra, bare) => baseArt(OVEN.w, OVEN.d, BASE_H, 'left', OVEN.v, Object.assign({ gola: !!OVEN.gola }, OVEN.drawer
-  ? { doors: false, noBack: true, shelfAt: 150 + 4 + OVEN_DRAWER_H + 14, drawers: { fronts: [1], open: [bare ? 0 : 170], h: OVEN_DRAWER_H, bottom: true }, noFronts: !!bare }
-  : { doors: false, noBack: true, shelfN: 0, fixedShelfAt: 150 + 4 + OVEN_DRAWER_H + 14 }, extra));      // an oven housing has no back; the fixed shelf the oven stands on is always supplied, at the same height with or without the drawer
+  ? { doors: false, noBack: true, shelfAt: 150 + OVEN_SHELF_UP + 18, drawers: { fronts: [1], open: [bare ? 0 : 170], h: OVEN_DRAWER_H, bottom: true }, noFronts: !!bare }
+  : { doors: false, noBack: true, shelfN: 0, fixedShelfAt: 150 + OVEN_SHELF_UP + 18 }, extra));      // an oven housing has no back; the fixed shelf the oven stands on is always supplied, at the same height with or without the drawer
 function ovenPick(sel) {
   const opt = (act, v, text, on) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 0;min-width:0;font-size:12px;white-space:nowrap;${sel(on)}" data-act="${act}" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${text}</button>`;
   return `<div class="muted">Drawer type:</div><div class="row" style="gap:6px;flex-wrap:wrap">${[['none', 'No drawer', !OVEN.drawer]].concat(dpSystems().map(x => [x, x + ' drawer', OVEN.drawer && OVEN.sys === x])).map(([v, t, on]) => `<button class="btn btn-secondary btn-sm" style="flex:1 1 auto;min-width:max-content;padding:0 10px;font-size:12px;white-space:nowrap;${sel(on)}" data-act="ovenType" data-v="${v}">${on ? '&#9745;' : '&#9744;'} ${t}</button>`).join('')}</div>`;
@@ -13810,14 +13829,24 @@ function cOrderDone(id) {
 }
 /* admin: all orders, and one order */
 const ORD_FLOW = ['Submitted', 'Under Review', 'Approved', 'Completed'];
-function ordRow(o) { const c = ordCustomer(o); return `<tr class="click" data-act="go" data-to="a-order:${o.id}"><td class="mono strong">${esc(o.number)}</td><td><div class="strong">${esc(c.company)}</div><div class="muted" style="font-size:12.5px">${esc(o.reference || c.contact || '')}</div></td><td class="tnum">${esc(fmtDT(o.submitted))}</td><td class="num strong">${o.units.length}</td><td>${pill(o.status)}</td></tr>`; }
+/* Archive (user, 30 Dec 2026): a rejected order can be moved off the Orders list into the archive, and restored from there. Only the flag o.archived changes; the order is kept. */
+const ordArchBtn = o => salesOnly() ? '' : o.archived ? `<button class="btn btn-secondary btn-sm" data-act="ordArchive" data-id="${o.id}" data-v="0">Restore</button>` : o.status === 'Rejected' ? `<button class="btn btn-secondary btn-sm" data-act="ordArchive" data-id="${o.id}" data-v="1">Move to archive</button>` : '';
+function ordRow(o) { const c = ordCustomer(o); return `<tr class="click" data-act="go" data-to="a-order:${o.id}"><td class="mono strong">${esc(o.number)}</td><td><div class="strong">${esc(c.company)}</div><div class="muted" style="font-size:12.5px">${esc(o.reference || c.contact || '')}</div></td><td class="tnum">${esc(fmtDT(o.submitted))}</td><td class="num strong">${o.units.length}</td><td>${pill(o.status)}</td><td style="text-align:right;white-space:nowrap">${ordArchBtn(o)}</td></tr>`; }
+A.ordArchive = (t, e) => {
+  if (e && e.stopPropagation) e.stopPropagation();
+  const o = (DB.orders || []).find(x => x.id === t.dataset.id); if (!o) return;
+  const on = t.dataset.v === '1'; if (on && o.status !== 'Rejected') return toast('Only a rejected order can be archived.', { err: 1 });
+  const u = admin(); o.archived = on; o.updated = now(); o.timeline.push({ at: now(), text: on ? 'Moved to the archive' : 'Restored from the archive', by: u ? u.name : 'Staff' });
+  save(); refreshMain(); toast('Order ' + o.number + (on ? ' moved to the archive' : ' restored to Orders'));
+};
+A.ordArchView = t => { UI.ordArch = t.dataset.v === '1'; UI.ordPage = 1; render(); window.scrollTo(0, 0); };
 function aOrderList() {
-  const all = DB.orders || [], fresh = all.filter(o => o.status === 'Submitted').length, per = 6, pages = Math.max(1, Math.ceil(all.length / per));      // 6 orders a page
+  const every = DB.orders || [], arch = !!UI.ordArch, nArch = every.filter(o => o.archived).length, all = every.filter(o => !!o.archived === arch), fresh = all.filter(o => o.status === 'Submitted').length, per = 6, pages = Math.max(1, Math.ceil(all.length / per));      // 6 orders a page
   UI.ordPage = Math.min(Math.max(1, UI.ordPage || 1), pages); const pg = UI.ordPage, list = all.slice((pg - 1) * per, pg * per);
   const pbtn = (p, txt, dis, on) => `<button class="btn ${on ? 'btn-primary' : 'btn-secondary'} btn-sm" data-act="ordPage" data-p="${p}" ${dis ? 'disabled' : ''} style="min-width:36px">${txt}</button>`;
   const pager = pages < 2 ? '' : `<div class="row" style="gap:6px;justify-content:space-between;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--line)"><span class="muted" style="font-size:13px">Orders ${(pg - 1) * per + 1}-${Math.min(pg * per, all.length)} of ${all.length}</span><div class="row" style="gap:6px;flex-wrap:wrap">${pbtn(pg - 1, 'Previous', pg === 1)}${Array.from({ length: pages }, (_, i) => pbtn(i + 1, i + 1, false, i + 1 === pg)).join('')}${pbtn(pg + 1, 'Next', pg === pages)}</div></div>`;
-  return `<div class="page-head"><div><h1>Orders</h1><p>Every order submitted through New Orders · ${fresh} new</p></div><div class="actions"><button class="btn btn-primary" data-act="orders">${ic('plus', 16)} New order</button></div></div>
-  <section class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Order</th><th>Customer</th><th>Submitted</th><th class="num">Cabinets</th><th>Status</th></tr></thead><tbody>${list.map(ordRow).join('') || `<tr><td colspan="5"><div class="empty"><div class="ico">${ic('file', 22)}</div><h4>No orders yet</h4><p>Orders appear here as soon as one is submitted from New Orders.</p></div></td></tr>`}</tbody></table></div>${pager}</section>`;
+  return `<div class="page-head"><div><h1>${arch ? 'Archived orders' : 'Orders'}</h1><p>${arch ? 'Rejected orders moved off the Orders list · ' + all.length : 'Every order submitted through New Orders · ' + fresh + ' new'}</p></div><div class="actions">${arch ? `<button class="btn btn-secondary" data-act="ordArchView" data-v="0">${ic('arrowL', 16)} Back to orders</button>` : `<button class="btn btn-secondary" data-act="ordArchView" data-v="1">Archive (${nArch})</button><button class="btn btn-primary" data-act="orders">${ic('plus', 16)} New order</button>`}</div></div>
+  <section class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Order</th><th>Customer</th><th>Submitted</th><th class="num">Cabinets</th><th>Status</th><th></th></tr></thead><tbody>${list.map(ordRow).join('') || `<tr><td colspan="6"><div class="empty"><div class="ico">${ic('file', 22)}</div><h4>${arch ? 'The archive is empty' : 'No orders yet'}</h4><p>${arch ? 'A rejected order can be moved here from the Orders list.' : 'Orders appear here as soon as one is submitted from New Orders.'}</p></div></td></tr>`}</tbody></table></div>${pager}</section>`;
 }
 A.ordPage = t => { UI.ordPage = +t.dataset.p || 1; render(); window.scrollTo(0, 0); 
 }
@@ -13829,7 +13858,7 @@ function aOrder(id) {
   const actions = `<div class="stack" style="gap:10px">${so ? `<p class="muted" style="margin:0">Status: <b>${esc(o.status)}</b>. Discount and delivery are set by the office.</p>` : `<h4 style="margin:0">Discount and delivery</h4>${ordAdminFields(o, o.id)}<h4 style="margin:6px 0 0">Status</h4><div class="row" style="gap:6px;flex-wrap:wrap">${steps}</div>`}<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-act="orderPdf" data-id="${o.id}">${ic('download', 15)} Download PDF</button>${so ? '' : `<button class="btn btn-secondary btn-sm" data-act="orderPo" data-id="${o.id}">${ic('download', 15)} Purchase Order (PDF)</button><button class="btn btn-secondary btn-sm" data-act="orderCabList" data-id="${o.id}">${ic('download', 15)} Cabinet List (PDF)</button><button class="btn btn-secondary btn-sm" data-act="orderDrwList" data-id="${o.id}">${ic('download', 15)} Drawer List (PDF)</button><button class="btn btn-secondary btn-sm" data-act="orderHingeList" data-id="${o.id}">${ic('download', 15)} Hinge List (PDF)</button>`}<button class="btn btn-secondary btn-sm" data-act="ordCsv" data-id="${o.id}">${ic('download', 15)} Download cabinets (CSV)</button></div></div>
     <div><h4 style="margin:0 0 6px">Timeline</h4>${o.timeline.slice().reverse().map(t => `<div class="muted" style="font-size:13px">${esc(fmtDT(t.at))} · ${esc(t.text)}${t.by ? ' · ' + esc(t.by) : ''}</div>`).join('')}</div>`;
   return `<button class="btn btn-ghost btn-sm" data-act="go" data-to="a-orderlist" style="margin:-6px 0 10px -8px">${ic('arrowL', 16)} Orders</button>
-  <div class="page-head"><div><h1>Order ${esc(o.number)}</h1><p>${esc(ordCustomer(o).company)} · ${o.units.length} cabinet${o.units.length === 1 ? '' : 's'}</p></div></div>
+  <div class="page-head"><div><h1>Order ${esc(o.number)}</h1><p>${esc(ordCustomer(o).company)} · ${o.units.length} cabinet${o.units.length === 1 ? '' : 's'}${o.archived ? ' · in the archive' : ''}</p></div><div class="actions">${ordArchBtn(o)}</div></div>
   <div class="stack" style="gap:20px">${ordSummaryCard(o, o.units, { actions })}<section class="card"><div class="card-head"><h3>Cabinets</h3><span class="spacer"></span><span class="tag">${o.units.length}</span></div>${ordUnitsTable(o.units)}</section>${ordDoorsCard(o)}</div>`;
 }
 /* ---------- Door order: the doors of an order, by door company, for purchasing to send to the supplier ---------- */
@@ -14152,6 +14181,7 @@ function poUnit0(u) {
   if (k === 'wine') return C({ top: 'rail', back: true, shelves: 2, legs: true, approx: true, note: 'Wine rack parts are an estimate (2 shelves)' });
   if (k === 'oven') {
     const r = C({ top: 'none', back: false, shelves: 0, fixed: 1, fronts: s.drawer ? [[w - 4, 115]] : [], legs: true });      // the fixed shelf comes with or without the drawer
+    const fx = r.parts.find(p => /^Fixed shelf/.test(p.name)); if (fx) fx.w = poR(d - v - T - fe);   /* no back (user, 29 Dec 2026), but the oven shelf stops 18.2 short of the void, as CV 18640 600_BUOHA (489.8 deep on a 560, 68.2 from the back) */
     if (s.drawer) { r.drw = antDr(1, 115, { h: 'N' }); r.f.runners[s.sys || 'Antaro'] = 1; } return r;
   }
   if (k === 'dlw') {                                                                                    // walk-in larder: L-shaped base, diagonal top, backs on both walls, shelves on both wings, 150 wide wine rack, one diagonal door
@@ -16953,6 +16983,9 @@ const WS_NOGABLEHINGE = ['corner', 'lc', 'cwall'];                              
 /* UNIVERSAL (user, 29 Dec 2026): every panel joined to the gables (top, base, fixed shelf) has at least 2 cams and 2 dowels each end, so the cabinet is stable.
    The normal rows are 25 / 217 / 441 (cam, dowel 32 behind, the dowel 13 or more from the back edge). When a set-back or a shallow cabinet leaves room for only one, the second pair moves forward so its dowel is that same distance from the back edge (240.8 Gola wall base: 25 and 195). */
 const wsRows = (dp, m) => { const a = [25, 217, 441].filter(p => p + 32 <= dp - m); if (a.length < 2) { const p2 = Math.floor(dp - m - 32); if (p2 >= 25 + 64) return [25, p2]; } return a; };
+/* a lighting groove read from the part name ("lighting groove 4 x 10, ..., centred on depth" or "... 80 from the front"): a line the full length of the part, Y from the front edge (mirrored on an RH gable) */
+const WS_GROOVE_W = 6;   /* the groove is cut as CV cuts it: one pass of the 6mm router, so 6 wide (user, 29 Dec 2026: "do it as cv for now", to check on Monday) */
+const wsGroove = (name, L, W, mirror) => { const m = /lighting groove (\d+(?:\.\d+)?) x (\d+(?:\.\d+)?)/.exec(name || ''); if (!m || /along the slope/.test(name)) return null; const f = /(\d+(?:\.\d+)?) from the front/.exec(name), y0 = /centred on depth/.test(name) || !f ? W / 2 : +f[1], y = poR(mirror ? W - y0 : y0); return { x0: 0, y0: y, x1: L, y1: y, w: WS_GROOVE_W, d: +m[2], face: 'drilled' }; };
 const wsWallBackX = H => { if (H <= 400) return [H - 313, H - 217, H - 25].filter(x => x >= 25); if (H < 700) return [H - 441, H - 217, H - 25].filter(x => x >= 25); const a = []; for (let x = H - 25; x >= 25; x -= 288) a.push(x); if (Math.min(...a) - 25 >= 150) a.push(25); return a.sort((p, q) => p - q); };   /* the wall back joints from the bottom (see wsParts) */
 const wsRbX = (H, L) => { const t0 = H / 2 - 15 - L / 2; return [t0 + 50, t0 + L - 100]; };   /* the fridge freezer's removable back: 770 from the top of a 1970 cabinet, Rafix 50 and 300 down it (CV 19327, 18557, 18226) */
 const PEG75_RX = /regency/i;   /* customers who always use special 7.5mm shelf pegs: shelf holes 7.5 in the gables, shelves not drilled (user, 29 Dec 2026, CV job 20062 Regency) */
@@ -16971,8 +17004,9 @@ function wsParts(u) {
   const golaW = s.gola === true && (k === 'wall' || k === 'wallg'), golaJ = (s.gola === true && !golaW) || /^dp:g/.test(k);   /* a Gola wall has no J cut: only its base panel sits 22 back */                                /* the J profile on a Gola base: the rail sits under the 57 cut (CV GBHL400, GBD3D900A) */
   const bot = P('Base panel'), top = P('Top panel'), rail = P('Front top rail'), back = r.parts.find(x => /^Back\b/.test(x.name) && (Math.abs(x.l - H) < 0.5 || /Rafix/.test(x.name))), shelf = P('Shelf'), rfx = !!(back && /Rafix/.test(back.name));
   const topBack = k === 'ff' ? P('Back') : k === 'mwall' ? r.parts.find(x => /^Back\b/.test(x.name) && x.l < H - 1) : null, remBack = k === 'ff' ? P('Removable back') : null;   /* fridge freezer / microwave wall: a back from the top edge to the underside of the fixed shelf (CV 19327 FFM60070/30, WM600MICRO) */
-  const backUp = k === 'ff' ? null : r.parts.find(x => /^Back \(top section\)/.test(x.name)), backLow = r.parts.find(x => /^Back \(bottom section\)/.test(x.name)), fixd = k === 'ohl' || topBack ? P('Fixed shelf') : null;
-  const fixX = fixd && backUp && backLow ? [backUp.l - 9.1, H - backLow.l + 9.1] : fixd && topBack ? [topBack.l - T / 2] : [];
+  const backUp = k === 'ff' ? null : r.parts.find(x => /^Back \(top section\)/.test(x.name)), backLow = r.parts.find(x => /^Back \(bottom section\)/.test(x.name)), fixd = k === 'ohl' || k === 'oven' || topBack ? P('Fixed shelf') : null;
+  const fixX = fixd && k === 'oven' ? [poR(H - OVEN_SHELF_UP - T / 2)]   /* built-under oven housing: the oven shelf underside 104.2 above the gable bottom, the N drawer under it (CV 18640 600_BUOHA: shelf at 254.2 on 150 legs) */
+    : fixd && backUp && backLow ? [backUp.l - 9.1, H - backLow.l + 9.1] : fixd && topBack ? [topBack.l - T / 2] : [];
   const fixO = k === 'mwall' ? 0 : e;                                              /* the microwave shelf runs to the gable front (CV: 25 / 217), the fridge shelf is set back like the top (27 / 219 / 443) */   /* oven housing: the backs run behind the fixed shelves to their far face (CV OHT570TX570B: back 835 / shelf at 826, back 725 / shelf at 1434.2) */
   const V = (what, x, y, d, t, bm) => ({ f: 'V', what, x: poR(x), y: poR(y), d, t, bm: bm || 'LS' });
   const Hh = (what, x, y, bm) => ({ f: 'H', what, x: poR(x), y: poR(y), z: 9.2, d: 8, t: 34, bm });
@@ -16986,7 +17020,7 @@ function wsParts(u) {
   const glassN = !shelf && k === 'wallg' ? Math.round((r.f.glassPegs || 0) / 4) : 0;   /* glass shelves are bought in, but the gables are drilled for their pegs like a wall shelf (CV 19327 WMG500: 53 / 264.8) */
   const nSh = shelf ? shelf.q : glassN, g = nSh ? (H - 2 * T - nSh * T) / (nSh + 1) : 0;
   const secShelves = (a, b, n) => { const gg = (b - a - n * T) / (n + 1); return Array.from({ length: n }, (_, i) => a + (i + 1) * gg + (i + 1) * T); };   /* shelves evenly spaced in a section from face a to face b (CV OHT570TX570B: 290.467 / 562.733, 1796.6) */
-  const unders = fixX.length ? [].concat(secShelves(T, fixX[0] - T / 2, Math.min(nSh, ohlTopSh(ohlPOf(Object.assign({}, s, { h: H }))))), nSh > ohlTopSh(ohlPOf(Object.assign({}, s, { h: H }))) ? secShelves(fixX[1] + T / 2, H - T, nSh - ohlTopSh(ohlPOf(Object.assign({}, s, { h: H })))) : [])
+  const unders = fixX.length && k !== 'oven' ? [].concat(secShelves(T, fixX[0] - T / 2, Math.min(nSh, ohlTopSh(ohlPOf(Object.assign({}, s, { h: H }))))), nSh > ohlTopSh(ohlPOf(Object.assign({}, s, { h: H }))) ? secShelves(fixX[1] + T / 2, H - T, nSh - ohlTopSh(ohlPOf(Object.assign({}, s, { h: H })))) : [])
     : Array.from({ length: nSh }, (_, i) => T + (i + 1) * g + (i + 1) * T - (k === 'corner' ? 9 : golaJ ? 9.1 : 0));   /* Gola base shelf 9.1 higher (CV GBHL400: 360) */   /* the corner base shelf sits 9 higher, as CV BCHL1000RB (360.1; user: use the CV rule, 29 Dec 2026) */   /* the shelf underside, from the top: base 369.1, wall 900 238.65 / 459.1 / 679.55 */
   const sb = shelf ? D - v - T - shelf.w : glassN ? 23 : 0, mode = shelfHoles(s), midSup = !!(back && shelf && (/shelf support holes in the middle/.test(back.name) || (k === 'corner' && shelf.l > 900)));   /* the 1000 corner base: CV drills the back for a middle shelf support too (BCHL1000RB) */
   const todo = [];
@@ -17018,6 +17052,7 @@ function wsParts(u) {
     else if (k === 'dp:gd3') runX = [152, poR(H - 425), poR(H - 52.2)];            /* Gola 3 drawer: CV GBD3D900A rows 152 / 295 / 667.8 on a 720 (the top one under the J, the others from the bottom like the C cut-out) */
     else if (k === 'dp:gd2') runX = [poR(H - 425), poR(H - 52.2)];                 /* Gola 2 drawer: the drawer over the C and the bottom drawer sit where they do on the GBD3 (295 / 667.8 on a 720) */
     else if (/^dp:g/.test(k) || (s.gola && s.gola !== 'none')) todo.push('Gola drawer runner holes');
+    else if (k === 'oven') runX = [poR(H - 52.2)];                                  /* built-under oven housing: one N drawer at the bottom, on the bottom drawer's runner row (CV 18640 600_BUOHA guide at 201.2 on 150 legs; CV B3D600A bottom row 667.8) */
     else if (doors.length && k !== 'dl') todo.push('runner holes (drawers behind a door)');
     else if (k === 'dl') runX = [2.5 + fronts[0].l - 49.5];
     else {
@@ -17061,9 +17096,10 @@ function wsParts(u) {
     if (gs) hs.forEach(h => { if (!/runner/i.test(h.what)) h.y = poR(h.y - 20); });   /* drawer runners on a Gola side gable take their reference from its set-back front edge: 19 / 37 / 165 / 261 from that edge (user, 29 Dec 2026) */
     const offEdge = gs && hs.some(h => h.y < 3);                                   /* a runner's front hole (19) would fall off a Gola side gable: not built until the fixing is known */
     if (rh) hs.forEach(h => { h.y = poR(GW - h.y); });
+    const gp = gabs.find(g => rh ? /\(right gable\)/.test(g.name) : /\(left gable\)/.test(g.name)) || gabs.find(g => /lighting groove/.test(g.name) && !/\((left|right) gable\)/.test(g.name)) || null, gv = gp ? wsGroove(gp.name, gab.l, GW, rh) : null;   /* a robe's lighting groove down the inside of a gable: on the drilled face, routed on the nest */
     const jn = golaJ ? { x: 0, y: rh ? poR(GW - GOLA_CUT.d) : 0, w: GOLA_CUT.h, h: GOLA_CUT.d } : undefined;   /* the Gola J cut-out, 57 down from the top x 27 in from the front, cut on the nest (the RH end mirrored) */
     const cc = cTop != null ? [{ x: cTop, y: rh ? poR(GW - GOLA_C.d) : 0, w: GOLA_C.h, h: GOLA_C.d }] : undefined;
-    return { id: rh ? 'rh' : 'lh', name: (rh ? 'RH gable' : 'LH gable') + (gs ? ' (Gola side, 20 shallower)' : '') + (jn ? ' (Gola J cut-out ' + GOLA_CUT.d + ' x ' + GOLA_CUT.h + (cc ? ', C cut-out ' + GOLA_C.d + ' x ' + GOLA_C.h : '') + ')' : ''), l: gab.l, w: GW, q: 1, holes: hs, gable: true, notch: jn, cuts: cc, axes: 'X from the top end, Y from the front edge' + (rh ? ' (mirrored: Y from the back, as CV draws the RH end)' : ''), edge: e + 'mm on the front edge, 0.8mm on the others', note: todo.length || offEdge ? 'Not built yet: ' + todo.concat(offEdge ? ['drawer runner holes on the Gola side gable (20 shallower, the front runner hole would be off the edge)'] : []).join(', ') + '.' : '' };
+    return { id: rh ? 'rh' : 'lh', name: (rh ? 'RH gable' : 'LH gable') + (gs ? ' (Gola side, 20 shallower)' : '') + (jn ? ' (Gola J cut-out ' + GOLA_CUT.d + ' x ' + GOLA_CUT.h + (cc ? ', C cut-out ' + GOLA_C.d + ' x ' + GOLA_C.h : '') + ')' : ''), l: gab.l, w: GW, q: 1, holes: hs, gable: true, notch: jn, cuts: cc, grooves: gv ? [gv] : undefined, axes: 'X from the top end, Y from the front edge' + (rh ? ' (mirrored: Y from the back, as CV draws the RH end)' : ''), edge: e + 'mm on the front edge, 0.8mm on the others', note: todo.length || offEdge ? 'Not built yet: ' + todo.concat(offEdge ? ['drawer runner holes on the Gola side gable (20 shallower, the front runner hole would be off the edge)'] : []).join(', ') + '.' : '' };
   };
   const out = [gable(false), gable(true)];
   const panel = (pt, id, name, legs) => {
@@ -17075,7 +17111,9 @@ function wsParts(u) {
       /* 2 legs (150 wide): CV still drills the 4 corner positions (CV 19327 BHL150SPO) */
       c.forEach(([x, y]) => [[-32, -32], [32, -32], [-32, 32], [32, 32]].forEach(([a, b]) => hs.push(V('Leg insert', x + a, y + b, 10, 12))));
     }
-    return { id, name, l: L, w: W, q: pt.q, holes: hs, axes: 'X along the length, Y from the front edge', edge: e + 'mm on the front edge' };
+    const gv = wsGroove(pt.name, L, W, false), other = gv && !(id === 'base' && /underneath/.test(pt.name));   /* the base panel is drilled from underneath, so a groove under it is on the drilled face; a groove inside a top panel is on the other face */
+    if (gv) gv.face = other ? 'other' : 'drilled';   /* the nest routes it either way, as CV (user, 29 Dec 2026: "the nesting machine does the groove"); the boring machine drills the holes afterwards */
+    return { id, name: name + (gv ? ' (lighting groove ' + gv.w + ' x ' + gv.d + (other ? ', inside' : ', underneath') + ')' : ''), l: L, w: W, q: pt.q, holes: hs, grooves: gv ? [gv] : undefined, axes: 'X along the length, Y from the front edge', edge: e + 'mm on the front edge' };
   };
   if (bot) out.push(panel(bot, 'base', 'Base panel', (r.f.legs || 0) > 0 && !robe));
   if (bot && rfx) [100, bot.l / 2, bot.l - 100].forEach(x => out[out.length - 1].holes.push(V('Rafix pin for the back', x, bot.w - 10.5, 5, 13, 'LSU')));   /* CV r75-0029: 100 / 431.8 / 763.6 at 549.5 */
@@ -17119,7 +17157,7 @@ function wsParts(u) {
     if (bot && !rfx) screwY(W).forEach(y => hs.push(V('Screw to the base panel', L - 9.1, y, 5, 18.4, 'LSL')));
     if (top) screwY(W).forEach(y => hs.push(V('Screw to the top panel', 9.1, W - y, 5, 18.4, 'LSL')));
     if (midSup) unders.forEach(u0 => [-32, 0, 32].forEach(o => hs.push(V('Shelf pin (middle of the back)', u0 + o, W / 2, 5, 12, 'LSU'))));
-    out.push({ id: 'back', name: base(back.name), l: L, w: W, q: back.q, holes: hs, axes: 'X from the top end, Y across', edge: 'Not edged', note: W > 600 && !(k === 'corner' && w === 1000) ? 'The back screws on a back over 600 wide are spaced 192 apart; CV spaced them differently on the 1000 corner base (50 / 306 / 594 / 863.6).' : '' });
+    out.push({ id: 'back', name: base(back.name), l: L, w: W, q: back.q, holes: hs, routes: wall ? [{ x: 83, y: 18, dia: 18 }, { x: 83, y: poR(W - 18), dia: 18 }] : undefined /* wall backs: the two 18 holes for the wall hanger covers / adjusters, routed on the nest (CV R04) */, axes: 'X from the top end, Y across', edge: 'Not edged', note: W > 600 && !(k === 'corner' && w === 1000) ? 'The back screws on a back over 600 wide are spaced 192 apart; CV spaced them differently on the 1000 corner base (50 / 306 / 594 / 863.6).' : '' });
   }
   if (shelf) {
     const L = shelf.l - (WS_PEG === 7.5 ? 1 : 0), W = shelf.w - (WS_PEG === 7.5 ? 1 : 0) /* Regency 7.5mm pegs: CV cuts the shelf 1mm smaller each way (CV 20062: 761.6 x 535.8) */, drilled = !s.undrShelf && mode !== 'fixed' && WS_PEG === 5, hs = drilled ? [[9.5, 30], [9.5, W - 30], [L - 9.5, 30], [L - 9.5, W - 30]].map(([x, y]) => V('Shelf pin (locking)', x, y, 5, 12)) : [];
@@ -17174,7 +17212,7 @@ function wsPartsL(u, r) {
     scr.forEach(y => hs.push(V('Screw to the base panel', L - 9.1, y, 5, 18.4, 'LSL'), V('Screw to the top panel', 9.1, Lx - y, 5, 18.4, 'LSL')));
     if (sh) { const my = gEnd === 'far' ? sh.l / 2 : W - T - sh.l / 2; unders.forEach(u0 => [-32, 0, 32].forEach(o => hs.push(V('Shelf support through the back', u0 + o, my, 5, 18.4, 'LSL')))); }   /* CV: 406.55 / 407.05 */
     if (gEnd === 'near') [100, L - 338, L - 50].forEach(x => hs.push(V('Screw into the other back', x, W - 9.1, 5, 18.4, 'LSL')));   /* CV r40b0032: 100 / 382 / 670 */
-    return { id, name: pt.name, l: L, w: W, q: pt.q, holes: hs, axes: 'X from the top end, Y across', edge: 'Not edged' };
+    return { id, name: pt.name, l: L, w: W, q: pt.q, holes: hs, routes: wall ? [{ x: 83, y: gEnd === 'far' ? poR(W - 18) : 18, dia: 18 }] : undefined /* L corner wall: the hanger cover hole only at the gable end of each back (the hangers are on the gables) */, axes: 'X from the top end, Y across', edge: 'Not edged' };
   };
   const out = [gable(false), gable(true), lpanel(bot, 'base', 'Base panel (L shape)', (r.f.legs || 0) > 0), lpanel(top, 'top', 'Top panel (L shape)', false), back(bA, 'backA', 'far'), back(bB, 'backB', 'near')];
   if (sh) out.push({ id: 'shelf', name: 'Shelf (L shape, undrilled)', l: sh.l, w: sh.w, q: sh.q, notch: ns, holes: [], axes: '', edge: e + 'mm on the two front edges of the notch' });
@@ -17252,9 +17290,10 @@ A.wsClear = t => { delete WS_CMP[t.dataset.id]; const y = window.scrollY; render
 A.wsAll = () => { UI.wsOpen = !UI.wsOpen; const y = window.scrollY; render(); window.scrollTo(0, y); };   /* open or close every part's drilling drawing at once */
 /* ---------- drawing of one part, with every hole ---------- */
 const WS_COL = { 'Hinge plate': '#c2410c', 'Shelf pin': '#2563eb', 'Shelf pin (locking)': '#2563eb', 'Leg insert': '#7c3aed', 'Wall hanger': '#be185d', 'Cam housing': '#0f766e', 'Screw to the base panel': '#a16207', 'Screw to the top panel': '#a16207' };
-const wsCol = w => WS_COL[w] || (/dowel/i.test(w) ? '#4d7c0f' : '#334155');
+const wsCol = w => WS_COL[w] || (/dowel/i.test(w) ? '#4d7c0f' : /hanger cover/i.test(w) ? '#e11d48' : '#334155');
 /* a part's outline with its corner and edge cut-outs: the same outline the nest cuts */
-const wsOutline = p => EasyCabNest.outline({ L: p.l, W: p.w, notch: p.notch, cuts: p.cuts });
+const wsRouteHoles = p => (p.routes || []).map(r => ({ f: 'V', what: 'Wall hanger cover hole (routed on the nest)', x: r.x, y: r.y, d: r.dia, t: p.t || PO_T }));   /* holes the nest routes right through (wall backs), shown with the drilling */
+const wsOutline = p =>EasyCabNest.outline({ L: p.l, W: p.w, notch: p.notch, cuts: p.cuts });
 function wsSvg(p, cvHoles) {
   const pad = 40, s = Math.min(620 / p.l, 300 / p.w), W = p.l * s + 2 * pad, H = p.w * s + 2 * pad, X = x => pad + x * s, Y = y => pad + y * s;
   const dot = h => {
@@ -17274,6 +17313,8 @@ function wsSvg(p, cvHoles) {
     <text x="${pad - 12}" y="${Y(p.w / 2)}" text-anchor="middle" font-size="12" fill="currentColor" transform="rotate(-90 ${pad - 12} ${Y(p.w / 2)})">${p.w}</text>
     <circle cx="${X(0)}" cy="${Y(0)}" r="3" fill="#111"/><text x="${X(0) + 5}" y="${Y(0) - 4}" font-size="10" fill="currentColor">0,0</text>
     <text x="${X(p.l) - 2}" y="${Y(p.w) + 16}" text-anchor="end" font-size="10" fill="currentColor">X →   Y ↓</text>
+    ${(p.grooves || []).map(g => { const ot = g.face === 'other', c = ot ? '#d97706' : '#e0a800'; return `<rect x="${X(Math.min(g.x0, g.x1))}" y="${Y(Math.min(g.y0, g.y1) - g.w / 2)}" width="${Math.max(2, Math.abs(g.x1 - g.x0) * s)}" height="${Math.max(2.5, (Math.abs(g.y1 - g.y0) + g.w) * s)}" fill="${c}" fill-opacity="${ot ? 0.35 : 0.8}" stroke="${c}" stroke-dasharray="${ot ? '5 3' : ''}"><title>${esc('Lighting groove ' + g.w + ' wide x ' + g.d + ' deep, Y ' + g.y0 + (ot ? ', on the other face (inside)' : ''))}</title></rect><text x="${X((g.x0 + g.x1) / 2)}" y="${Y(g.y0) - g.w / 2 * s - 4}" text-anchor="middle" font-size="10" fill="${ot ? '#b45309' : '#8a6a00'}">lighting groove ${g.w} x ${g.d} at Y ${g.y0}${ot ? ' (on the inside face, not the drilled face)' : ''}, routed on the nest</text>`; }).join('')}
+    ${wsRouteHoles(p).map(h => `<circle cx="${X(h.x)}" cy="${Y(h.y)}" r="${h.d / 2 * s}" fill="#fff" stroke="#111" stroke-width="1.4"><title>${esc(h.what + ': Ø' + h.d + ' right through, X ' + h.x + ', Y ' + h.y)}</title></circle><text x="${X(h.x) + h.d / 2 * s + 3}" y="${Y(h.y) + 3}" font-size="9" fill="currentColor">Ø${h.d} routed</text>`).join('')}
     ${(p.holes || []).map(dot).join('')}${(cvHoles || []).map(ring).join('')}</svg>`;
 }
 function wsHoleTable(p) {
@@ -17318,6 +17359,11 @@ function ws3Place(u, ps) {
       let at = groups(/^Shelf pin/);
       if (!at.length) { const n = p.q || 1, gp = (Gt - 2 * T - n * T) / (n + 1); at = Array.from({ length: n }, (_, i) => T + (i + 1) * gp + (i + 1) * T); }
       at.slice(0, p.q || at.length).forEach(u0 => out.push({ p, o: W3(T + 0.5, Gt - u0, sf), u: [1, 0, 0], v: [0, 0, -1], n: [0, 1, 0] }));
+    }
+    else if (/^Centre post/.test(p.name)) {   /* centre posts (no drilling): base to top, at the front. Two back to back at the centre line, each 70 deep (CV 683.6 x 70); one lying flat (70 wide across the centre) on a wall unit or a shallow base */
+      const fe = u.edgeType === '0.8mm' ? 0.8 : 2, yb = Gt - T - p.l;
+      if (/flat/i.test(p.name) || (p.q || 1) === 1) out.push({ p, o: W3(w / 2 - p.w / 2, yb, fe), u: [0, 1, 0], v: [1, 0, 0], n: [0, 0, -1] });
+      else [w / 2 - T, w / 2].forEach(x0 => out.push({ p, o: W3(x0, yb, fe), u: [0, 1, 0], v: [0, 0, -1], n: [1, 0, 0] }));
     }
     else skipped.push(p.name);
   });
@@ -17376,7 +17422,7 @@ function ws3Build(THREE, el, pl, cab) {
     const mesh = new THREE.Mesh(geo, boardMat); mesh.userData = { part: p, it }; g.add(mesh);
     g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), lineMat));
     const dot = new THREE.Mesh(new THREE.SphereGeometry(5, 12, 8), new THREE.MeshBasicMaterial({ color: 0x111111 })); g.add(dot);   /* the part's reference corner (X 0, Y 0) */
-    (p.holes || []).forEach(h => {
+    (p.holes || []).concat(wsRouteHoles(p)).forEach(h => {
       const len = Math.max(1, h.t), r = Math.max(1.2, h.d / 2), z = h.z == null ? 9.2 : h.z;
       let s, ax;
       if (h.f === 'V') { s = new THREE.Vector3(h.x, h.y, 0); ax = new THREE.Vector3(0, 0, 1); }
@@ -17384,6 +17430,12 @@ function ws3Build(THREE, el, pl, cab) {
       const cyl = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 20), new THREE.MeshStandardMaterial({ color: new THREE.Color(wsCol(h.what || '')), roughness: 0.5 }));
       cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), ax); cyl.position.copy(s).addScaledVector(ax, len / 2);
       cyl.userData = { part: p, h, it, start: s.clone() }; g.add(cyl); holes.push(cyl);
+    });
+    (p.grooves || []).forEach(gr => {   /* a lighting groove: a slot on the drilled face (z 0) or on the other face (inside a top panel) */
+      const ot = gr.face === 'other', len = Math.max(1, Math.hypot(gr.x1 - gr.x0, gr.y1 - gr.y0)), z0 = ot ? T - gr.d : 0;
+      const bx = new THREE.Mesh(new THREE.BoxGeometry(len, gr.w, gr.d), new THREE.MeshStandardMaterial({ color: ot ? 0xd97706 : 0xe0a800, roughness: 0.5 }));
+      bx.rotation.z = Math.atan2(gr.y1 - gr.y0, gr.x1 - gr.x0); bx.position.set((gr.x0 + gr.x1) / 2, (gr.y0 + gr.y1) / 2, z0 + gr.d / 2);
+      bx.userData = { part: p, h: { f: 'G', what: 'Lighting groove' + (ot ? ' (on the other face, inside)' : ''), x: gr.x0, y: gr.y0, d: gr.w, t: gr.d, len: poR(len) }, it, start: new THREE.Vector3(gr.x0, gr.y0, ot ? T : 0) }; g.add(bx); holes.push(bx);
     });
     g.matrixAutoUpdate = false; g.matrix.copy(m);
     const c = new THREE.Vector3(p.l / 2, p.w / 2, T / 2).applyMatrix4(m), dir = c.clone().sub(centre); dir.lengthSq() > 1 ? dir.normalize() : dir.set(0, 0, 1);
@@ -17422,7 +17474,7 @@ function ws3Build(THREE, el, pl, cab) {
   /* picking: a hole shows its place on its part; two holes give the distance between them */
   const ray = new THREE.Raycaster(), sel = [], hiMat = new THREE.MeshStandardMaterial({ color: 0xff2d2d, emissive: 0x991111 });
   const worldOf = c => c.userData.start.clone().applyMatrix4(c.parent.matrix);
-  const holeTxt = c => { const p = c.userData.part, h = c.userData.h; return `<b>${esc(h.what || 'Hole')}</b><br>${esc(p.name)}<br><span class="tnum">X ${h.x} · Y ${h.y}</span> <span class="muted">(${esc(p.axes || '')})</span><br>Ø${h.d} x ${h.t} deep${h.f === 'H' ? ', in the edge (' + h.bm + '), ' + (h.z == null ? 9.2 : h.z) + ' from the face' : ', in the face'}`; };
+  const holeTxt = c => { const p = c.userData.part, h = c.userData.h; return `<b>${esc(h.what || 'Hole')}</b><br>${esc(p.name)}<br><span class="tnum">X ${h.x} · Y ${h.y}</span> <span class="muted">(${esc(p.axes || '')})</span><br>${h.f === 'G' ? h.d + ' wide x ' + h.t + ' deep, ' + h.len + ' long, from X ' + h.x + ' at Y ' + h.y : 'Ø' + h.d + ' x ' + h.t + ' deep'}${h.f === 'G' ? '' : h.f === 'H' ? ', in the edge (' + h.bm + '), ' + (h.z == null ? 9.2 : h.z) + ' from the face' : ', in the face'}`; };
   const pick = e => {
     const r = cv.getBoundingClientRect(), m = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(m, camera);
@@ -17477,7 +17529,8 @@ function wsMachine(o) {
       for (let q = 0; q < (p.q || 1); q++) {
         const pid = String(++id).padStart(4, '0');
         parts.push({ id: pid, name: nm, role, L: p.l, W: p.w, T: PO_T, notch: p.notch ? (flip ? { x: p.notch.x, y: poR(p.w - p.notch.y - p.notch.h), w: p.notch.w, h: p.notch.h } : Object.assign({}, p.notch)) : undefined, cuts: p.cuts ? p.cuts.map(c => Object.assign({}, c)) : undefined, material: mat, grain: col && col.finish === 'wood' ? true : undefined, holes, edgeSides: marks, labelEdges: marks,
-          routes: role === 'back' && wall ? [{ x: 83, y: 18, dia: 18 }, { x: 83, y: poR(p.w - 18), dia: 18 }] : undefined,   /* wall backs: two 18 routed holes for the hanger adjusters, cut on the nest (CV R04) */
+          grooves: p.grooves && p.grooves.length ? p.grooves.map(g => ({ x0: g.x0, y0: flip ? poR(p.w - g.y0) : g.y0, x1: g.x1, y1: flip ? poR(p.w - g.y1) : g.y1, w: g.w, d: g.d })) : undefined,   /* lighting grooves, routed on the nest before the parts are cut out (CV: 6mm router, 2 passes) */
+          routes: p.routes && p.routes.length ? p.routes.map(r => Object.assign({}, r)) : undefined,   /* wall backs: two 18 routed holes for the hanger adjusters, cut on the nest (CV R04), set in wsParts */
           program: holes.length ? job.toLowerCase() + 'b' + pid : null, partNumber: ++pn, cabinetNumber: u.n, cabinetCode: u.code, room, section: sec, job: job + (cust ? ' ' + cust : ''),
           edgeText: { E: '2mm ' + ec, B: '2mm ' + ec, I: '0.8mm ' + ec } });
       }
